@@ -1,6 +1,7 @@
 import { prisma } from "../config/prisma";
 import type { ShopSettings } from "@prisma/client";
 import { DEFAULT_SHOP_PROFILE } from "../config/shopDefaults";
+import { env } from "../config/env";
 import { ApiError } from "../utils/errors";
 import type {
   UpdateShopSettingsInput,
@@ -49,7 +50,7 @@ const selectDefaults = <T extends Record<string, boolean>>(fields: T) =>
       key,
       DEFAULT_SHOP_PROFILE[key as keyof typeof DEFAULT_SHOP_PROFILE],
     ]),
-  );
+  ) as Pick<ShopSettings, Extract<keyof T, keyof ShopSettings>>;
 
 // Public reads never create a row and never return the full administrative record.
 export const getShopSettings = async () => {
@@ -78,12 +79,12 @@ export const getAdminShopSettings = async () => {
 };
 
 export const getReceiptProfile = async () => {
-  return (
+  const profile =
     (await prisma.shopSettings.findUnique({
       where: { id: SHOP_SETTINGS_ID },
       select: receiptFields,
-    })) ?? selectDefaults(receiptFields)
-  );
+    })) ?? selectDefaults(receiptFields);
+  return { ...profile, ...(env.DEMO_MODE ? { isDemo: true } : {}) };
 };
 
 export const getShowcaseSettings = async () => {

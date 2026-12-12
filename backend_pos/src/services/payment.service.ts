@@ -10,6 +10,7 @@ import { prisma } from "../config/prisma";
 import { emitPaymentConfirmed } from "../socket";
 import { ApiError } from "../utils/errors";
 import { orderInclude } from "./order.service";
+import { demoPaymentNote } from "../demo/presentation";
 import type {
   ConfirmOrderGroupPaymentInput,
   ConfirmPaymentInput,
@@ -343,7 +344,7 @@ export async function confirmOrderGroupPayment(
           paidAt,
           receivedAmount: orderReceivedAmount,
           changeAmount: orderChangeAmount,
-          paymentNote: payload.paymentNote?.trim() || null,
+          paymentNote: demoPaymentNote(payload.paymentNote),
         },
       });
       updatedCount += update.count;
@@ -369,7 +370,7 @@ export async function confirmOrderGroupPayment(
       paidAt,
       receivedAmount: receivedAmount == null ? null : Number(receivedAmount),
       changeAmount: Number(changeAmount),
-      paymentNote: payload.paymentNote?.trim() || null,
+      paymentNote: demoPaymentNote(payload.paymentNote),
     };
   });
 

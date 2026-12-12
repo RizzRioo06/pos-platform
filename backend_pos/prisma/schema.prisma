@@ -108,6 +108,14 @@ model User {
   updatedAt           DateTime @updatedAt
 }
 
+// One ownership/reset marker per isolated demo database; this is not a tenant model.
+model DemoState {
+  id         String @id
+  owner      String
+  generation String @db.Uuid
+  seededAt   DateTime @default(now())
+}
+
 model ShopSettings {
   id           String   @id @default("shop")
   showPublicPrices Boolean @default(true)

@@ -1,4 +1,5 @@
 import { PRODUCT_IDENTITY } from "../../../config/product";
+import { useDemoRuntime } from "../../../demo/context";
 import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
@@ -17,6 +18,7 @@ interface LoginFormValues {
 }
 
 export const LoginPage = () => {
+  const runtime = useDemoRuntime();
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -53,7 +55,10 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div
+      style={{ minHeight: "calc(100vh - var(--demo-notice-height, 0px))" }}
+      className="flex min-h-screen items-center justify-center bg-background px-4"
+    >
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-lg">
         <div className="mb-6 text-center">
           <p className="mb-1 text-sm text-muted-foreground">{PRODUCT_IDENTITY.name}</p>
@@ -64,6 +69,17 @@ export const LoginPage = () => {
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+          {runtime.demoMode && (
+            <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <strong>Public demo logins</strong>
+              {runtime.accounts?.map((account) => (
+                <p key={account.role}>
+                  {account.role}: <code>{account.email}</code> / <code>{account.password}</code>
+                </p>
+              ))}
+              <p className="text-xs">These accounts are only for this temporary fictional demo.</p>
+            </div>
+          )}
           <div>
             <label className="text-sm">Email</label>
             <input
@@ -75,9 +91,7 @@ export const LoginPage = () => {
               })}
             />
             {errors.email && (
-              <p className="mt-1 text-xs text-destructive">
-                {errors.email.message}
-              </p>
+              <p className="mt-1 text-xs text-destructive">{errors.email.message}</p>
             )}
           </div>
 
@@ -103,17 +117,11 @@ export const LoginPage = () => {
                 aria-label={isPasswordVisible ? "Hide password" : "Show password"}
                 title={isPasswordVisible ? "Hide password" : "Show password"}
               >
-                {isPasswordVisible ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
+                {isPasswordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             {errors.password && (
-              <p className="mt-1 text-xs text-destructive">
-                {errors.password.message}
-              </p>
+              <p className="mt-1 text-xs text-destructive">{errors.password.message}</p>
             )}
           </div>
 

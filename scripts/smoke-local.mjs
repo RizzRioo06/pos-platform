@@ -52,6 +52,10 @@ try {
   const health = await fetch(`${base}/health`);
   assert.equal(health.status, 200);
   assert.equal((await health.json()).data.status, "healthy");
+  const runtime = await fetch(`${base}/api/v1/runtime`);
+  assert.equal(runtime.status, 200);
+  assert.deepEqual((await runtime.json()).data, { demoMode: false });
+  assert.equal(runtime.headers.get("cache-control"), "no-store");
   const menu = await fetch(`${base}/api/v1/menu`, { headers: { Origin: values.PUBLIC_BASE_URL } });
   assert.equal(menu.status, 200);
   assert.equal(menu.headers.get("access-control-allow-origin"), values.PUBLIC_BASE_URL);

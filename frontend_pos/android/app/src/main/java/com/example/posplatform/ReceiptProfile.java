@@ -19,6 +19,10 @@ final class ReceiptProfile {
         if (name.isEmpty()) name = text(payload, "shopName");
         List<String> rows = new ArrayList<>();
         rows.add(name.isEmpty() ? "Your shop" : name);
+        if (profile != null && profile.optBoolean("isDemo", false)) {
+            rows.add("DEMO - TEMPORARY DATA");
+            rows.add("PAYMENTS ARE SIMULATED");
+        }
         for (String key : new String[] {"receiptHeader", "address", "phone", "email", "websiteUrl", "taxId"}) {
             String value = text(profile, key);
             if (!value.isEmpty()) rows.add("taxId".equals(key) ? "Tax ID: " + value : value);

@@ -237,6 +237,7 @@ export const createKitchenReprint = async (input: KitchenReprintInput, requester
         queuedAt: new Date(),
         payload: {
           ...primary,
+          ...(env.DEMO_MODE ? { demoMode: true } : {}),
           items: snapshot.orders.flatMap((order: any) => order.items),
           sourceOrderIds: snapshot.sourceOrderIds,
           isReprint: true,

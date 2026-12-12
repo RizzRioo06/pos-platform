@@ -55,7 +55,8 @@ public class NativeFileDownloadPlugin extends Plugin {
     }
 
     private Uri saveToDownloads(byte[] bytes, String fileName, String mimeType) throws Exception {
-        String relativePath = Environment.DIRECTORY_DOWNLOADS + File.separator + "POSPlatform";
+        String folderName = BuildConfig.DEMO_POS ? "POSPlatformDemo" : "POSPlatform";
+        String relativePath = Environment.DIRECTORY_DOWNLOADS + File.separator + folderName;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ContentValues values = new ContentValues();
@@ -85,7 +86,7 @@ public class NativeFileDownloadPlugin extends Plugin {
         }
 
         File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        File appDir = new File(downloadsDir, "POSPlatform");
+        File appDir = new File(downloadsDir, folderName);
         if (!appDir.exists() && !appDir.mkdirs()) {
             throw new Exception("Unable to create Downloads folder.");
         }

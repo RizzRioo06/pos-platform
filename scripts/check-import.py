@@ -45,6 +45,25 @@ def scan(path, data):
             fail(path, category)
 
 
+# Explicitly public credentials requested for the dedicated local demo. Match only
+# these two reviewed values by digest, and only password fields in this one file.
+# Other source literals and all secret-pattern/history checks remain unchanged.
+PUBLIC_DEMO_PASSWORD_DIGESTS = {
+    "ddfa08f04ffbedd937ce079026ead9826c0f4572feee5e45ff2a66d058c0c9d5",
+    "f3f9bffdbf796db8c1a350dc869f304fb6b2b7cbb48431271049b6332d2bbcd2",
+}
+
+
+def source_literal_data(path, data):
+    if path != "backend_pos/src/demo/credentials.ts":
+        return data
+    matches = list(re.finditer(rb'\bpassword:\s*"([^\"]*)"', data))
+    if len(matches) != 2 or {digest(match.group(1)) for match in matches} != PUBLIC_DEMO_PASSWORD_DIGESTS:
+        fail(path, "public demo credential values require explicit review")
+        return data
+    return re.sub(rb'\bpassword:\s*"([^\"]*)"', b'password: "[INTENTIONALLY_PUBLIC_DEMO_ONLY]"', data)
+
+
 manifest = json.loads((ROOT / "docs/source-import-manifest.json").read_text())
 rows = manifest["files"]
 assert manifest["source_commit"] == SOURCE_COMMIT
@@ -122,7 +141,8 @@ for path in paths:
         fail(path, "private key or backup artifact")
     data = p.read_bytes()
     scan(path, data)
-    if any(value.encode() in data for value in client_literals if value):
+    literal_data = source_literal_data(path, data)
+    if any(value.encode() in literal_data for value in client_literals if value):
         fail(path, "source credential, contact, location, or production item literal")
     if path.startswith(("frontend_pos/", "backend_pos/", ".github/")):
         normalized = data.decode("utf-8", errors="replace").replace("\\.", ".")

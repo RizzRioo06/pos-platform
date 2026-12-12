@@ -3,6 +3,7 @@ import { registerPlugin } from "@capacitor/core";
 import { API_BASE_URL, authStorage } from "../api/client";
 import { savePrinterSettings, type PrinterSettings } from "./printerSettings";
 import type { Order } from "../types/domain";
+import { deployment } from "../config/runtime";
 
 interface NativeKitchenPrintServicePlugin {
   configurePrinter: (settings: PrinterSettings) => Promise<NativeKitchenPrintServiceStatus>;
@@ -116,6 +117,7 @@ export const getNativeKitchenPrintJobs = () => NativeKitchenPrintService.getJobs
 
 const getKitchenPrintableOrder = (order: Order): Order => ({
   ...order,
+  ...(deployment.demoMode ? { demoMode: true } : {}),
   items: (order.items ?? []).filter(
     (item) =>
       item.status !== "CANCELLED" &&

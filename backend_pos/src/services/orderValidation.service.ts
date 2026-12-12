@@ -7,6 +7,7 @@
  */
 
 import { prisma } from "../config/prisma";
+import { env } from "../config/env";
 import { ApiError } from "../utils/errors";
 import { isAutoScheduleOpen, isTableOpen } from "../utils/tableAvailability";
 
@@ -483,7 +484,7 @@ export async function validateCreateOrder(
     input.orderType === "DINE_IN" || (publicOrder && input.tableId)
       ? await validateTable(input.tableId)
       : null;
-  if (publicOrder && !table && !isAutoScheduleOpen()) {
+  if (publicOrder && !table && !isAutoScheduleOpen() && !env.DEMO_MODE) {
     throw new ApiError(400, "The shop is currently closed for online ordering.", [], {
       code: "SHOP_CLOSED",
     });

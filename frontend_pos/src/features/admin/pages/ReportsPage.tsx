@@ -29,6 +29,8 @@ import { Tooltip } from "../../../shared/ui/Tooltip";
 import { Skeleton } from "../../../shared/ui/Skeleton";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "../../../shared/ui/chart";
 import { saveBlobAsFile } from "../../../utils/fileDownload";
+import { deployment } from "../../../config/runtime";
+import { stampDemoReport, type DemoReportDocument } from "../../../demo/report";
 import { formatCurrency } from "../../../utils/format";
 import { getErrorMessage } from "../../../utils/errors";
 
@@ -43,7 +45,7 @@ const hourlySalesConfig = {
   sales: { label: "Sales", color: "#16a34a" },
 };
 
-type PdfDocLike = {
+type PdfDocLike = DemoReportDocument & {
   internal: { pageSize: { height: number } };
   addPage: () => void;
   setFontSize: (size: number) => void;
@@ -71,8 +73,9 @@ const loadRasterTools = async () => {
 };
 
 const downloadReportPdf = async (doc: PdfDocLike, filename: string) => {
+  stampDemoReport(doc, deployment.demoMode);
   const blob = doc.output("blob");
-  return saveBlobAsFile(blob, filename);
+  return saveBlobAsFile(blob, deployment.demoMode ? `DEMO_${filename}` : filename);
 };
 
 const toLocalDateInputValue = (value: Date) => {

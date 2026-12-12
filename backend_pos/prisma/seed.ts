@@ -17,6 +17,8 @@ if (!ADMIN_EMAIL || !ADMIN_PASSWORD || !WAITER_EMAIL || !WAITER_PASSWORD) {
   throw new Error("Set ADMIN_EMAIL, ADMIN_PASSWORD, WAITER_EMAIL, and WAITER_PASSWORD before seeding.");
 }
 const SEED_DEMO_OPERATIONAL_DATA = process.env.SEED_DEMO_OPERATIONAL_DATA === "true";
+if (process.env.DEMO_MODE === "true")
+  throw new Error("Use the dedicated demo:seed command for the isolated demo database.");
 
 const seedAdmin = async () => {
   const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 10);

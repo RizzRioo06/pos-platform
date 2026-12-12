@@ -11,12 +11,7 @@ interface CustomerHeaderProps {
   showCart?: boolean;
 }
 
-export function CustomerHeader({
-  title,
-  subtitle,
-  backTo,
-  showCart = true,
-}: CustomerHeaderProps) {
+export function CustomerHeader({ title, subtitle, backTo, showCart = true }: CustomerHeaderProps) {
   const navigate = useNavigate();
   const { cartCount } = useCustomerCart();
   const { language, setLanguage } = useLanguage();
@@ -28,7 +23,10 @@ export function CustomerHeader({
   };
 
   return (
-    <div className="sticky top-0 z-30 border-b border-border bg-card shadow-sm">
+    <div
+      style={{ top: "var(--demo-notice-height, 0px)" }}
+      className="sticky top-0 z-30 border-b border-border bg-card shadow-sm"
+    >
       <div className="px-4 py-4">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -40,12 +38,8 @@ export function CustomerHeader({
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1 text-center">
-            <h1 className="truncate text-lg font-semibold text-foreground">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-            )}
+            <h1 className="truncate text-lg font-semibold text-foreground">{title}</h1>
+            {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
           </div>
           <div className="flex items-center gap-1">
             <button

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { isIP } from "node:net";
+import { assertDemoTarget, DEMO_DATABASE } from "../demo/target";
 
 type Input = Record<string, string | undefined>;
 const invalid = (key: string, rule: string): never => {
@@ -136,8 +137,11 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
       return invalid(key, "must be a positive duration such as 7d");
     return v;
   };
-  return {
+  if (input.DEMO_MODE !== undefined && !["true", "false"].includes(input.DEMO_MODE))
+    invalid("DEMO_MODE", "must be true or false");
+  const configuration = {
     NODE_ENV: mode,
+    DEMO_MODE: input.DEMO_MODE === "true",
     DEPLOYMENT_ID: id,
     DATABASE_URL: readDatabaseUrl(input.DATABASE_URL, mode),
     HOST: input.HOST || (prod ? "0.0.0.0" : "127.0.0.1"),
@@ -166,4 +170,11 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
       120,
     ),
   };
+  if (configuration.DEMO_MODE) assertDemoTarget(configuration, cwd);
+  else if (
+    new URL(configuration.DATABASE_URL).pathname === `/${DEMO_DATABASE}` ||
+    id === "pos-platform-demo"
+  )
+    invalid("DEMO_MODE", "must be enabled for the reserved demo database and deployment");
+  return configuration;
 };

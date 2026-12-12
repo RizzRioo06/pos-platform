@@ -36,6 +36,7 @@ function setup(plugin = {}, native = true) {
     },
   );
   const service = load("../src/utils/nativeKitchenPrintService.ts", (name) => {
+    if (name.endsWith("/config/runtime")) return { deployment: { demoMode: false } };
     if (name === "@capacitor/core")
       return {
         Capacitor: { isNativePlatform: () => native },
@@ -206,6 +207,7 @@ function directPrinter(
   kitchenLanguage,
   receiptLanguage = "EN",
   profile = printProfile,
+  demoMode = false,
 ) {
   const calls = [];
   const rendered = [];
@@ -224,6 +226,7 @@ function directPrinter(
   const printer = load(
     "../src/utils/printOrder.ts",
     (name) => {
+      if (name.endsWith("/config/runtime")) return { deployment: { demoMode } };
       if (name.endsWith("api/settingsApi")) return { getReceiptProfile: async () => profile };
       if (name.endsWith("api/client")) return { API_BASE_URL: "https://api.example.test" };
       if (name.endsWith("shared/shopProfile"))
@@ -406,4 +409,24 @@ test("Unicode profile selects raster without changing English item names", async
   assert.ok(fixture.rendered.some((line) => line.includes("Maple ဆိုင်")));
   assert.ok(fixture.rendered.some((line) => line.includes("Tea")));
   assert.ok(!fixture.rendered.some((line) => line.includes("လက်ဖက်ရည်")));
+});
+
+test("demo labels survive custom receipt messages through every direct transport", async () => {
+  for (const mode of ["browser", "bluetooth", "usb", "network_ip", "medium_app"]) {
+    const fixture = directPrinter(
+      mode,
+      "EN",
+      "EN",
+      { ...printProfile, isDemo: true, receiptHeader: "Custom message" },
+      true,
+    );
+    await fixture.printer.printPaymentReceipt({ orders: [directOrder], paymentMethod: "CASH" });
+    await fixture.printer.printDeliverySlip([directOrder]);
+    await fixture.printer.printKitchenTicket(directOrder);
+    const output =
+      mode === "browser" ? fixture.html() : fixture.calls.map((call) => call.value).join("\n");
+    assert.ok((output.match(/DEMO - TEMPORARY DATA/g) || []).length >= 3, mode);
+    assert.ok(output.includes("PAYMENTS ARE SIMULATED"), mode);
+    assert.ok(output.includes("Custom message"), mode);
+  }
 });

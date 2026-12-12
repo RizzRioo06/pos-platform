@@ -5,6 +5,7 @@ import { env } from "../config/env";
 import { emitStaffEvent } from "../socket";
 import { ApiError } from "../utils/errors";
 import { getReceiptProfile } from "./settings.service";
+import { demoPrintPayload } from "../demo/presentation";
 import {
   INCOMPLETE_PRINT_JOB_STATUSES,
   isValidPrintJobTransition,
@@ -13,7 +14,7 @@ import {
 
 const isRetryable = (status: PrintJobStatus) => status === "FAILED" || status === "RETRYING";
 
-const serializeOrderPayload = (order: any) => JSON.parse(JSON.stringify(order));
+const serializeOrderPayload = (order: any) => JSON.parse(JSON.stringify(demoPrintPayload(order)));
 const PRINT_JOB_LEASE_SECONDS = 120;
 
 const getKitchenIdempotencyKey = (orderId: string, printerId: string) =>

@@ -1,0 +1,275 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test, { after } from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+import { JSDOM } from "jsdom";
+import { demoConfiguration } from "../../scripts/demo-config.mjs";
+const dom = new JSDOM("<html><body></body></html>", { url: "http://localhost:5175" });
+for (const key of ["window", "document", "HTMLElement", "Node", "MutationObserver"])
+  globalThis[key] = key === "window" ? dom.window : dom.window[key];
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const React = await import("react"),
+  jsx = await import("react/jsx-runtime");
+const { createRoot } = await import("react-dom/client");
+after(() => dom.window.close());
+const account = {
+  role: "ADMIN",
+  name: "Demo Administrator",
+  email: "admin@pos.com",
+  password: "fixture-demo-password",
+};
+function modules(mode, fetchImpl) {
+  const cache = new Map();
+  function load(file) {
+    if (cache.has(file)) return cache.get(file);
+    const exports = {};
+    cache.set(file, exports);
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    const code = ts.transpileModule(source, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    }).outputText;
+    vm.runInNewContext(code, {
+      exports,
+      window,
+      document,
+      AbortController,
+      fetch: fetchImpl,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsx;
+        if (name.endsWith("/config/runtime")) return { deployment: { demoMode: mode } };
+        if (name.endsWith("/api/client"))
+          return {
+            API_BASE_URL: "http://127.0.0.1:4002",
+            AUTH_TOKEN_KEY: "pos.pos-platform-demo.authToken",
+          };
+        if (name === "./context" || name.endsWith("/demo/context")) return load("demo/context.ts");
+        if (name === "./storage") return load("demo/storage.ts");
+        if (name.endsWith("/config/product")) return { PRODUCT_IDENTITY: { name: "POS Platform" } };
+        if (name === "axios") return { default: { isAxiosError: () => false } };
+        if (name === "lucide-react") return new Proxy({}, { get: () => () => null });
+        if (name === "react-router-dom") return { useNavigate: () => () => {} };
+        if (name === "react-hot-toast") return { default: { error() {}, success() {} } };
+        if (name === "react-hook-form")
+          return {
+            useForm: () => ({
+              register: () => ({}),
+              handleSubmit: (action) => action,
+              formState: { errors: {}, isSubmitting: false },
+            }),
+          };
+        if (name.endsWith("/stores/authStore"))
+          return { useAuthStore: (selector) => selector({ login() {} }) };
+        if (name.endsWith("/utils/errors")) return { getErrorMessage: (error) => error.message };
+        if (name.endsWith("/adminAccess")) return { getDefaultAdminPath: () => "/admin" };
+        if (name.endsWith("/RestaurantSwitchControl"))
+          return { RestaurantSwitchControl: () => null };
+        throw new Error(`Unexpected module ${name}`);
+      },
+    });
+    return exports;
+  }
+  return { load };
+}
+const flush = async (action) =>
+  React.act(async () => {
+    await action?.();
+  });
+async function mount(mode, fetcher, content) {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  const { load } = modules(mode, fetcher);
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const Guard = load("demo/RuntimeGuard.tsx").RuntimeGuard;
+  await flush(() =>
+    root.render(
+      React.createElement(
+        Guard,
+        null,
+        content ? content(load) : React.createElement("p", null, "Application ready"),
+      ),
+    ),
+  );
+  return {
+    element,
+    close: async () => {
+      await flush(() => root.unmount());
+      element.remove();
+    },
+  };
+}
+const response = (data) => Promise.resolve({ ok: true, json: async () => ({ data }) });
+
+test("demo setup generates independent secrets and browser values contain no database credentials", () => {
+  const files = demoConfiguration(),
+    second = demoConfiguration();
+  assert.equal(Object.keys(files).length, 3);
+  assert.ok(files["backend_pos/.env.demo"].includes("127.0.0.1:55434/pos_platform_demo"));
+  assert.ok(files["backend_pos/.env.demo"] !== second["backend_pos/.env.demo"]);
+  assert.ok(
+    !/JWT_SECRET|DATABASE_URL|POSTGRES_PASSWORD/.test(files["frontend_pos/.env.demo.local"]),
+  );
+});
+test("demo reset clears only product storage and defaults to manual browser previews", () => {
+  const { prepareDemoStorage } = modules(false, () => {}).load("demo/storage.ts");
+  const local = window.localStorage,
+    session = window.sessionStorage;
+  local.clear();
+  session.clear();
+  local.setItem("unrelated-site", "preserve");
+  local.setItem("pos-platform.customer.drafts.v1", "old-draft");
+  local.setItem("pos.pos-platform-demo.authToken", "old-token");
+  session.setItem("pos-platform.customer.sessionOrders.v2", "old-order");
+  assert.equal(
+    prepareDemoStorage(local, session, "pos.pos-platform-demo.authToken", "first"),
+    false,
+  );
+  assert.equal(local.getItem("unrelated-site"), "preserve");
+  assert.equal(local.getItem("pos.pos-platform-demo.authToken"), null);
+  assert.equal(session.getItem("pos-platform.customer.sessionOrders.v2"), null);
+  assert.deepEqual(JSON.parse(local.getItem("pos-platform.printerSettings.v1")), {
+    connectionMode: "browser",
+    autoPrint: false,
+  });
+  local.setItem("pos-platform.customer.drafts.v1", "new-draft");
+  assert.equal(
+    prepareDemoStorage(local, session, "pos.pos-platform-demo.authToken", "first"),
+    false,
+  );
+  assert.equal(local.getItem("pos-platform.customer.drafts.v1"), "new-draft");
+  assert.equal(
+    prepareDemoStorage(local, session, "pos.pos-platform-demo.authToken", "second"),
+    true,
+  );
+  assert.equal(local.getItem("pos-platform.customer.drafts.v1"), null);
+});
+test("verified demo shows the persistent notice and public login details", async () => {
+  const calls = [];
+  const view = await mount(
+    true,
+    (url, options) => {
+      calls.push({ url, options });
+      return response({ demoMode: true, generation: "demo-one", accounts: [account] });
+    },
+    (load) => React.createElement(load("features/admin/pages/LoginPage.tsx").LoginPage),
+  );
+  try {
+    assert.ok(view.element.querySelector('[aria-label="Demo environment"]'));
+    assert.match(view.element.textContent, /simulated/);
+    assert.match(view.element.textContent, /Public demo logins/);
+    assert.match(view.element.textContent, /admin@pos.com/);
+    assert.equal(calls[0].options.credentials, "omit");
+  } finally {
+    await view.close();
+  }
+});
+test("normal shop login has no demo accounts or simulation notice", async () => {
+  const view = await mount(
+    false,
+    () => response({ demoMode: false }),
+    (load) => React.createElement(load("features/admin/pages/LoginPage.tsx").LoginPage),
+  );
+  try {
+    assert.doesNotMatch(
+      view.element.textContent,
+      /admin@pos.com|Public demo logins|SIMULATED|FICTIONAL/,
+    );
+  } finally {
+    await view.close();
+  }
+});
+test("demo website blocks a normal backend and can recover after explicit retry", async () => {
+  let mode = false;
+  const view = await mount(true, () =>
+    response({ demoMode: mode, generation: "demo-one", accounts: [account] }),
+  );
+  try {
+    assert.match(view.element.textContent, /configuration mismatch/);
+    assert.doesNotMatch(view.element.textContent, /Application ready/);
+    mode = true;
+    await flush(() => view.element.querySelector("button").click());
+    assert.match(view.element.textContent, /Application ready/);
+  } finally {
+    await view.close();
+  }
+});
+test("demo cannot render application controls when the API is unavailable", async () => {
+  const view = await mount(true, async () => {
+    throw new Error("offline");
+  });
+  try {
+    assert.match(view.element.textContent, /Demo API is unavailable/);
+    assert.doesNotMatch(view.element.textContent, /Application ready/);
+  } finally {
+    await view.close();
+  }
+});
+test("payment dialog explicitly identifies both simulated methods", async () => {
+  const { load } = modules(true, () => {});
+  const Context = load("demo/context.ts").DemoContext;
+  const Dialog = load("shared/ui/PaymentMethodDialog.tsx").PaymentMethodDialog;
+  const rootElement = document.createElement("div");
+  document.body.append(rootElement);
+  const root = createRoot(rootElement);
+  try {
+    await flush(() =>
+      root.render(
+        React.createElement(
+          Context.Provider,
+          { value: { demoMode: true } },
+          React.createElement(Dialog, {
+            review: { totalAmount: 50, orders: [{ id: "demo-order" }] },
+            title: "Payment",
+            onConfirm() {},
+            onCancel() {},
+          }),
+        ),
+      ),
+    );
+    assert.match(rootElement.textContent, /No money will be moved/);
+    assert.match(rootElement.textContent, /Simulate PromptPay/);
+    await flush(() =>
+      [...rootElement.querySelectorAll("button")]
+        .find((button) => button.textContent.trim() === "Cash")
+        .click(),
+    );
+    assert.match(rootElement.textContent, /Simulate Cash/);
+  } finally {
+    await flush(() => root.unmount());
+    rootElement.remove();
+  }
+});
+
+test("every exported demo report page is labelled and normal reports are untouched", () => {
+  const { stampDemoReport } = modules(false, () => {}).load("demo/report.ts");
+  let page = 0;
+  const labels = [];
+  const doc = {
+    internal: { pageSize: { height: 297 } },
+    getNumberOfPages: () => 3,
+    setPage: (value) => {
+      page = value;
+    },
+    setFontSize() {},
+    setTextColor() {},
+    text: (label, x, y) => labels.push({ page, label, x, y }),
+  };
+  stampDemoReport(doc, false);
+  assert.equal(labels.length, 0);
+  stampDemoReport(doc, true);
+  assert.deepEqual(
+    labels.map((row) => row.page),
+    [1, 2, 3],
+  );
+  for (const row of labels) {
+    assert.match(row.label, /DEMO.*FICTIONAL.*SIMULATED/);
+    assert.equal(row.y, 291);
+  }
+});

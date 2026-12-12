@@ -92,6 +92,7 @@ test("the dialog refreshes a rejected bill and waits for another explicit confir
       exports,
       AbortController,
       require(name) {
+        if (name.endsWith("/demo/context")) return { useDemoRuntime: () => ({ demoMode: false }) };
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "lucide-react") return { X: () => null };

@@ -4,6 +4,7 @@ import { prisma } from "../config/prisma";
 import { ApiError } from "../utils/errors";
 import { resolvePublicPath } from "../utils/file";
 import { getShopSettings } from "./settings.service";
+import { env } from "../config/env";
 
 const TABLE_PATH = "/waiter";
 const DELIVERY_PATH = "/delivery";
@@ -74,7 +75,7 @@ const createLabeledQrSvg = async (
   <svg x="40" y="${100 + offset}" width="340" height="340" viewBox="${viewBox}" shape-rendering="crispEdges">
     ${qrContent}
   </svg>
-  <text x="210" y="${470 + offset}" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#4b5563">${escapeXml(subtitle)}</text>
+  <text x="210" y="${470 + offset}" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#4b5563">${escapeXml(env.DEMO_MODE ? "DEMO - TEMPORARY DATA" : subtitle)}</text>
 </svg>`;
 
   return Buffer.from(svg);

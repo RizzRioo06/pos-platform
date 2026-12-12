@@ -94,8 +94,7 @@ export function TablesPage() {
   }, [loadData]);
 
   const deliveryActiveOrders = useMemo(
-    () =>
-      orders.filter((order) => isActiveOrder(order) && order.orderType === "DELIVERY"),
+    () => orders.filter((order) => isActiveOrder(order) && order.orderType === "DELIVERY"),
     [orders],
   );
 
@@ -128,9 +127,7 @@ export function TablesPage() {
         return;
       }
 
-      const tableOrders = orders.filter(
-        (o) => o.tableId === table.id && isActiveOrder(o),
-      );
+      const tableOrders = orders.filter((o) => o.tableId === table.id && isActiveOrder(o));
       const total = tableOrders.reduce(
         (sum, o) => sum + Number(o.grandTotal || o.totalAmount || 0),
         0,
@@ -309,9 +306,7 @@ export function TablesPage() {
       );
       if (!response.ok) throw new Error("QR download failed");
       const sourceBlob = await response.blob();
-      const blob = isDeliveryTable(table)
-        ? sourceBlob
-        : await convertSvgBlobToPngBlob(sourceBlob);
+      const blob = isDeliveryTable(table) ? sourceBlob : await convertSvgBlobToPngBlob(sourceBlob);
       const extension = "png";
       const fileName = `${table.name.replace(/\s+/g, "-").toLowerCase()}-qr.${extension}`;
       const result = await saveBlobAsFile(blob, fileName);
@@ -351,15 +346,16 @@ export function TablesPage() {
       : "Scan to order from this table";
     const wifiSsid = shopSettings?.guestWifi?.ssid?.trim();
     const wifiPassword = shopSettings?.guestWifi?.password?.trim();
-    const wifiHtml = wifiSsid || wifiPassword
-      ? `<p style="margin: 8px 0 0; color: #555; font-size: 14px; line-height: 1.4;">
+    const wifiHtml =
+      wifiSsid || wifiPassword
+        ? `<p style="margin: 8px 0 0; color: #555; font-size: 14px; line-height: 1.4;">
           ${wifiSsid ? `Wi-Fi: ${escapeHtml(wifiSsid)}<br/>` : ""}
           ${wifiPassword ? `Password: ${escapeHtml(wifiPassword)}` : ""}
         </p>`
-      : "";
+        : "";
 
     const logo = shopLogoUrl(shopSettings?.logoUrl, API_BASE_URL);
-    const brandHtml = `<h1>${escapeHtml(shopSettings?.name || "Your shop")}</h1>${logo ? `<img src="${escapeHtml(logo)}" alt="" style="width:auto;height:0.65in;margin:0 auto 0.15in" />` : ""}`;
+    const brandHtml = `<h1>${escapeHtml(shopSettings?.name || "Your shop")}</h1>${deployment.demoMode ? "<p>DEMO - TEMPORARY DATA</p>" : ""}${logo ? `<img src="${escapeHtml(logo)}" alt="" style="width:auto;height:0.65in;margin:0 auto 0.15in" />` : ""}`;
     const printableHtml = `
       <html>
         <head>
@@ -707,7 +703,9 @@ export function TablesPage() {
                     {(shopSettings?.guestWifi?.ssid || shopSettings?.guestWifi?.password) && (
                       <div className="mt-3 rounded-lg border border-border bg-muted/10 p-3 text-left text-xs text-muted-foreground">
                         {shopSettings?.guestWifi?.ssid && (
-                          <p className="font-medium text-foreground">Wi-Fi: {shopSettings.guestWifi?.ssid}</p>
+                          <p className="font-medium text-foreground">
+                            Wi-Fi: {shopSettings.guestWifi?.ssid}
+                          </p>
                         )}
                         {shopSettings?.guestWifi?.password && (
                           <p>Password: {shopSettings.guestWifi?.password}</p>
@@ -805,8 +803,7 @@ export function TablesPage() {
                   onChange={(event) =>
                     setFormValues((prev) => ({
                       ...prev,
-                      availabilityMode: event.target
-                        .value as RestaurantTable["availabilityMode"],
+                      availabilityMode: event.target.value as RestaurantTable["availabilityMode"],
                     }))
                   }
                   className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"

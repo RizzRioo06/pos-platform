@@ -22,3 +22,9 @@ credential values. All 46 SQL migrations retain their original paths and bytes.
 
 The ignored `ahnyarhouse_pos/` directory is a local reference checkout only. It is not a
 submodule, a product dependency, or part of the product's published history.
+
+Phase 5 separately adds eight owner-supplied, reviewed unbranded dish photos and curated
+catalogue labels for the dedicated demo. Their provenance and exclusions are recorded in
+`backend_pos/prisma/demo/ASSETS.md`. Operational fixtures are fictional. The private raw
+export and branded images are excluded. This addition does not change the historical
+import manifest or authorize reuse of client branding, accounts or operational records.

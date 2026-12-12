@@ -52,6 +52,7 @@ public final class HybridKitchenTicketBuilder {
         int width = "58mm".equals(paperSize) ? 384 : 576;
 
         String header =
+            (order.optBoolean("demoMode", false) ? "DEMO - TEMPORARY DATA\n" : "") +
             "Order ID: " + getOrderLabel(order) + "\n" +
             "Table: " + getTableLabel(order) + "\n" +
             "Type: " + optString(order, "orderType", optString(order, "type", "-")) + "\n" +

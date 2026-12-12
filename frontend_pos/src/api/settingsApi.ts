@@ -42,7 +42,7 @@ export interface AdminShopSettings extends Omit<PublicShopSettings, "guestWifi">
   receiptHeader: string | null;
   receiptFooter: string | null;
 }
-export type ReceiptProfile = Pick<
+export type ReceiptProfile = { isDemo?: boolean } & Pick<
   AdminShopSettings,
   | "name"
   | "logoUrl"

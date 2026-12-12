@@ -73,6 +73,10 @@ export const Sidebar = ({
         />
       )}
       <aside
+        style={{
+          top: "var(--demo-notice-height, 0px)",
+          height: "calc(100vh - var(--demo-notice-height, 0px))",
+        }}
         className={cn(
           // allow inner flex children to scroll by constraining min-height
           "fixed inset-y-0 left-0 z-40 flex h-screen w-64 transform flex-col min-h-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-200 md:translate-x-0",

@@ -19,6 +19,15 @@
     "db:migrate:local": "node scripts/migrate-local.mjs",
     "db:migrate:test": "node scripts/migrate-local.mjs --test",
     "smoke:local": "node scripts/smoke-local.mjs",
-    "check:android": "npm run android:check --prefix frontend_pos"
+    "check:android": "npm run android:check --prefix frontend_pos",
+    "demo:setup": "node scripts/demo-config.mjs",
+    "demo:db": "docker compose --env-file .env.demo.local -f compose.demo.yml up -d --wait --wait-timeout 30 db",
+    "demo:migrate": "node scripts/demo-command.mjs migrate",
+    "demo:seed": "node scripts/demo-command.mjs seed",
+    "demo:reset": "node scripts/demo-command.mjs reset",
+    "demo:api": "node scripts/demo-command.mjs api",
+    "demo:web": "node scripts/demo-command.mjs web",
+    "test:demo": "node scripts/test-demo.mjs",
+    "demo:android": "npm run android:demo:check --prefix frontend_pos"
   }
 }

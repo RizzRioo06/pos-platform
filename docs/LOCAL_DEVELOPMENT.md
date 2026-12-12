@@ -84,6 +84,13 @@ then stops that API. It requires the exact generated development target.
 Manual browser end-to-end and physical printer checks are listed in `MANUAL_ACCEPTANCE.md`.
 Full feature acceptance becomes useful after shop configuration and fictional fixtures exist.
 
+## Dedicated local demo
+
+Use [DEMO_LOCAL.md](DEMO_LOCAL.md) for the public demo accounts, reviewed catalogue and
+fictional inventory/history. The demo has its own database on 55434, API on 4002, website
+on 5175 and upload directory. It does not overwrite the development/test configuration.
+Known public demo credentials are never defaults for normal shop seeding.
+
 ## Configuration boundaries
 
 - Backend configuration is read from the backend process environment/`.env`. Errors identify

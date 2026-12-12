@@ -8,11 +8,14 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
-Phase 4: configured shop branding across public pages, receipts, QR sheets and Android. Follow
-[local development](docs/LOCAL_DEVELOPMENT.md) for safe setup, startup, and testing.
-This is not a commercial release yet: dedicated fictional fixtures, temporary visitor
-workspaces, reset/expiry/cleanup and hosted deployment remain later milestones.
-The current colours and layout conventions are retained.
+Phase 5: a dedicated local demo with reviewed menu photos, fictional operational fixtures,
+public demo accounts, simulated-payment labels and a guarded seed/reset workflow.
+Follow [the local demo guide](docs/DEMO_LOCAL.md) to start it. The normal shop-development
+workflow remains in [local development](docs/LOCAL_DEVELOPMENT.md).
+
+This is not a hosted commercial demo yet. Private visitor workspaces, reset controls in the
+browser, expiry/cleanup and provider selection remain the next milestone. Existing theme
+styles and feature access are retained.
 
 The repository contains the existing React/Vite frontend, Express/Prisma/PostgreSQL
 backend, Android application, migrations, and automated tests. Existing feature logic
@@ -33,8 +36,8 @@ artifacts, current asset references, and selected secret patterns in proposed fi
 reachable product history. It prints
 locations and categories, never matched values. It is not a comprehensive secret scanner.
 
-Build and automated-test evidence is recorded in the [Phase 4 report](docs/PHASE4_BRANDING_ROLLOUT.md).
-The focused branding checks in [manual acceptance](docs/MANUAL_ACCEPTANCE.md) are ready.
+Build and automated-test evidence is recorded in the [Phase 5 report](docs/PHASE5_DEMO_FOUNDATION.md).
+The demo and branding checks in [manual acceptance](docs/MANUAL_ACCEPTANCE.md) are ready.
 Full workflow and physical-printer acceptance still require fictional records and compatible hardware.
 
 ## Product boundaries

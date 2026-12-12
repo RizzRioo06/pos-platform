@@ -9,6 +9,7 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import type { OrderStatus, PaymentStatus } from "@prisma/client";
 import { env } from "../config/env";
+import { demoPrintPayload } from "../demo/presentation";
 import { prisma } from "../config/prisma";
 import { ApiError } from "../utils/errors";
 
@@ -105,7 +106,7 @@ const isUniqueConstraintFor = (error: unknown, field: string) =>
 const getKitchenIdempotencyKey = (orderId: string, printerId: string) =>
   `order:${orderId}:printer:${printerId}:type:KITCHEN:version:1`;
 
-const serializeOrderPayload = (order: any) => JSON.parse(JSON.stringify(order));
+const serializeOrderPayload = (order: any) => JSON.parse(JSON.stringify(demoPrintPayload(order)));
 
 const createKitchenPrintJobRecord = async (tx: any, order: any) => {
   const printerId = env.KITCHEN_PRINTER_ID;

@@ -83,6 +83,26 @@ export const readFrontendDeployment = (input: Input) => {
   const defaultShop = text(input, "VITE_PUBLIC_DEFAULT_SHOP") || catalogue[0]!.id;
   if (!seen.has(defaultShop))
     invalid("VITE_PUBLIC_DEFAULT_SHOP", "must match a configured shop ID");
+  const demoSetting = text(input, "VITE_DEMO_MODE") || "false";
+  if (!["true", "false"].includes(demoSetting)) invalid("VITE_DEMO_MODE", "must be true or false");
+  const demoMode = demoSetting === "true";
+  if (
+    !demoMode &&
+    (id === "pos-platform-demo" ||
+      apiUrl === "http://127.0.0.1:4002" ||
+      publicUrl === "http://127.0.0.1:5175")
+  )
+    invalid("VITE_DEMO_MODE", "must be enabled for the reserved demo deployment and URLs");
+  if (
+    demoMode &&
+    (mode !== "local" ||
+      id !== "pos-platform-demo" ||
+      apiUrl !== "http://127.0.0.1:4002" ||
+      socketUrl !== apiUrl ||
+      publicUrl !== "http://127.0.0.1:5175" ||
+      catalogue.some((shop) => shop.apiUrl !== apiUrl))
+  )
+    invalid("VITE_DEMO_MODE", "requires the dedicated local demo URLs and deployment");
   return {
     id,
     mode,
@@ -92,6 +112,8 @@ export const readFrontendDeployment = (input: Input) => {
     adminHost,
     catalogue,
     defaultShop,
-    publicIndexing: mode === "production" && text(input, "VITE_PUBLIC_INDEXING") === "true",
+    demoMode,
+    publicIndexing:
+      !demoMode && mode === "production" && text(input, "VITE_PUBLIC_INDEXING") === "true",
   };
 };

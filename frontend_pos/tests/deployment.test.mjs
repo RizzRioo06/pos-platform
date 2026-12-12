@@ -154,3 +154,28 @@ test("public catalogue rejects malformed, duplicate, insecure or unknown-default
   });
   assert.equal(custom.defaultShop, "tea");
 });
+
+test("demo browser mode accepts only its dedicated local deployment and refuses hosted or mixed targets", () => {
+  const demo = {
+    ...input,
+    VITE_DEPLOYMENT_ID: "pos-platform-demo",
+    VITE_DEMO_MODE: "true",
+    VITE_API_BASE_URL: "http://127.0.0.1:4002",
+    VITE_CUSTOMER_BASE_URL: "http://127.0.0.1:5175",
+  };
+  assert.equal(read(demo).demoMode, true);
+  assert.equal(read(demo).publicIndexing, false);
+  for (const change of [
+    { VITE_DEPLOYMENT_ID: "shop-local" },
+    { VITE_API_BASE_URL: input.VITE_API_BASE_URL },
+    { VITE_SOCKET_URL: input.VITE_API_BASE_URL },
+    { VITE_CUSTOMER_BASE_URL: input.VITE_CUSTOMER_BASE_URL },
+    { VITE_DEMO_MODE: "yes" },
+    {
+      VITE_PUBLIC_SHOPS: JSON.stringify([
+        { id: "other", label: "Other", apiUrl: input.VITE_API_BASE_URL },
+      ]),
+    },
+  ])
+    assert.throws(() => read({ ...demo, ...change }), /Invalid configuration/);
+});

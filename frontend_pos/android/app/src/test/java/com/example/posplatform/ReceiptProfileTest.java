@@ -7,6 +7,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ReceiptProfileTest {
+    @Test public void demoReceiptCannotLoseItsSimulationLabel() throws Exception {
+        JSONObject payload = new JSONObject().put("orders", new JSONArray())
+            .put("receiptProfile", new JSONObject().put("name", "Maple Cafe").put("receiptHeader", "Custom header").put("isDemo", true));
+        String output = new String(EscPosTicketBuilder.buildPaymentReceiptBytes(null, payload, "80mm", "EN"), StandardCharsets.UTF_8);
+        assertTrue(output.contains("DEMO - TEMPORARY DATA"));
+        assertTrue(output.contains("PAYMENTS ARE SIMULATED"));
+        assertTrue(output.contains("Custom header"));
+    }
+
+    @Test public void demoKitchenTicketRetainsItsLabelWithoutChangingNormalTickets() throws Exception {
+        JSONObject order = new JSONObject().put("id", "demo-order").put("items", new JSONArray());
+        String normal = new String(EscPosTicketBuilder.buildKitchenTicketBytes(order, "Maple", "58mm"), StandardCharsets.UTF_8);
+        assertFalse(normal.contains("DEMO - TEMPORARY DATA"));
+        order.put("demoMode", true);
+        String demo = new String(EscPosTicketBuilder.buildKitchenTicketBytes(order, "Maple", "58mm"), StandardCharsets.UTF_8);
+        assertTrue(demo.contains("DEMO - TEMPORARY DATA"));
+    }
+
     @Test public void nativeReceiptAndDeliveryTemplatesUseTheSnapshot() throws Exception {
         JSONObject payload = new JSONObject().put("shopName", "Old name")
             .put("receiptProfile", new JSONObject().put("name", "Maple Cafe").put("receiptHeader", "Welcome")

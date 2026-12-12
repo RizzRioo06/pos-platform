@@ -408,6 +408,7 @@ public final class EscPosTicketBuilder {
 
     private static String buildKitchenTicketText(JSONObject order, String paperSize) {
         StringBuilder builder = new StringBuilder();
+        if (order.optBoolean("demoMode", false)) builder.append("DEMO - TEMPORARY DATA\n");
         builder
             .append("Order ID: ")
             .append(normalize(getOrderLabel(order)))

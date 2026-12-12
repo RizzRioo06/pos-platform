@@ -23,9 +23,10 @@
     "test:reprints": "node --test tests/kitchenReprint*.test.mjs",
     "test:tables": "node --test tests/customerTableAssociation.test.mjs",
     "test:manual-orders": "node --test tests/manualOrder.test.mjs",
-    "test:config": "node --test tests/deployment.test.mjs",
+    "test:config": "node --test tests/deployment.test.mjs tests/demo.test.mjs",
     "android:prepare": "npm run build && npm run android:sync",
-    "android:check": "npm run android:prepare && node scripts/android-gradle.mjs :app:testDebugUnitTest :app:assembleDebug"
+    "android:check": "npm run android:prepare && node scripts/android-gradle.mjs :app:testDebugUnitTest :app:assembleDebug",
+    "android:demo:check": "node scripts/demo-android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",

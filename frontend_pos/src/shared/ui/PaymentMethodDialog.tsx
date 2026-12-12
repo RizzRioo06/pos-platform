@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useDemoRuntime } from "../../demo/context";
 
 type PaymentMethod = "CASH" | "PROMPTPAY";
 
@@ -37,6 +38,7 @@ export function PaymentMethodDialog({
   onCancel,
   loading = false,
 }: PaymentMethodDialogProps) {
+  const { demoMode } = useDemoRuntime();
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
   const [receivedAmount, setReceivedAmount] = useState("");
   const [shouldPrintReceipt, setShouldPrintReceipt] = useState(true);
@@ -63,6 +65,11 @@ export function PaymentMethodDialog({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="text-lg font-semibold">{title}</h3>
+            {demoMode && (
+              <p className="mt-2 text-sm text-amber-700">
+                Simulated payment. No money will be moved.
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -157,7 +164,7 @@ export function PaymentMethodDialog({
                     disabled={loading || !canConfirmCash}
                     className="mt-3 w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    Confirm Cash
+                    {demoMode ? "Simulate Cash" : "Confirm Cash"}
                   </button>
                 </div>
               )}
@@ -167,7 +174,7 @@ export function PaymentMethodDialog({
                 disabled={loading}
                 className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                QR / PromptPay
+                {demoMode ? "Simulate PromptPay" : "QR / PromptPay"}
               </button>
             </div>
           </>

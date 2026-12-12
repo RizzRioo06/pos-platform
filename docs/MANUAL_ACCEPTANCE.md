@@ -1,8 +1,8 @@
 # Manual acceptance checklist
 
 Status: the product-only local environment is available through `LOCAL_DEVELOPMENT.md`.
-The shop-profile and branding checks below are ready; full feature acceptance awaits
-dedicated fictional fixtures. Do not use client data,
+The dedicated local demo now supplies fictional fixtures for the workflow checks below.
+Start it using `DEMO_LOCAL.md`. Automated API tests pass; manual UI/hardware results are pending. Do not use client data,
 domains, Android installs, printer destinations, or databases.
 
 The user will perform UI end-to-end and physical hardware checks to keep AI usage focused.
@@ -44,6 +44,29 @@ Create a fictional table if needed for the QR preview checks.
   existing shop selector; check separate printer preferences and no duplicated kitchen jobs.
 - Local QR links require the LAN setup in the local guide before scanning from a phone.
   Keep browser popups enabled for previews. Do not use client infrastructure or client records.
+
+## Phase 5 demo checks ready now
+
+- Start the dedicated demo API and website with the demo guide. Check the persistent local
+  demo notice on public pages, customer ordering, login, admin and waiter views, including mobile.
+- Use each public login shown on the demo login page. Confirm normal role boundaries still apply.
+- Inspect all five categories, 15 menu items, required/default and linked modifiers, add-ons,
+  daily specials, stock-tracked dishes, eight local photos and neutral image placeholders.
+- Inspect 15 ingredients, 51 recipe lines, FIFO restocks/use/waste, a low-stock ingredient,
+  staff consumption, operating expenses and the fictional order/report history.
+- Place dine-in, takeaway and delivery orders; try modifiers, add-ons, notes, stock, payment
+  review/repeated clicks and live updates using the existing workflow checks below.
+- Verify cash/PromptPay buttons explicitly say simulation, saved payment notes keep the marker,
+  and payment/slip/kitchen prints and every exported report page identify demo data.
+- Change shop receipt messages and ensure the immutable demo print label remains.
+- Test 58/80mm browser previews first. Hardware remains opt-in; default demo printing does not
+  automatically send tickets to a device. Use fictional details for uploads and orders.
+- Stop the demo API/web and Android print service. Add/change a fictional record and upload,
+  then run the confirmed CLI reset. Restart/reload and confirm clean fixtures, cleared login/cart
+  state and no old print jobs. A reset attempt while the API is running must refuse.
+- Keep any unrelated browser-storage key and confirm demo reset does not remove it.
+- For Android, follow the optional USB-forwarded demo guide and install only the `.demo` APK.
+  Verify its separate app identity/preferences/download folder and physical transports manually.
 
 ## Browser workflow
 

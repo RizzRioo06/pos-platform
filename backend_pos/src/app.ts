@@ -6,6 +6,7 @@ import routes from "./routes";
 import { env } from "./config/env";
 import { errorHandler } from "./middleware/error.middleware";
 import { successResponse } from "./utils/response";
+import { publicRuntimeInfo } from "./demo/runtime";
 
 const app = express();
 const trustProxy = env.TRUST_PROXY === "false" ? false : Number(env.TRUST_PROXY);
@@ -56,6 +57,15 @@ app.use(
 
 app.get("/health", (_req, res) => {
   successResponse(res, "OK", { status: "healthy" });
+});
+
+app.get("/api/v1/runtime", (_req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    successResponse(res, "Runtime information", publicRuntimeInfo());
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.use("/api/v1", routes);

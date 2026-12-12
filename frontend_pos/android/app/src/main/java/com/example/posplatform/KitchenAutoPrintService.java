@@ -281,6 +281,7 @@ public class KitchenAutoPrintService extends Service {
                     );
                 } else {
                     JSONObject kitchenOrder = resolveKitchenPayload(payload);
+                    if (payload.optBoolean("demoMode", false)) kitchenOrder.put("demoMode", true);
                     String kitchenLanguage = KitchenPrintLanguage.resolve(payload,
                         config.has(KitchenPrintPrefs.PREF_KITCHEN_LANGUAGE)
                             ? config.optString(KitchenPrintPrefs.PREF_KITCHEN_LANGUAGE) : null);
@@ -540,7 +541,7 @@ public class KitchenAutoPrintService extends Service {
                 : new Notification.Builder(this);
 
         return builder
-            .setContentTitle("POS Platform")
+            .setContentTitle(getApplicationInfo().loadLabel(getPackageManager()))
             .setContentText(text)
             .setSmallIcon(getApplicationInfo().icon)
             .setOngoing(true)

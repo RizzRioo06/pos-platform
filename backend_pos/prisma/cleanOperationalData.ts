@@ -6,6 +6,8 @@ import { Pool } from "pg";
 const pool = new Pool({ connectionString: databaseUrl });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
+if (process.env.DEMO_MODE === "true")
+  throw new Error("Use the guarded demo:reset command for the isolated demo database.");
 
 const main = async () => {
   console.log("Cleaning operational data only...");

@@ -1,0 +1,1162 @@
+{
+  "format": "pos-demo-v1",
+  "notice": "Fictional demonstration data. Prices, stock, inventory, recipes and history are illustrative only.",
+  "categories": [
+    {
+      "key": "category-001",
+      "nameEn": "Snacks",
+      "nameMy": "မုန့်",
+      "nameTh": "ของว่าง",
+      "orderIndex": 0
+    },
+    {
+      "key": "category-002",
+      "nameEn": "Daily Menu",
+      "nameMy": "နေ့စဉ်မီနူး",
+      "nameTh": "เมนูประจำวัน",
+      "orderIndex": 1
+    },
+    {
+      "key": "category-003",
+      "nameEn": "Special Menu",
+      "nameMy": "Special Menu",
+      "nameTh": "เมนูพิเศษ",
+      "orderIndex": 1
+    },
+    {
+      "key": "category-004",
+      "nameEn": "Rice Dishes",
+      "nameMy": "Rice Dishes",
+      "nameTh": "Rice Dishes",
+      "orderIndex": 5
+    },
+    {
+      "key": "category-005",
+      "nameEn": "Noodles",
+      "nameMy": "ခေါက်ဆွဲ",
+      "nameTh": "ก๋วยเตี๋ยว",
+      "orderIndex": 5
+    }
+  ],
+  "menuItems": [
+    {
+      "key": "menu-001",
+      "categoryKey": "category-001",
+      "nameEn": "Paratha",
+      "nameMy": "ပလာတာ",
+      "nameTh": "โรตีพม่า",
+      "image": null,
+      "price": 45,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-002",
+      "categoryKey": "category-001",
+      "nameEn": "Burmese Hot Tea",
+      "nameMy": "လက်ဖက်ရည်",
+      "nameTh": "ชานมร้อน",
+      "image": "images/menu-002.jpg",
+      "price": 35,
+      "boxFeeEnabled": false,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-003",
+      "categoryKey": "category-001",
+      "nameEn": "Roti",
+      "nameMy": "ထပ်တစ်ရာ",
+      "nameTh": "โรตี",
+      "image": null,
+      "price": 40,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-004",
+      "categoryKey": "category-002",
+      "nameEn": "Fried rice chickpeas salad",
+      "nameMy": "ပဲပြုတ်ထမင်းကြော် + ကြက်ဥ",
+      "nameTh": "ข้าวผัดถัว",
+      "image": "images/menu-004.jpg",
+      "price": 65,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-005",
+      "categoryKey": "category-002",
+      "nameEn": "Rice tea leaf salad",
+      "nameMy": "လက်ဖက်ထမင်း + ကြက်ဥ",
+      "nameTh": "ยำใบชา",
+      "image": "images/menu-005.jpg",
+      "price": 65,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-006",
+      "categoryKey": "category-002",
+      "nameEn": "Chinese fried rice",
+      "nameMy": "တရုတ်ထမင်းကြော်",
+      "nameTh": "ข้าวผัดจีน",
+      "image": "images/menu-006.jpg",
+      "price": 60,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-007",
+      "categoryKey": "category-004",
+      "nameEn": "Steamed Rice",
+      "nameMy": "ထမင်းဖြူ",
+      "nameTh": "ข้าวสวย",
+      "image": null,
+      "price": 20,
+      "boxFeeEnabled": false,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": false,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-008",
+      "categoryKey": "category-004",
+      "nameEn": "Rice Set Meal",
+      "nameMy": "ထမင်း ပုံစား",
+      "nameTh": "ข้าวราดแกง",
+      "image": "images/menu-008.jpg",
+      "price": 85,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-009",
+      "categoryKey": "category-004",
+      "nameEn": "Fish Roe Curry",
+      "nameMy": "ငါးဥချက်",
+      "nameTh": "แกงไข่ปลา",
+      "image": "images/menu-009.jpg",
+      "price": 75,
+      "boxFeeEnabled": false,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": false,
+      "hasStockTracking": true,
+      "stock": 30,
+      "initialStock": 30,
+      "isDailyItem": true,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-010",
+      "categoryKey": "category-005",
+      "nameEn": "Stir-Fried Glass Noodles",
+      "nameMy": "ကြာဇံကြော်",
+      "nameTh": "ผัดวุ ้นเส้น สไตล์จีน",
+      "image": "images/menu-010.jpg",
+      "price": 70,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": false,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-011",
+      "categoryKey": "category-005",
+      "nameEn": "Stir-Fried Egg Noodles",
+      "nameMy": "ခေါက်ဆွဲကြော်",
+      "nameTh": "ผัดบะหมี สไตล์จีน",
+      "image": "images/menu-011.jpg",
+      "price": 70,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": false,
+      "allowModifiers": true,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-012",
+      "categoryKey": "category-005",
+      "nameEn": "Khao Soi Salad",
+      "nameMy": "ခေါက်ဆွဲသုပ်",
+      "nameTh": "ยําข้าวซอย",
+      "image": null,
+      "price": 65,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": false,
+      "hasStockTracking": false,
+      "stock": null,
+      "initialStock": null,
+      "isDailyItem": false,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-013",
+      "categoryKey": "category-003",
+      "nameEn": "Sour Rosella Leaf Mixed Rice",
+      "nameMy": "ချဥ်ပေါင်ထမင်းနယ်",
+      "nameTh": "ข้าวคลุกใบส้มป่อย",
+      "image": null,
+      "price": 80,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": false,
+      "hasStockTracking": true,
+      "stock": 30,
+      "initialStock": 30,
+      "isDailyItem": true,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-014",
+      "categoryKey": "category-003",
+      "nameEn": "Pounded Shrimp Paste Mixed Rice",
+      "nameMy": "ငါးပိထောင်းထမင်းနယ်",
+      "nameTh": "ข้าวคลุกน้ำพริกกะปิ",
+      "image": null,
+      "price": 80,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": false,
+      "hasStockTracking": true,
+      "stock": 30,
+      "initialStock": 30,
+      "isDailyItem": true,
+      "isActive": true,
+      "isAvailable": true
+    },
+    {
+      "key": "menu-015",
+      "categoryKey": "category-003",
+      "nameEn": "Fermented Fish Paste Mixed Rice",
+      "nameMy": "ငါးပိရည်ကြိုထမင်းနယ်",
+      "nameTh": "ข้าวคลุกน้ำพริกปลาร้าต้ม",
+      "image": null,
+      "price": 80,
+      "boxFeeEnabled": true,
+      "boxFee": 5,
+      "allowAddOns": true,
+      "allowModifiers": false,
+      "hasStockTracking": true,
+      "stock": 30,
+      "initialStock": 30,
+      "isDailyItem": true,
+      "isActive": true,
+      "isAvailable": true
+    }
+  ],
+  "addOns": [
+    {
+      "key": "addon-001",
+      "nameEn": "Omelette",
+      "nameMy": "ကြက်ဥမွှေကြော်",
+      "nameTh": "ไข่เจียว (Khai Chiao)",
+      "price": 10,
+      "isActive": true
+    },
+    {
+      "key": "addon-002",
+      "nameEn": "Fried Pork",
+      "nameMy": "ဝက်သားကြော်",
+      "nameTh": "Fried Pork",
+      "price": 10,
+      "isActive": true
+    },
+    {
+      "key": "addon-003",
+      "nameEn": "Helf fried",
+      "nameMy": "Helf fried",
+      "nameTh": "Helf fried",
+      "price": 10,
+      "isActive": true
+    },
+    {
+      "key": "addon-004",
+      "nameEn": "Tea Large Size",
+      "nameMy": "တိုင်ကီ",
+      "nameTh": "ชาไซซ์ใหญ่",
+      "price": 10,
+      "isActive": false
+    },
+    {
+      "key": "addon-005",
+      "nameEn": "Half Fried Egg",
+      "nameMy": "Half Fried Egg",
+      "nameTh": "ไข่ดาว",
+      "price": 10,
+      "isActive": true
+    },
+    {
+      "key": "addon-006",
+      "nameEn": "Fried Chicken",
+      "nameMy": "ကြက်သားကြော်",
+      "nameTh": "Fried Chicken",
+      "price": 10,
+      "isActive": true
+    },
+    {
+      "key": "addon-007",
+      "nameEn": "Ice Tea",
+      "nameMy": "လက်ဖက်ရည်အေး ခွက်ကြီး",
+      "nameTh": "ชาเย็น",
+      "price": 10,
+      "isActive": false
+    }
+  ],
+  "menuAddOns": [
+    {
+      "menuKey": "menu-007",
+      "addOnKey": "addon-001"
+    },
+    {
+      "menuKey": "menu-007",
+      "addOnKey": "addon-002"
+    },
+    {
+      "menuKey": "menu-007",
+      "addOnKey": "addon-003"
+    },
+    {
+      "menuKey": "menu-007",
+      "addOnKey": "addon-006"
+    },
+    {
+      "menuKey": "menu-002",
+      "addOnKey": "addon-004"
+    },
+    {
+      "menuKey": "menu-002",
+      "addOnKey": "addon-007"
+    },
+    {
+      "menuKey": "menu-004",
+      "addOnKey": "addon-001"
+    },
+    {
+      "menuKey": "menu-004",
+      "addOnKey": "addon-005"
+    },
+    {
+      "menuKey": "menu-005",
+      "addOnKey": "addon-001"
+    },
+    {
+      "menuKey": "menu-005",
+      "addOnKey": "addon-005"
+    },
+    {
+      "menuKey": "menu-006",
+      "addOnKey": "addon-001"
+    },
+    {
+      "menuKey": "menu-006",
+      "addOnKey": "addon-005"
+    },
+    {
+      "menuKey": "menu-015",
+      "addOnKey": "addon-001"
+    },
+    {
+      "menuKey": "menu-015",
+      "addOnKey": "addon-003"
+    },
+    {
+      "menuKey": "menu-008",
+      "addOnKey": "addon-001"
+    },
+    {
+      "menuKey": "menu-008",
+      "addOnKey": "addon-005"
+    }
+  ],
+  "modifierGroups": [
+    {
+      "key": "group-001",
+      "nameEn": "Tea",
+      "nameMy": "လက်ဖက်ရည်",
+      "nameTh": "ชาพม่าร้อน",
+      "isActive": true
+    },
+    {
+      "key": "group-002",
+      "nameEn": "Pea/Sugar",
+      "nameMy": "ပဲ/သကြား",
+      "nameTh": "ถั่ว/น้ำตาล",
+      "isActive": true
+    },
+    {
+      "key": "group-003",
+      "nameEn": "Tea",
+      "nameMy": "လက်ဖက်ရည်",
+      "nameTh": "ชาพม่าร้อน",
+      "isActive": true
+    },
+    {
+      "key": "group-004",
+      "nameEn": "Pork/Chick",
+      "nameMy": "ဝက်/ကြက်",
+      "nameTh": "หมู/ไก่",
+      "isActive": true
+    },
+    {
+      "key": "group-005",
+      "nameEn": "Egg",
+      "nameMy": "ကြက်ဥကြော်",
+      "nameTh": "ไข่ไก่",
+      "isActive": true
+    },
+    {
+      "key": "group-demo-rice",
+      "nameEn": "Rice portion",
+      "nameMy": "Rice portion",
+      "nameTh": "Rice portion",
+      "isActive": true
+    }
+  ],
+  "modifierOptions": [
+    {
+      "key": "option-001",
+      "groupKey": "group-001",
+      "nameEn": "Regular",
+      "nameMy": "ပုံမှန်",
+      "nameTh": "รสปกติ",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 0,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-002",
+      "groupKey": "group-001",
+      "nameEn": "Sweet and Creamy",
+      "nameMy": "ချိုဆိမ့်",
+      "nameTh": "หวานมัน",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 1,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-003",
+      "groupKey": "group-001",
+      "nameEn": "Strong and Creamy",
+      "nameMy": "ကျဆိမ့်",
+      "nameTh": "เข้มมัน (ชาเข้มข้นแต่หวานมัน)",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 2,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-004",
+      "groupKey": "group-001",
+      "nameEn": "Less Sweet & Creamy",
+      "nameMy": "ပေါ့ဆိမ့်",
+      "nameTh": "หวานน้อยมัน",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 3,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-005",
+      "groupKey": "group-001",
+      "nameEn": "Sweet and Strong",
+      "nameMy": "ချိုကျ",
+      "nameTh": "หวานเข้ม",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 4,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-006",
+      "groupKey": "group-001",
+      "nameEn": "Less sweet and strong",
+      "nameMy": "ပေါ့ကျ",
+      "nameTh": "หวานน้อย เข้มๆ",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 7,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-007",
+      "groupKey": "group-001",
+      "nameEn": "More Sweet and Creamy",
+      "nameMy": "ချိုပျစ်",
+      "nameTh": "หวานกว่านี้ และ มันๆ",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 8,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-008",
+      "groupKey": "group-001",
+      "nameEn": "Less Sweet",
+      "nameMy": "ချိုပေါ့",
+      "nameTh": "ชาหวานน้อยใส่นม",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 9,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-009",
+      "groupKey": "group-002",
+      "nameEn": "Pea",
+      "nameMy": "ပဲ",
+      "nameTh": "ถั่ว",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 0,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-010",
+      "groupKey": "group-002",
+      "nameEn": "Sugar",
+      "nameMy": "သကြား",
+      "nameTh": "น้ำตาล",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 1,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-011",
+      "groupKey": "group-003",
+      "nameEn": "Large Size",
+      "nameMy": "တိုင်ကီ",
+      "nameTh": "แก้วใหญ่",
+      "extraPrice": 10,
+      "isActive": true,
+      "orderIndex": 0,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-012",
+      "groupKey": "group-003",
+      "nameEn": "Ice Tea",
+      "nameMy": "လက်ဖက်ရည်အေး",
+      "nameTh": "ชาเย็น",
+      "extraPrice": 10,
+      "isActive": true,
+      "orderIndex": 1,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-013",
+      "groupKey": "group-004",
+      "nameEn": "Pork",
+      "nameMy": "ဝက်သား",
+      "nameTh": "เนื้อหมู",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 0,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-014",
+      "groupKey": "group-004",
+      "nameEn": "Chicken",
+      "nameMy": "ကြက်သား",
+      "nameTh": "ไก่",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 1,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-015",
+      "groupKey": "group-005",
+      "nameEn": "Omelette",
+      "nameMy": "ကြက်ဥမွှေကြော်",
+      "nameTh": "ไข่เจียว (Khai Chiao)",
+      "extraPrice": 10,
+      "isActive": true,
+      "orderIndex": 0,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-016",
+      "groupKey": "group-005",
+      "nameEn": "Omelette with vegetables",
+      "nameMy": "ကြက်ဥအစုံကြော်",
+      "nameTh": "ไข่เจียวใส่ผัก",
+      "extraPrice": 10,
+      "isActive": true,
+      "orderIndex": 2,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-demo-standard",
+      "groupKey": "group-demo-rice",
+      "nameEn": "Standard",
+      "nameMy": "Standard",
+      "nameTh": "Standard",
+      "extraPrice": 0,
+      "isActive": true,
+      "orderIndex": 0,
+      "linkedMenuKey": null
+    },
+    {
+      "key": "option-demo-extra-rice",
+      "groupKey": "group-demo-rice",
+      "nameEn": "Extra rice",
+      "nameMy": "Extra rice",
+      "nameTh": "Extra rice",
+      "extraPrice": 10,
+      "isActive": true,
+      "orderIndex": 1,
+      "linkedMenuKey": "menu-007"
+    }
+  ],
+  "menuModifierGroups": [
+    {
+      "menuKey": "menu-001",
+      "groupKey": "group-002",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-002",
+      "groupKey": "group-001",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-002",
+      "groupKey": "group-003",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-010",
+      "groupKey": "group-004",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-011",
+      "groupKey": "group-004",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-004",
+      "groupKey": "group-005",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-005",
+      "groupKey": "group-005",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-006",
+      "groupKey": "group-004",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-003",
+      "groupKey": "group-002",
+      "minSelection": 0,
+      "maxSelection": 1,
+      "defaultOptionKey": null
+    },
+    {
+      "menuKey": "menu-008",
+      "groupKey": "group-demo-rice",
+      "minSelection": 1,
+      "maxSelection": 1,
+      "defaultOptionKey": "option-demo-standard"
+    }
+  ],
+  "ingredients": [
+    {
+      "key": "flour",
+      "name": "Flour",
+      "nameMy": "Flour",
+      "unit": "g",
+      "initialStock": 20000,
+      "minimumStock": 2000,
+      "unitCost": 0.02
+    },
+    {
+      "key": "tea",
+      "name": "Tea leaves",
+      "nameMy": "Tea leaves",
+      "unit": "g",
+      "initialStock": 3000,
+      "minimumStock": 300,
+      "unitCost": 0.1
+    },
+    {
+      "key": "milk",
+      "name": "Milk",
+      "nameMy": "Milk",
+      "unit": "ml",
+      "initialStock": 10000,
+      "minimumStock": 1000,
+      "unitCost": 0.03
+    },
+    {
+      "key": "sugar",
+      "name": "Sugar",
+      "nameMy": "Sugar",
+      "unit": "g",
+      "initialStock": 8000,
+      "minimumStock": 800,
+      "unitCost": 0.02
+    },
+    {
+      "key": "rice",
+      "name": "Rice",
+      "nameMy": "Rice",
+      "unit": "g",
+      "initialStock": 30000,
+      "minimumStock": 3000,
+      "unitCost": 0.03
+    },
+    {
+      "key": "eggs",
+      "name": "Eggs",
+      "nameMy": "Eggs",
+      "unit": "pcs",
+      "initialStock": 200,
+      "minimumStock": 30,
+      "unitCost": 4
+    },
+    {
+      "key": "oil",
+      "name": "Cooking oil",
+      "nameMy": "Cooking oil",
+      "unit": "ml",
+      "initialStock": 10000,
+      "minimumStock": 1000,
+      "unitCost": 0.06
+    },
+    {
+      "key": "chickpeas",
+      "name": "Chickpeas",
+      "nameMy": "Chickpeas",
+      "unit": "g",
+      "initialStock": 8000,
+      "minimumStock": 800,
+      "unitCost": 0.04
+    },
+    {
+      "key": "pickled-tea",
+      "name": "Pickled tea leaves",
+      "nameMy": "Pickled tea leaves",
+      "unit": "g",
+      "initialStock": 5000,
+      "minimumStock": 500,
+      "unitCost": 0.08
+    },
+    {
+      "key": "chicken",
+      "name": "Chicken",
+      "nameMy": "Chicken",
+      "unit": "g",
+      "initialStock": 12000,
+      "minimumStock": 1000,
+      "unitCost": 0.12
+    },
+    {
+      "key": "fish",
+      "name": "Fish",
+      "nameMy": "Fish",
+      "unit": "g",
+      "initialStock": 10000,
+      "minimumStock": 1000,
+      "unitCost": 0.15
+    },
+    {
+      "key": "glass-noodles",
+      "name": "Glass noodles",
+      "nameMy": "Glass noodles",
+      "unit": "g",
+      "initialStock": 10000,
+      "minimumStock": 1000,
+      "unitCost": 0.05
+    },
+    {
+      "key": "egg-noodles",
+      "name": "Egg noodles",
+      "nameMy": "Egg noodles",
+      "unit": "g",
+      "initialStock": 10000,
+      "minimumStock": 1000,
+      "unitCost": 0.06
+    },
+    {
+      "key": "vegetables",
+      "name": "Mixed vegetables",
+      "nameMy": "Mixed vegetables",
+      "unit": "g",
+      "initialStock": 12000,
+      "minimumStock": 1000,
+      "unitCost": 0.04
+    },
+    {
+      "key": "chili",
+      "name": "Chili paste",
+      "nameMy": "Chili paste",
+      "unit": "g",
+      "initialStock": 1000,
+      "minimumStock": 100,
+      "unitCost": 0.09
+    }
+  ],
+  "recipes": [
+    {
+      "menuKey": "menu-001",
+      "ingredientKey": "flour",
+      "quantity": 100
+    },
+    {
+      "menuKey": "menu-001",
+      "ingredientKey": "oil",
+      "quantity": 15
+    },
+    {
+      "menuKey": "menu-002",
+      "ingredientKey": "tea",
+      "quantity": 8
+    },
+    {
+      "menuKey": "menu-002",
+      "ingredientKey": "milk",
+      "quantity": 150
+    },
+    {
+      "menuKey": "menu-002",
+      "ingredientKey": "sugar",
+      "quantity": 12
+    },
+    {
+      "menuKey": "menu-003",
+      "ingredientKey": "flour",
+      "quantity": 90
+    },
+    {
+      "menuKey": "menu-003",
+      "ingredientKey": "oil",
+      "quantity": 10
+    },
+    {
+      "menuKey": "menu-003",
+      "ingredientKey": "sugar",
+      "quantity": 6
+    },
+    {
+      "menuKey": "menu-004",
+      "ingredientKey": "rice",
+      "quantity": 150
+    },
+    {
+      "menuKey": "menu-004",
+      "ingredientKey": "chickpeas",
+      "quantity": 50
+    },
+    {
+      "menuKey": "menu-004",
+      "ingredientKey": "eggs",
+      "quantity": 1
+    },
+    {
+      "menuKey": "menu-004",
+      "ingredientKey": "oil",
+      "quantity": 10
+    },
+    {
+      "menuKey": "menu-005",
+      "ingredientKey": "rice",
+      "quantity": 150
+    },
+    {
+      "menuKey": "menu-005",
+      "ingredientKey": "pickled-tea",
+      "quantity": 25
+    },
+    {
+      "menuKey": "menu-005",
+      "ingredientKey": "eggs",
+      "quantity": 1
+    },
+    {
+      "menuKey": "menu-005",
+      "ingredientKey": "oil",
+      "quantity": 10
+    },
+    {
+      "menuKey": "menu-006",
+      "ingredientKey": "rice",
+      "quantity": 180
+    },
+    {
+      "menuKey": "menu-006",
+      "ingredientKey": "eggs",
+      "quantity": 1
+    },
+    {
+      "menuKey": "menu-006",
+      "ingredientKey": "vegetables",
+      "quantity": 40
+    },
+    {
+      "menuKey": "menu-006",
+      "ingredientKey": "oil",
+      "quantity": 15
+    },
+    {
+      "menuKey": "menu-007",
+      "ingredientKey": "rice",
+      "quantity": 150
+    },
+    {
+      "menuKey": "menu-008",
+      "ingredientKey": "rice",
+      "quantity": 200
+    },
+    {
+      "menuKey": "menu-008",
+      "ingredientKey": "chicken",
+      "quantity": 100
+    },
+    {
+      "menuKey": "menu-008",
+      "ingredientKey": "vegetables",
+      "quantity": 60
+    },
+    {
+      "menuKey": "menu-008",
+      "ingredientKey": "oil",
+      "quantity": 15
+    },
+    {
+      "menuKey": "menu-009",
+      "ingredientKey": "fish",
+      "quantity": 100
+    },
+    {
+      "menuKey": "menu-009",
+      "ingredientKey": "chili",
+      "quantity": 20
+    },
+    {
+      "menuKey": "menu-009",
+      "ingredientKey": "oil",
+      "quantity": 15
+    },
+    {
+      "menuKey": "menu-010",
+      "ingredientKey": "glass-noodles",
+      "quantity": 180
+    },
+    {
+      "menuKey": "menu-010",
+      "ingredientKey": "chicken",
+      "quantity": 80
+    },
+    {
+      "menuKey": "menu-010",
+      "ingredientKey": "vegetables",
+      "quantity": 40
+    },
+    {
+      "menuKey": "menu-010",
+      "ingredientKey": "oil",
+      "quantity": 10
+    },
+    {
+      "menuKey": "menu-011",
+      "ingredientKey": "egg-noodles",
+      "quantity": 180
+    },
+    {
+      "menuKey": "menu-011",
+      "ingredientKey": "eggs",
+      "quantity": 1
+    },
+    {
+      "menuKey": "menu-011",
+      "ingredientKey": "vegetables",
+      "quantity": 40
+    },
+    {
+      "menuKey": "menu-011",
+      "ingredientKey": "oil",
+      "quantity": 10
+    },
+    {
+      "menuKey": "menu-012",
+      "ingredientKey": "egg-noodles",
+      "quantity": 150
+    },
+    {
+      "menuKey": "menu-012",
+      "ingredientKey": "vegetables",
+      "quantity": 60
+    },
+    {
+      "menuKey": "menu-012",
+      "ingredientKey": "chili",
+      "quantity": 10
+    },
+    {
+      "menuKey": "menu-013",
+      "ingredientKey": "rice",
+      "quantity": 180
+    },
+    {
+      "menuKey": "menu-013",
+      "ingredientKey": "vegetables",
+      "quantity": 60
+    },
+    {
+      "menuKey": "menu-013",
+      "ingredientKey": "eggs",
+      "quantity": 1
+    },
+    {
+      "menuKey": "menu-013",
+      "ingredientKey": "oil",
+      "quantity": 10
+    },
+    {
+      "menuKey": "menu-014",
+      "ingredientKey": "rice",
+      "quantity": 180
+    },
+    {
+      "menuKey": "menu-014",
+      "ingredientKey": "fish",
+      "quantity": 40
+    },
+    {
+      "menuKey": "menu-014",
+      "ingredientKey": "chili",
+      "quantity": 15
+    },
+    {
+      "menuKey": "menu-014",
+      "ingredientKey": "eggs",
+      "quantity": 1
+    },
+    {
+      "menuKey": "menu-015",
+      "ingredientKey": "rice",
+      "quantity": 180
+    },
+    {
+      "menuKey": "menu-015",
+      "ingredientKey": "fish",
+      "quantity": 50
+    },
+    {
+      "menuKey": "menu-015",
+      "ingredientKey": "chili",
+      "quantity": 15
+    },
+    {
+      "menuKey": "menu-015",
+      "ingredientKey": "eggs",
+      "quantity": 1
+    }
+  ]
+}

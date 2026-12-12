@@ -1,6 +1,7 @@
 import { getReceiptProfile, type ReceiptProfile } from "../api/settingsApi";
 import { API_BASE_URL } from "../api/client";
 import { shopLogoUrl } from "../shared/shopProfile";
+import { deployment } from "../config/runtime";
 import type { Order, OrderItem } from "../types/domain";
 import { printEscPosBytesViaBluetooth, printEscPosViaBluetooth } from "./bluetoothPrinter";
 import { formatDate, formatTime } from "./format";
@@ -20,6 +21,7 @@ const profileText = (value: string | null | undefined) =>
 const profileHeader = (profile?: ReceiptProfile, shopName?: string) =>
   [
     profileText(profile?.name || shopName || DEFAULT_SHOP_NAME),
+    ...(profile?.isDemo ? ["DEMO - TEMPORARY DATA", "PAYMENTS ARE SIMULATED"] : []),
     profileText(profile?.receiptHeader),
     profileText(profile?.address),
     profileText(profile?.phone),
@@ -685,6 +687,7 @@ const buildKitchenTicketText = (
   myanmar: boolean,
 ): string => {
   const lines = [
+    ...(deployment.demoMode ? ["DEMO - TEMPORARY DATA"] : []),
     `Order ID: ${getOrderLabel(order)}`,
     `Table: ${getTableLabel(order)}`,
     ...(isTakeawayOrder(order) ? [`Name: ${getOrderCustomerName(order)}`] : []),
@@ -812,6 +815,7 @@ const buildHybridKitchenTicketBytes = async (orders: Order[], paperSize: Printer
     new Uint8Array([0x1b, 0x40, 0x1b, 0x74, 0x1e, 0x1b, 0x61, 0x00]),
     asciiPrintBytes(
       [
+        ...(deployment.demoMode ? ["DEMO - TEMPORARY DATA"] : []),
         `Order ID: ${orders.length === 1 ? getOrderLabel(baseOrder) : `Multiple (${orders.length})`}`,
         `Table: ${getTableLabel(baseOrder)}`,
         ...(isTakeawayOrder(baseOrder) ? [`Name: ${getOrderCustomerName(baseOrder)}`] : []),
@@ -862,6 +866,7 @@ const buildKitchenSessionTicketText = (
   const baseOrder = orders[0];
   const tableLabel = getTableLabel(baseOrder);
   const lines = [
+    ...(deployment.demoMode ? ["DEMO - TEMPORARY DATA"] : []),
     `Order ID: ${orders.length === 1 ? getOrderLabel(baseOrder) : `Multiple (${orders.length})`}`,
     `Table: ${tableLabel}`,
     ...(isTakeawayOrder(baseOrder) ? [`Name: ${getOrderCustomerName(baseOrder)}`] : []),
@@ -1425,6 +1430,7 @@ export const printKitchenTicket = async (order: Order, shopName = DEFAULT_SHOP_N
       </head>
       <body>
         <main>
+          ${deployment.demoMode ? `<p>DEMO - TEMPORARY DATA</p>` : ""}
           <div class="row">
             <span class="label">Order ID</span>
             <span class="strong">${escapeHtml(getOrderLabel(order))}</span>
@@ -1626,6 +1632,7 @@ export const printKitchenSessionTicket = async (orders: Order[], shopName = DEFA
       </head>
       <body>
         <main>
+          ${deployment.demoMode ? `<p>DEMO - TEMPORARY DATA</p>` : ""}
           <div class="row">
             <span class="label">Order ID</span>
             <span class="strong">${orders.length === 1 ? escapeHtml(getOrderLabel(baseOrder)) : `Multiple (${escapeHtml(orders.length)})`}</span>

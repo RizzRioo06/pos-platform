@@ -11,16 +11,10 @@ export function CustomerShell({ children, bottomPadding = true }: CustomerShellP
     if (!viewport) return;
 
     const updateKeyboardInset = () => {
-      const inset = Math.max(
-        0,
-        window.innerHeight - viewport.height - viewport.offsetTop,
-      );
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       const keyboardInset = inset > 80 ? Math.round(inset) : 0;
 
-      document.documentElement.style.setProperty(
-        "--keyboard-inset",
-        `${keyboardInset}px`,
-      );
+      document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInset}px`);
       document.body.classList.toggle("keyboard-open", keyboardInset > 0);
 
       if (keyboardInset > 0 && document.activeElement instanceof HTMLElement) {
@@ -51,12 +45,16 @@ export function CustomerShell({ children, bottomPadding = true }: CustomerShellP
         bottomPadding ? "pb-24" : ""
       }`}
       style={{
+        minHeight: "calc(100vh - var(--demo-notice-height, 0px))",
         paddingBottom: bottomPadding
           ? "calc(6rem + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px))"
           : undefined,
       }}
     >
-      <div className="mx-auto min-h-screen w-full max-w-2xl overflow-x-hidden bg-background">
+      <div
+        style={{ minHeight: "calc(100vh - var(--demo-notice-height, 0px))" }}
+        className="mx-auto min-h-screen w-full max-w-2xl overflow-x-hidden bg-background"
+      >
         {children}
       </div>
     </div>
