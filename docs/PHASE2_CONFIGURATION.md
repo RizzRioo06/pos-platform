@@ -63,5 +63,18 @@ The broad inherited seed still requires a dedicated replacement. Visitor workspa
 and comprehensive native profile isolation are not established by these configuration changes.
 
 Existing dependency audit/deprecation findings, full Node 22 CI execution, Docker image builds,
-Android builds/hardware, UI end-to-end testing, and a dedicated offline secret scanner remain
+Android hardware, UI end-to-end testing, and a dedicated offline secret scanner remain
 separate verification tasks. Local checks use the available Node 26.12.1 runtime.
+
+## Android setup follow-up
+
+The post-milestone IDE review reproduced a failed Gradle project import caused by the
+missing generated `capacitor-cordova-android-plugins` directory. Capacitor sync restored it.
+The product Gradle build and all 27 native tests then passed, including debug APK assembly.
+
+The inherited Android npm commands used `gradlew.bat` unconditionally. They now prepare the
+native project and use a platform-aware wrapper runner with local JDK/SDK discovery. The
+root `npm run check:android` command was verified end to end on this Mac. Workspace Gradle
+discovery and explicit DSL imports support editor reimport without disabling diagnostics.
+No generated Android artifacts or local secrets are added to version control. Windows/Linux
+runner paths have not been executed here; physical hardware verification is still separate.

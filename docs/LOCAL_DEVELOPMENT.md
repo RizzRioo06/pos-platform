@@ -111,6 +111,36 @@ Hosting, reverse-proxy rollout, and production deployment are not selected or pe
 The temporary product application ID is `com.example.posplatform`, distinct from the client.
 The Java namespace is retained until the Android identity milestone. Use independent signing.
 
+After a fresh checkout/dependency install, prepare the generated native project:
+
+```sh
+npm run android:prepare --prefix frontend_pos
+```
+
+For a complete local Android check from the product root:
+
+```sh
+npm run check:android
+```
+
+This builds the web assets, runs Capacitor sync, then executes native unit tests and debug
+APK assembly. `android:test` and `android:assemble` in the frontend package are also available
+individually. The runner chooses the platform's Gradle wrapper, discovers Android Studio's
+bundled Java runtime when `JAVA_HOME` is unset, and locates the standard local SDK. Explicit
+`JAVA_HOME` and `ANDROID_HOME`/`ANDROID_SDK_ROOT` settings take precedence. Gradle's checked-in
+daemon configuration selects its required Java toolchain.
+
+The generated `capacitor-cordova-android-plugins` directory is required by Gradle and is
+intentionally Git-ignored. Its absence prevents project import and can produce IDE markers
+such as `unable to resolve class GradleException`. Run preparation first, then refresh the
+Gradle project or reload the IDE window to discard the failed import. Workspace Gradle
+discovery targets `frontend_pos/android`; the source reference and generated/cache folders
+are excluded from the normal explorer/search view.
+
+Use `git status --short --untracked-files=all` to distinguish actual untracked files from
+ignored local dependencies, secrets, generated native files, and build output. Do not commit
+those generated artifacts to fix editor markers.
+
 - Omit `CAPACITOR_SERVER_URL` to use bundled web assets, already built with explicit endpoints.
 - For remote-web mode, supply an HTTPS origin. Local HTTP additionally requires
   `CAPACITOR_SERVER_CLEARTEXT=true` and a local IP/hostname.
@@ -124,4 +154,6 @@ The Java namespace is retained until the Android identity milestone. Use indepen
   cannot be scanned successfully from a different device.
 
 Runtime profile enrollment, a final product identity, and hardware verification remain later
-work. Android builds were not verified in this milestone.
+work. A follow-up setup check on December 12, 2026 passed all 27 native unit tests and debug
+APK assembly on this Mac. Inherited Gradle/plugin deprecation warnings remain; they do not
+prevent the current build. Physical hardware and manual UI acceptance remain unverified.
