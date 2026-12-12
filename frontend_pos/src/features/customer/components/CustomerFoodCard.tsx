@@ -11,6 +11,7 @@ import {
 import type { MenuViewMode } from "../../../shared/ui/MenuViewToggle";
 
 interface CustomerFoodCardProps {
+  shopName?: string;
   item: MenuItem;
   onAddToCart: (item: MenuItem) => void;
   onClick: () => void;
@@ -20,6 +21,7 @@ interface CustomerFoodCardProps {
 }
 
 export function CustomerFoodCard({
+  shopName = "Your shop",
   item,
   onAddToCart,
   onClick,
@@ -123,7 +125,7 @@ export function CustomerFoodCard({
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-secondary/30 to-muted text-primary">
               <Coffee className="h-8 w-8" />
-              <span className="text-xs font-medium">Ahnyar House</span>
+              <span className="text-xs font-medium">{shopName}</span>
             </div>
           )}
           {(!available || !inStock) && (

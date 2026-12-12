@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { PUBLIC_SHOPS } from "../publicMenu";
+import { usePublicShop, usePublicShops } from "../usePublicShop";
 import { usePublicMetadata } from "../publicMetadata";
 import { PublicLegalLinks } from "../components/PublicLegalLinks";
 import "./restaurantHome.css";
@@ -11,18 +11,25 @@ export type PublicLegalKind = "privacy" | "terms";
 // Operator names/addresses and retention periods have not yet been confirmed by
 // the owner. These drafts are excluded from the sitemap and marked noindex.
 export const LEGAL_REVIEW_REQUIRED = true;
-const UPDATED_DATE = "9 December 2026";
+const UPDATED_DATE = "12 December 2026";
 
 function ShopContacts() {
+  const shops = usePublicShops();
   return (
     <ul className="public-legal-contacts">
-      {PUBLIC_SHOPS.map((shop) => (
+      {shops.map((shop) => (
         <li key={shop.id}>
-          <strong>Ahnyar House · {shop.label}</strong>
-          <a href={`tel:${shop.phone}`}>{shop.phone}</a>
-          <a href={shop.facebookUrl} target="_blank" rel="noopener noreferrer">
-            Facebook
-          </a>
+          <strong>
+            {shop.name} · {shop.label}
+          </strong>
+          {shop.phone && <a href={`tel:${shop.phone}`}>{shop.phone}</a>}
+          {shop.email && <a href={`mailto:${shop.email}`}>{shop.email}</a>}
+          {shop.address && <p>{shop.address}</p>}
+          {shop.facebookUrl && (
+            <a href={shop.facebookUrl} target="_blank" rel="noopener noreferrer">
+              Facebook
+            </a>
+          )}
         </li>
       ))}
     </ul>
@@ -35,10 +42,10 @@ function PrivacyContent() {
       <section id="privacy-scope">
         <h2>1. Who this notice covers</h2>
         <p>
-          This draft describes the Ahnyar House website, public menu and existing restaurant
-          ordering pages for Chiang Rai and Chiang Mai. Browsing the showcase does not place an
-          order. The restaurant operators’ legal names and postal addresses must be confirmed before
-          this notice becomes effective.
+          This draft describes the shop website, public menu and existing restaurant ordering pages
+          for the configured shop. Browsing the showcase does not place an order. The restaurant
+          operators’ legal names and postal addresses must be confirmed before this notice becomes
+          effective.
         </p>
         <p>
           For questions about your information, contact the relevant shop using the details below.
@@ -150,8 +157,8 @@ function TermsContent() {
       <section id="terms-purpose">
         <h2>1. About the website</h2>
         <p>
-          The Ahnyar House homepage and public menu introduce our Burmese food and shops in Chiang
-          Rai and Chiang Mai. They are for browsing and do not submit an order. The website also has
+          The shop homepage and public menu introduce our food, drinks and shop locations at the
+          configured shop. They are for browsing and do not submit an order. The website also has
           separate existing restaurant ordering pages.
         </p>
         <p>
@@ -187,7 +194,7 @@ function TermsContent() {
       <section id="terms-content">
         <h2>4. Website content and reasonable use</h2>
         <p>
-          Branding, photos and other content may belong to Ahnyar House or their respective owners.
+          Branding, photos and other content may belong to this shop or their respective owners.
           Reuse should respect the rights of those owners and any permissions provided by applicable
           law.
         </p>
@@ -213,10 +220,7 @@ function TermsContent() {
       </section>
       <section id="terms-contact">
         <h2>7. Contact the relevant shop</h2>
-        <p>
-          Contact the relevant Ahnyar House shop for questions about menu information or these
-          terms.
-        </p>
+        <p>Contact the relevant shop for questions about menu information or these terms.</p>
         <ShopContacts />
         <p>
           For details about personal information, see our{" "}
@@ -228,13 +232,16 @@ function TermsContent() {
 }
 
 export function PublicLegalPage({ kind }: { kind: PublicLegalKind }) {
+  const profile = usePublicShop();
   const privacy = kind === "privacy";
   const title = privacy ? "Privacy Policy" : "Terms of Use";
   usePublicMetadata({
-    title: `${title}${LEGAL_REVIEW_REQUIRED ? " — Draft" : ""} | Ahnyar House`,
+    siteName: profile.name,
+    imageUrl: profile.logoUrl,
+    title: `${title}${LEGAL_REVIEW_REQUIRED ? " — Draft" : ""} | ${profile.name}`,
     description: privacy
-      ? "How the Ahnyar House website and ordering pages handle personal information. Draft pending operator and retention details."
-      : "Website-use terms for the Ahnyar House showcase and public menu. Draft pending owner review.",
+      ? "How the shop website and ordering pages handle personal information. Draft pending operator and retention details."
+      : "Website-use terms for the shop showcase and public menu. Draft pending owner review.",
     path: privacy ? "/privacy-policy" : "/terms-of-use",
     noIndex: LEGAL_REVIEW_REQUIRED,
   });
@@ -248,9 +255,10 @@ export function PublicLegalPage({ kind }: { kind: PublicLegalKind }) {
       </a>
       <header className="home-header home-container">
         <Link to="/#top" className="home-brand">
-          <img src="/product-placeholder.svg" alt="" width="52" height="52" />
+          <img src={profile.logoUrl || "/product-placeholder.svg"} alt="" width="52" height="52" />
           <span>
-            Ahnyar House<small>Burmese Food &amp; Restaurant</small>
+            {profile.name}
+            <small>Food &amp; drinks</small>
           </span>
         </Link>
         <Link to="/#top" className="public-legal-home">
@@ -258,7 +266,7 @@ export function PublicLegalPage({ kind }: { kind: PublicLegalKind }) {
         </Link>
       </header>
       <main id="legal-main" className="public-legal-content">
-        <p className="home-eyebrow">Ahnyar House · Website information</p>
+        <p className="home-eyebrow">{profile.name} · Website information</p>
         <h1>{title}</h1>
         <p className="public-legal-date">Draft updated {UPDATED_DATE}</p>
         {LEGAL_REVIEW_REQUIRED && (
@@ -274,7 +282,9 @@ export function PublicLegalPage({ kind }: { kind: PublicLegalKind }) {
       </main>
       <footer className="home-footer home-container public-legal-footer">
         <div className="home-footer-bottom">
-          <p>© 2026 Ahnyar House.</p>
+          <p>
+            © {new Date().getFullYear()} {profile.name}.
+          </p>
           <PublicLegalLinks backToTop />
         </div>
       </footer>

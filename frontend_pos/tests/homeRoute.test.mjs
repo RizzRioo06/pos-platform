@@ -118,10 +118,17 @@ test("the English showcase ignores staff language preferences and keeps shop con
     const { RestaurantHomePage } = load(
       "../src/features/customer/pages/RestaurantHomePage.tsx",
       function dependencies(name) {
-        if (name.endsWith("/config/runtime")) return { deployment: {
-          publicUrl: "https://shop.example.test", publicIndexing: true,
-          catalogue: { mfu: "https://api.example.test", cm: "https://api2.example.test" },
-        } };
+        if (name.endsWith("/config/runtime"))
+          return {
+            deployment: {
+              publicUrl: "https://shop.example.test",
+              publicIndexing: true,
+              id: "test-shop",
+              apiUrl: "https://api.example.test",
+              defaultShop: "main",
+              catalogue: [{ id: "main", label: "Our shop", apiUrl: "https://api.example.test" }],
+            },
+          };
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "react-router-dom") return router;
@@ -151,7 +158,14 @@ test("the English showcase ignores staff language preferences and keeps shop con
         if (name.endsWith("/useShowcaseCarousel"))
           return load("../src/features/customer/useShowcaseCarousel.ts", () => React);
         if (name.endsWith("/PublicMenuLanguagePicker"))
-          return load("../src/features/customer/components/PublicMenuLanguagePicker.tsx", dependencies);
+          return load(
+            "../src/features/customer/components/PublicMenuLanguagePicker.tsx",
+            dependencies,
+          );
+        if (name.endsWith("/usePublicShop"))
+          return load("../src/features/customer/usePublicShop.ts", dependencies);
+        if (name.endsWith("/shared/shopProfile"))
+          return load("../src/shared/shopProfile.ts", dependencies);
         if (name.endsWith("/publicMenu"))
           return load("../src/features/customer/publicMenu.ts", dependencies);
         if (name.endsWith("/showcase"))
@@ -165,20 +179,11 @@ test("the English showcase ignores staff language preferences and keeps shop con
       React.createElement(router.MemoryRouter, null, React.createElement(RestaurantHomePage)),
     );
     assert.doesNotMatch(html, /href="\/(?:waiter|delivery|customer\/cart)/);
-    assert.match(html, /href="\/menu\?shop=mfu"/);
-    assert.match(html, /Chiang Mai/);
-    assert.match(html, /Chiang Rai/);
-    assert.doesNotMatch(html, />MFU<|MFU FAVOURITES|our MFU shop/);
-    assert.match(html, /href="tel:0000000001"/);
-    assert.match(html, /https:\/\/line.me\/R\/ti\/p\/%40demo_shop_a/);
-    assert.equal((html.match(/<iframe /g) ?? []).length, 1);
-    assert.match(html, /demo-mfu/);
+    assert.match(html, /href="\/menu\?shop=main"/);
+    assert.match(html, /Your shop/);
+    assert.equal((html.match(/<iframe /g) ?? []).length, 0);
     assert.match(html, /class="home-location-select"/);
-    assert.match(html, /href="tel:0000000002"/);
-    assert.match(html, /https:\/\/example.invalid\/social\/demo-social-cm/);
-    assert.match(html, /demo-social-mfu/);
-    assert.match(html, /demo-map-mfu/);
-    assert.match(html, /demo-map-cm/);
+    assert.doesNotMatch(html, /Ahnyar|Chiang|0000000001|demo-map/);
     assert.match(html, /id="home-title"/);
     assert.match(html, /id="shops"/);
     assert.match(html, /id="contact"/);

@@ -10,6 +10,7 @@ export const SHOP_TEXT_FIELDS = [
   "taxId",
   "mapLink",
   "facebookLink",
+  "lineId",
   "wifiSsid",
   "wifiPassword",
   "receiptHeader",

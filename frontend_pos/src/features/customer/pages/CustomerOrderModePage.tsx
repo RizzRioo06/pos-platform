@@ -1,3 +1,4 @@
+import { useOrderingShop } from "../usePublicShop";
 import { CheckCircle2, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -10,6 +11,7 @@ import { useLanguage } from "../../../contexts/LanguageContext";
 import { getCustomerText } from "../customerI18n";
 
 export function CustomerOrderModePage() {
+  const shop = useOrderingShop();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -107,12 +109,14 @@ export function CustomerOrderModePage() {
           <div className="px-1 pb-1">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <ShoppingBag className="h-6 w-6" />
+                {shop.logoUrl ? (
+                  <img src={shop.logoUrl} alt="" className="h-10 w-10 object-contain" />
+                ) : (
+                  <ShoppingBag className="h-6 w-6" />
+                )}
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Ahnyar House
-                </p>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{shop.name}</p>
                 <h1 className="text-2xl font-semibold">
                   {getCustomerText(language, "chooseHowToOrder")}
                 </h1>

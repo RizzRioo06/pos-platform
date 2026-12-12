@@ -1,3 +1,4 @@
+import { useOrderingShop } from "../usePublicShop";
 import { CheckCircle2, Home, ReceiptText } from "lucide-react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { Order } from "../../../types/domain";
@@ -8,6 +9,7 @@ import { useCustomerCart } from "../CustomerCartContext";
 import { findCustomerSessionOrder, getCustomerMenuPath } from "../customerSessionOrders";
 
 export function CustomerOrderSuccessPage() {
+  const shop = useOrderingShop();
   const navigate = useNavigate();
   const { id: orderId } = useParams();
   const location = useLocation();
@@ -57,7 +59,7 @@ export function CustomerOrderSuccessPage() {
         </div>
         <h1 className="mt-5 text-2xl font-semibold">Order Placed</h1>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-          Your order has been sent to Ahnyar House. Please keep this screen for reference.
+          Your order has been sent to {shop.name}. Please keep this screen for reference.
         </p>
 
         <div className="mt-6 w-full rounded-xl border border-border bg-card p-5 text-left">

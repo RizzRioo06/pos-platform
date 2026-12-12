@@ -94,9 +94,11 @@ Full feature acceptance becomes useful after shop configuration and fictional fi
 - API, Socket.IO, and customer origins are explicit browser build configuration. Socket.IO
   may use its own origin. Catalogue calls go directly to configured APIs with credentials
   omitted; each API must allow its public website origin through CORS.
-- Existing `mfu`/`cm` catalogue identifiers remain temporarily. Both default to the configured
-  API; optional catalogue URL overrides support separate deployments. Their display labels
-  and full location configuration move to the shop-settings milestone.
+- The public catalogue defaults to one shop (`main`) at the configured API.
+  `VITE_PUBLIC_SHOPS` optionally supplies a JSON array of `{id,label,apiUrl}` for separate
+  shop deployments, with `VITE_PUBLIC_DEFAULT_SHOP` selecting the initial ID. Names, logos
+  and contacts are read from each shop API. The old fixed-location environment keys are removed.
+  Rebuild browser assets after changing catalogue deployment configuration.
 - QR requests may specify only the configured public origin. Request Host headers and
   arbitrary query overrides cannot choose a destination.
 - Upload writes, static reads, and deletion all use `UPLOAD_DIR`. Compose volumes are scoped
@@ -154,12 +156,17 @@ those generated artifacts to fix editor markers.
   `-PposAdminUrl=https://...` and `-PposApiUrl=https://...`; optional second origins are
   `-PposSecondaryAdminUrl=...` and `-PposSecondaryApiUrl=...`. Missing/invalid targets fail
   at build configuration. Only configured target slots appear in the selector.
+  Set `-PposShopLabel="Our shop"` and optionally `-PposSecondaryShopLabel="Second shop"`
+  for the existing native selector. These select independent deployments, not database tenants.
 - Existing local selector gateways use explicit `LOCAL_POS_BACKEND_URL` and the chosen private
   Mac IP. Before a LAN test, configure backend public/QR URLs and CORS to that exact gateway
   origin and configure the frontend to bind the intended private interface. Loopback QR codes
   cannot be scanned successfully from a different device.
 
-Runtime profile enrollment, a final product identity, and hardware verification remain later
+The Java namespace is `com.example.posplatform`, matching the independent application ID.
+Download folders, service actions, printer preferences and notifications use neutral product
+identifiers. Client app preferences are not imported. Runtime profile enrollment, a final
+product identity, and hardware verification remain later
 work. A follow-up setup check on December 12, 2026 passed all 27 native unit tests and debug
 APK assembly on this Mac. Inherited Gradle/plugin deprecation warnings remain; they do not
 prevent the current build. Physical hardware and manual UI acceptance remain unverified.

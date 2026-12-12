@@ -34,7 +34,7 @@ export class KitchenReprintIntents {
   }
 
   private key(scope: string) {
-    return `ahnyarhouse.kitchenReprintIntent.v1:${scope}`;
+    return `pos-platform.kitchenReprintIntent.v1:${scope}`;
   }
   pending(scope: string): PendingKitchenReprint | null {
     const raw = this.storage.getItem(this.key(scope));
@@ -48,7 +48,7 @@ export class KitchenReprintIntents {
     return this.inFlight.has(scope);
   }
   private deviceId() {
-    const key = "ahnyarhouse.printClientDevice.v1";
+    const key = "pos-platform.printClientDevice.v1";
     const existing = this.storage.getItem(key);
     if (existing) return existing;
     const id = this.uuid();

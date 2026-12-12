@@ -30,6 +30,7 @@ const jsx = await import("react/jsx-runtime");
 const router = await import("react-router-dom");
 const dialog = await import("@radix-ui/react-dialog");
 after(() => dom.window.close());
+const FEATURED_IDS = Array.from({ length: 10 }, (_, index) => `featured-${index}`);
 
 function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
   const cache = new Map();
@@ -70,11 +71,21 @@ function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
       },
       fetch: fetchImpl,
       require(name) {
-        if (name.endsWith("/config/runtime")) return { deployment: {
-          id: "ui-test", apiUrl: "https://api.example.test", socketUrl: "https://api.example.test",
-          publicUrl: "https://shop.example.test", publicIndexing: true,
-          catalogue: { mfu: "https://api.example.test", cm: "https://api2.example.test" },
-        } };
+        if (name.endsWith("/config/runtime"))
+          return {
+            deployment: {
+              id: "ui-test",
+              apiUrl: "https://api.example.test",
+              socketUrl: "https://api.example.test",
+              publicUrl: "https://shop.example.test",
+              publicIndexing: true,
+              catalogue: [
+                { id: "north", label: "North", apiUrl: "https://api.example.test" },
+                { id: "south", label: "South", apiUrl: "https://api2.example.test" },
+              ],
+              defaultShop: env.VITE_PUBLIC_DEFAULT_SHOP || "north",
+            },
+          };
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "react-router-dom") return router;
@@ -85,6 +96,8 @@ function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
           return { useLanguage: () => ({ language: "EN", setLanguage() {} }) };
         if (name.endsWith("/customerTypes")) return load("features/customer/customerTypes.ts");
         if (name.endsWith("/publicMenu")) return load("features/customer/publicMenu.ts");
+        if (name.endsWith("/usePublicShop")) return load("features/customer/usePublicShop.ts");
+        if (name.endsWith("/shared/shopProfile")) return load("shared/shopProfile.ts");
         if (name.endsWith("/publicMetadata")) return load("features/customer/publicMetadata.ts");
         if (name.endsWith("/PublicMenuLanguagePicker"))
           return load("features/customer/components/PublicMenuLanguagePicker.tsx");
@@ -112,6 +125,7 @@ function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
     home: () => load("features/customer/pages/RestaurantHomePage.tsx").RestaurantHomePage,
     legal: () => load("features/customer/pages/PublicLegalPage.tsx").PublicLegalPage,
     featured: load("features/customer/showcase.ts"),
+    profiles: load("features/customer/usePublicShop.ts"),
   };
 }
 
@@ -154,17 +168,24 @@ const response = (data) => ({
 
 test("search files advertise the public pages and exclude unfinished policies and ordering URLs", () => {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/config/siteDocuments.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { exports });
-  const documents = exports.siteDocuments("https://shop.example.test", true);
-  const robots = documents["robots.txt"], sitemap = documents["sitemap.xml"];
+  vm.runInNewContext(
+    ts.transpileModule(
+      readFileSync(new URL("../src/config/siteDocuments.ts", import.meta.url), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    ).outputText,
+    { exports },
+  );
+  const documents = exports.siteDocuments("https://shop.example.test", true, ["north", "south"]);
+  const robots = documents["robots.txt"],
+    sitemap = documents["sitemap.xml"];
   const xml = new JSDOM(sitemap, { contentType: "application/xml" });
   try {
     assert.deepEqual(
       [...xml.window.document.querySelectorAll("loc")].map((node) => node.textContent),
       [
         "https://shop.example.test/",
-        "https://shop.example.test/menu?shop=mfu",
-        "https://shop.example.test/menu?shop=cm",
+        "https://shop.example.test/menu?shop=north",
+        "https://shop.example.test/menu?shop=south",
       ],
     );
     assert.doesNotMatch(sitemap, /privacy-policy|terms-of-use|waiter|delivery|admin|customer/);
@@ -181,9 +202,9 @@ test("shop API requests omit credentials and resolve photos against the selected
   const calls = [];
   const { api } = modules(async (url, options) => {
     calls.push({ url, options });
-    return response(menu("Chiang Rai"));
+    return response(menu("North"));
   });
-  const shop = api.getPublicShop("cm");
+  const shop = api.getPublicShop("south");
   await api.loadPublicMenu(shop, new AbortController().signal);
   assert.equal(calls[0].url, "https://api2.example.test/api/v1/menu");
   assert.equal(calls[0].options.credentials, "omit");
@@ -194,12 +215,16 @@ test("shop API requests omit credentials and resolve photos against the selected
     "https://api2.example.test/uploads/rice.jpg",
   );
   assert.equal(api.publicMenuImageUrl("javascript:alert(1)", shop), undefined);
-  assert.equal(shop.phone, "0000000002");
-  assert.equal(shop.mapUrl, "https://example.invalid/demo-map-cm");
-  const cm = modules(async () => response(menu("CM")), { VITE_PUBLIC_DEFAULT_SHOP: "cm" }, "cm.example.test").api;
-  assert.equal(cm.getPublicShop(null).id, "cm");
-  assert.equal(cm.getPublicShop("mfu").phone, "0000000001");
-  assert.equal(cm.getPublicShop("mfu").label, "Chiang Rai");
+  assert.equal(shop.phone, "");
+  assert.equal(shop.mapUrl, "");
+  const south = modules(
+    async () => response(menu("CM")),
+    { VITE_PUBLIC_DEFAULT_SHOP: "south" },
+    "south.example.test",
+  ).api;
+  assert.equal(south.getPublicShop(null).id, "south");
+  assert.equal(south.getPublicShop("north").phone, "");
+  assert.equal(south.getPublicShop("north").label, "North");
   assert.equal(
     modules(() => {}, { VITE_PUBLIC_MENU_PREVIEW: "false" }).api.PUBLIC_MENU_ENABLED,
     false,
@@ -213,7 +238,7 @@ test("failed or malformed shop responses are rejected instead of showing another
   ]) {
     const { api } = modules(async () => result);
     await assert.rejects(
-      api.loadPublicMenu(api.getPublicShop("mfu"), new AbortController().signal),
+      api.loadPublicMenu(api.getPublicShop("north"), new AbortController().signal),
     );
   }
 });
@@ -224,9 +249,36 @@ const flush = (action = () => {}) =>
   });
 const button = (label) =>
   [...document.querySelectorAll("button")].find((entry) => entry.textContent.trim() === label);
-async function mount(fetchImpl, url = "/menu?shop=mfu", home = false, browser = {}, prices = true) {
+async function mount(
+  fetchImpl,
+  url = "/menu?shop=north",
+  home = false,
+  browser = {},
+  prices = true,
+) {
   const mod = modules(
     (url, options) => {
+      if (url.endsWith("/settings/shop"))
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              name: url.includes("api2.") ? "South Tea" : "Maple Cafe",
+              address: url.includes("api2.") ? "South Demo Street" : "North Demo Street",
+              phone: url.includes("api2.") ? "0000000002" : "0000000001",
+              email: "hello@example.test",
+              facebookLink: url.includes("api2.")
+                ? "https://social.example.test/demo-social-south"
+                : "https://social.example.test/demo-social-north",
+              mapLink: url.includes("api2.")
+                ? "https://maps.example.test/demo-map-south"
+                : "https://maps.example.test/demo-map-north",
+              lineId: url.includes("api2.") ? null : "@demo_shop_a",
+              logoUrl: "/uploads/images/demo-logo.png",
+            },
+          }),
+        });
       if (url.endsWith("/settings/showcase")) {
         return typeof prices === "function"
           ? prices(url, options)
@@ -284,13 +336,13 @@ async function mount(fetchImpl, url = "/menu?shop=mfu", home = false, browser = 
 test("visitors browse categories, search and dish details without changing cart or order storage", async () => {
   localStorageSnapshot();
   const before = JSON.stringify({ ...window.localStorage });
-  const view = await mount(async () => response(menu("Chiang Rai")));
+  const view = await mount(async () => response(menu("North")));
   try {
     assert.equal(document.querySelectorAll(".public-menu-card").length, 2);
     assert.match(view.element.textContent, /฿60/);
     await flush(() => button("Drinks").click());
     assert.equal(document.querySelectorAll(".public-menu-card").length, 1);
-    assert.match(document.querySelector(".public-menu-card").textContent, /Chiang Rai Tea/);
+    assert.match(document.querySelector(".public-menu-card").textContent, /North Tea/);
     await flush(() => button("All dishes").click());
     const search = document.querySelector('input[type="search"]');
     await flush(() => {
@@ -302,7 +354,7 @@ test("visitors browse categories, search and dish details without changing cart 
     });
     assert.equal(document.querySelectorAll(".public-menu-card").length, 1);
     await flush(() => document.querySelector(".public-menu-card").click());
-    assert.match(document.querySelector('[role="dialog"]').textContent, /Chiang Rai Rice/);
+    assert.match(document.querySelector('[role="dialog"]').textContent, /North Rice/);
     assert.match(document.querySelector('[role="dialog"]').textContent, /฿60/);
     await flush(() => document.querySelector('[aria-label="Close details"]').click());
     assert.equal(document.querySelector('[role="dialog"]'), null);
@@ -336,8 +388,8 @@ test("policy routes are real reviewable drafts with contacts and noindex metadat
         document.querySelector('[role="note"]').textContent,
         /Draft — not yet effective/,
       );
-      assert.match(view.element.textContent, /Chiang Rai/);
-      assert.match(view.element.textContent, /Chiang Mai/);
+      assert.match(view.element.textContent, /North/);
+      assert.match(view.element.textContent, /South/);
       assert.equal(document.head.querySelector('meta[name="robots"]').content, "noindex, follow");
       assert.equal(
         document.head.querySelector('link[rel="canonical"]').href,
@@ -356,10 +408,10 @@ test("policy routes are real reviewable drafts with contacts and noindex metadat
 });
 
 test("home schema and canonical metadata are replaced by noindex on policy navigation and restored on return", async () => {
-  const view = await mount(async () => response(menu("Chiang Rai")), "/", true);
+  const view = await mount(async () => response(menu("North")), "/", true);
   try {
     const schema = document.head.querySelector('script[type="application/ld+json"]');
-    assert.equal(JSON.parse(schema.textContent).name, "Ahnyar House");
+    assert.equal(JSON.parse(schema.textContent).name, "Maple Cafe");
     assert.equal(JSON.parse(schema.textContent)["@type"], "WebSite");
     assert.equal(
       document.head.querySelector('link[rel="canonical"]').href,
@@ -370,7 +422,7 @@ test("home schema and canonical metadata are replaced by noindex on policy navig
     assert.equal(document.querySelectorAll(".home-footer-shops > .home-footer-shop").length, 2);
     assert.match(
       document.querySelector(".home-footer-support").textContent,
-      /Website support.*Email coming soon/,
+      /Website support.*hello@example.test/,
     );
     await flush(() =>
       document
@@ -395,17 +447,17 @@ test("home schema and canonical metadata are replaced by noindex on policy navig
 });
 
 test("dish deep links canonicalize to their own shop menu and leave no duplicate head metadata", async () => {
-  const view = await mount(async () => response(menu("Chiang Mai")), "/menu?shop=cm&dish=rice");
+  const view = await mount(async () => response(menu("South")), "/menu?shop=south&dish=rice");
   try {
     assert.equal(
       document.head.querySelector('link[rel="canonical"]').href,
-      "https://shop.example.test/menu?shop=cm",
+      "https://shop.example.test/menu?shop=south",
     );
     assert.equal(
       document.head.querySelector('meta[property="og:url"]').content,
-      "https://shop.example.test/menu?shop=cm",
+      "https://shop.example.test/menu?shop=south",
     );
-    assert.match(document.head.querySelector('meta[name="description"]').content, /Chiang Mai/);
+    assert.match(document.head.querySelector('meta[name="description"]').content, /South/);
     assert.equal(document.head.querySelectorAll('meta[name="description"]').length, 1);
     assert.equal(document.head.querySelectorAll('meta[property="og:title"]').length, 1);
   } finally {
@@ -413,7 +465,7 @@ test("dish deep links canonicalize to their own shop menu and leave no duplicate
   }
 });
 
-const pagedMenu = (shop = "Chiang Rai", count = 26) => {
+const pagedMenu = (shop = "North", count = 26) => {
   const data = menu(shop);
   const template = data.items[0];
   data.items = Array.from({ length: count }, (_, index) => ({
@@ -451,7 +503,7 @@ test("menu pagination shows twelve dishes, supports numbered pages and boundarie
   });
   try {
     assert.equal(cardNames().length, 12);
-    assert.equal(cardNames()[0], "Chiang Rai dish 01");
+    assert.equal(cardNames()[0], "North dish 01");
     assert.equal(previousPage().disabled, true);
     assert.match(
       document.querySelector(".public-menu-count").textContent,
@@ -462,7 +514,7 @@ test("menu pagination shows twelve dishes, supports numbered pages and boundarie
     results.scrollIntoView = (options) => scrolls.push(options);
     await flush(() => nextPage().click());
     assert.equal(cardNames().length, 12);
-    assert.equal(cardNames()[0], "Chiang Rai dish 13");
+    assert.equal(cardNames()[0], "North dish 13");
     assert.equal(
       document.querySelector('.public-menu-pagination [aria-current="page"]').textContent,
       "2",
@@ -470,10 +522,10 @@ test("menu pagination shows twelve dishes, supports numbered pages and boundarie
     assert.equal(document.activeElement, results);
     assert.equal(scrolls[0].block, "start");
     await flush(() => document.querySelector(".public-menu-card").click());
-    assert.match(document.querySelector('[role="dialog"]').textContent, /Chiang Rai dish 13/);
+    assert.match(document.querySelector('[role="dialog"]').textContent, /North dish 13/);
     await flush(() => document.querySelector('[aria-label="Close details"]').click());
     await flush(() => nextPage().click());
-    assert.deepEqual(cardNames(), ["Chiang Rai dish 25", "Chiang Rai dish 26"]);
+    assert.deepEqual(cardNames(), ["North dish 25", "North dish 26"]);
     assert.equal(nextPage().disabled, true);
     assert.match(
       document.querySelector(".public-menu-count").textContent,
@@ -482,9 +534,9 @@ test("menu pagination shows twelve dishes, supports numbered pages and boundarie
     await flush(() => nextPage().click());
     assert.equal(cardNames().length, 2);
     await flush(() => previousPage().click());
-    assert.equal(cardNames()[0], "Chiang Rai dish 13");
+    assert.equal(cardNames()[0], "North dish 13");
     await flush(() => document.querySelector('[aria-label="Page 1"]').click());
-    assert.equal(cardNames()[0], "Chiang Rai dish 01");
+    assert.equal(cardNames()[0], "North dish 01");
     assert.equal(reads, 1);
     assert.doesNotMatch(view.element.textContent, /Currently unavailable|Available|Out of stock/);
   } finally {
@@ -494,18 +546,18 @@ test("menu pagination shows twelve dishes, supports numbered pages and boundarie
 
 test("search, category changes and a different shop reset menu pagination", async () => {
   const view = await mount(async (url) =>
-    response(pagedMenu(url.startsWith("https://api2.example.test/") ? "Chiang Mai" : "Chiang Rai")),
+    response(pagedMenu(url.startsWith("https://api2.example.test/") ? "South" : "North")),
   );
   try {
     await flush(() => document.querySelector('[aria-label="Page 3"]').click());
     await searchFor("dish 02");
-    assert.deepEqual(cardNames(), ["Chiang Rai dish 02"]);
+    assert.deepEqual(cardNames(), ["North dish 02"]);
     assert.equal(document.querySelector(".public-menu-pagination"), null);
     await searchFor("");
-    assert.equal(cardNames()[0], "Chiang Rai dish 01");
+    assert.equal(cardNames()[0], "North dish 01");
     await flush(() => nextPage().click());
     await flush(() => button("Food").click());
-    assert.equal(cardNames()[0], "Chiang Rai dish 01");
+    assert.equal(cardNames()[0], "North dish 01");
     assert.match(
       document.querySelector(".public-menu-count").textContent,
       /Showing 1–12 of 18 dishes/,
@@ -513,7 +565,7 @@ test("search, category changes and a different shop reset menu pagination", asyn
     await flush(() => nextPage().click());
     assert.equal(cardNames().length, 6);
     await flush(() => button("Drinks").click());
-    assert.equal(cardNames()[0], "Chiang Rai dish 19");
+    assert.equal(cardNames()[0], "North dish 19");
     assert.equal(cardNames().length, 8);
     assert.equal(document.querySelector(".public-menu-pagination"), null);
     await flush(() => button("All dishes").click());
@@ -521,29 +573,29 @@ test("search, category changes and a different shop reset menu pagination", asyn
     await searchFor("No such dish");
     assert.equal(cardNames().length, 0);
     await flush(() => button("Clear filters").click());
-    assert.equal(cardNames()[0], "Chiang Rai dish 01");
+    assert.equal(cardNames()[0], "North dish 01");
     await flush(() => nextPage().click());
     await flush(() => {
       const select = document.querySelector("select");
-      select.value = "cm";
+      select.value = "south";
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
     });
-    assert.equal(cardNames()[0], "Chiang Mai dish 01");
+    assert.equal(cardNames()[0], "South dish 01");
     assert.equal(previousPage().disabled, true);
-    assert.equal(document.title, "Chiang Mai Menu | Ahnyar House");
+    assert.equal(document.title, "South Tea | South Menu");
   } finally {
     await view.close();
   }
 });
 
 test("featured dish deep links select their menu page and never show operational status", async () => {
-  const view = await mount(async () => response(pagedMenu()), "/menu?shop=mfu&dish=dish-25");
+  const view = await mount(async () => response(pagedMenu()), "/menu?shop=north&dish=dish-25");
   try {
     const details = document.querySelector('[role="dialog"]');
-    assert.match(details.textContent, /Chiang Rai dish 25/);
+    assert.match(details.textContent, /North dish 25/);
     assert.doesNotMatch(details.textContent, /Available|unavailable|Out of stock/);
     await flush(() => document.querySelector('[aria-label="Close details"]').click());
-    assert.equal(cardNames()[0], "Chiang Rai dish 25");
+    assert.equal(cardNames()[0], "North dish 25");
     assert.equal(
       document.querySelector('.public-menu-pagination [aria-current="page"]').textContent,
       "3",
@@ -556,7 +608,7 @@ test("featured dish deep links select their menu page and never show operational
 
 test("empty and single-page menus have no redundant pagination controls", async () => {
   for (const count of [0, 1, 12]) {
-    const view = await mount(async () => response(pagedMenu("Chiang Rai", count)));
+    const view = await mount(async () => response(pagedMenu("North", count)));
     try {
       assert.equal(cardNames().length, count);
       assert.equal(document.querySelector(".public-menu-pagination"), null);
@@ -574,7 +626,7 @@ test("public price reads omit staff credentials, reject malformed preferences, a
     return { ok: true, json: async () => ({ success: true, data: { showPublicPrices: false } }) };
   });
   assert.equal(
-    await api.loadPublicPriceVisibility(api.getPublicShop("cm"), new AbortController().signal),
+    await api.loadPublicPriceVisibility(api.getPublicShop("south"), new AbortController().signal),
     false,
   );
   assert.equal(calls[0].url, "https://api2.example.test/api/v1/settings/showcase");
@@ -587,15 +639,18 @@ test("public price reads omit staff credentials, reject malformed preferences, a
   ]) {
     const invalid = modules(async () => result).api;
     await assert.rejects(
-      invalid.loadPublicPriceVisibility(invalid.getPublicShop("mfu"), new AbortController().signal),
+      invalid.loadPublicPriceVisibility(
+        invalid.getPublicShop("north"),
+        new AbortController().signal,
+      ),
     );
   }
 });
 
 test("turning public prices off hides labels in menu cards, direct dish details, and the showcase", async () => {
   const catalogue = await mount(
-    async () => response(menu("Chiang Rai")),
-    "/menu?shop=mfu&dish=rice",
+    async () => response(menu("North")),
+    "/menu?shop=north&dish=rice",
     false,
     {},
     false,
@@ -604,16 +659,16 @@ test("turning public prices off hides labels in menu cards, direct dish details,
     assert.equal(document.querySelectorAll(".public-menu-card").length, 2);
     assert.ok(document.querySelector('[role="dialog"]'));
     assert.doesNotMatch(document.body.textContent, /฿|Menu prices shown/);
-    assert.match(document.querySelector('[role="dialog"]').textContent, /Chiang Rai Rice/);
+    assert.match(document.querySelector('[role="dialog"]').textContent, /North Rice/);
   } finally {
     await catalogue.close();
   }
-  const data = menu("Chiang Rai");
-  data.items[0].id = modules(() => {}).featured.MFU_FEATURED_DISH_IDS[0];
+  const data = menu("North");
+  data.items[0].id = FEATURED_IDS[0];
   const home = await mount(async () => response(data), "/", true, {}, false);
   try {
-    assert.equal(document.querySelectorAll(".home-dish").length, 1);
-    assert.doesNotMatch(home.element.textContent, /฿|Current Chiang Rai menu prices/);
+    assert.equal(document.querySelectorAll(".home-dish").length, 2);
+    assert.doesNotMatch(home.element.textContent, /฿|Current North menu prices/);
   } finally {
     await home.close();
   }
@@ -622,8 +677,8 @@ test("turning public prices off hides labels in menu cards, direct dish details,
 test("settings failures keep the menu usable with prices hidden; focus refreshes saved visibility", async () => {
   let preference;
   const view = await mount(
-    async () => response(menu("Chiang Rai")),
-    "/menu?shop=mfu",
+    async () => response(menu("North")),
+    "/menu?shop=north",
     false,
     {},
     async () => {
@@ -635,7 +690,7 @@ test("settings failures keep the menu usable with prices hidden; focus refreshes
     },
   );
   try {
-    assert.match(view.element.textContent, /Chiang Rai Rice/);
+    assert.match(view.element.textContent, /North Rice/);
     assert.doesNotMatch(view.element.textContent, /฿/);
     preference = true;
     await flush(() => window.dispatchEvent(new window.Event("focus")));
@@ -651,8 +706,8 @@ test("settings failures keep the menu usable with prices hidden; focus refreshes
 test("shop switches cannot display prices from a late response belonging to another shop", async () => {
   const requests = [];
   const view = await mount(
-    async (url) => response(menu(url.startsWith("https://api2.example.test/") ? "CM" : "Chiang Rai")),
-    "/menu?shop=mfu",
+    async (url) => response(menu(url.startsWith("https://api2.example.test/") ? "CM" : "North")),
+    "/menu?shop=north",
     false,
     {},
     (url, options) => new Promise((resolve) => requests.push({ url, options, resolve })),
@@ -660,7 +715,7 @@ test("shop switches cannot display prices from a late response belonging to anot
   try {
     await flush(() => {
       const select = document.querySelector("select");
-      select.value = "cm";
+      select.value = "south";
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
     });
     assert.equal(requests[0].options.signal.aborted, true);
@@ -678,7 +733,7 @@ test("shop switches cannot display prices from a late response belonging to anot
 });
 
 test("the default public menu uses English without borrowing other languages", async () => {
-  const data = menu("Chiang Rai");
+  const data = menu("North");
   data.items[0].nameEn = "";
   data.items[0].nameMy = "ထမင်း";
   data.items[0].descriptionEn = "";
@@ -703,17 +758,17 @@ test("the default public menu uses English without borrowing other languages", a
 });
 
 test("featured dishes and both public menus share the visitor's chosen menu language", async () => {
-  const storageKey = "ahnyar-public-menu-language";
+  const storageKey = "pos-platform.public-menu-language";
   window.localStorage.removeItem(storageKey);
-  const featuredId = modules(() => {}).featured.MFU_FEATURED_DISH_IDS[0];
+  const featuredId = FEATURED_IDS[0];
   const view = await mount(
     async (url) => {
-      const cm = url.startsWith("https://api2.example.test/");
-      const data = menu(cm ? "Chiang Mai" : "Chiang Rai");
-      if (!cm) data.items[0].id = featuredId;
+      const south = url.startsWith("https://api2.example.test/");
+      const data = menu(south ? "South" : "North");
+      if (!south) data.items[0].id = featuredId;
       data.items[0].nameMy = "ထမင်း";
       data.items[0].descriptionMy = "မြန်မာအစားအစာ";
-      data.items[0].nameTh = cm ? "ข้าวเชียงใหม่" : "ข้าวเชียงราย";
+      data.items[0].nameTh = south ? "ข้าวเชียงใหม่" : "ข้าวเชียงราย";
       data.categories[0].nameMy = "အစားအစာ";
       data.categories[0].nameTh = "อาหาร";
       return response(data);
@@ -728,7 +783,7 @@ test("featured dishes and both public menus share the visitor's chosen menu lang
       control.dispatchEvent(new window.Event("change", { bubbles: true }));
     });
   try {
-    assert.equal(document.querySelector(".home-dish h3").textContent, "Chiang Rai Rice");
+    assert.equal(document.querySelector(".home-dish h3").textContent, "North Rice");
     await select(".home-menu-language select", "my");
     const featured = document.querySelector(".home-dish");
     assert.equal(featured.querySelector("h3").textContent, "ထမင်း");
@@ -743,11 +798,11 @@ test("featured dishes and both public menus share the visitor's chosen menu lang
     await searchFor("");
 
     await select(".home-menu-language select", "th");
-    assert.deepEqual(cardNames(), ["ข้าวเชียงราย", "Chiang Rai Tea"]);
+    assert.deepEqual(cardNames(), ["ข้าวเชียงราย", "North Tea"]);
     assert.equal(document.querySelector(".public-menu-card h2").lang, "th");
-    await select(".public-menu-shop select", "cm");
+    await select(".public-menu-shop select", "south");
     assert.equal(document.querySelector(".home-menu-language select").value, "th");
-    assert.deepEqual(cardNames(), ["ข้าวเชียงใหม่", "Chiang Mai Tea"]);
+    assert.deepEqual(cardNames(), ["ข้าวเชียงใหม่", "South Tea"]);
     assert.ok(button("อาหาร"));
     assert.equal(window.localStorage.getItem(storageKey), "th");
   } finally {
@@ -758,7 +813,7 @@ test("featured dishes and both public menus share the visitor's chosen menu lang
 
 test("footer navigation points to real sections and the menu returns home at the top", async () => {
   const scrolls = [];
-  const view = await mount(async () => response(menu("Chiang Rai")), "/", true, {
+  const view = await mount(async () => response(menu("North")), "/", true, {
     scrollTo: (options) => scrolls.push(options),
   });
   try {
@@ -766,7 +821,7 @@ test("footer navigation points to real sections and the menu returns home at the
     const links = [...explore.querySelectorAll("a")];
     assert.deepEqual(
       links.map((a) => a.textContent),
-      ["Home", "Our menu", "Featured dishes", "Our shops"],
+      ["Home", "Our menu", "Featured dishes", "Our shop locations"],
     );
     for (const a of links.filter((a) => a.hash)) assert.ok(document.querySelector(a.hash), a.hash);
     assert.equal(links[0].hash, "#top");
@@ -794,16 +849,16 @@ test("switching shops clears the old menu and ignores a late response", async ()
   try {
     await flush(() => {
       const select = document.querySelector("select");
-      select.value = "cm";
+      select.value = "south";
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
     });
     assert.equal(calls.length, 2);
     assert.equal(calls[0].options.signal.aborted, true);
-    assert.equal(document.querySelector("select").value, "cm");
+    assert.equal(document.querySelector("select").value, "south");
     await flush(() => calls[1].resolve(response(menu("CM"))));
     assert.match(view.element.textContent, /CM Rice/);
-    await flush(() => calls[0].resolve(response(menu("Chiang Rai"))));
-    assert.doesNotMatch(view.element.textContent, /Chiang Rai Rice/);
+    await flush(() => calls[0].resolve(response(menu("North"))));
+    assert.doesNotMatch(view.element.textContent, /North Rice/);
     assert.match(view.element.textContent, /CM Rice/);
   } finally {
     await view.close();
@@ -814,13 +869,13 @@ test("an unavailable menu offers retry and recovers without starting an order", 
   let calls = 0;
   const view = await mount(async () => {
     if (++calls === 1) throw Error("offline");
-    return response(menu("Chiang Rai"));
+    return response(menu("North"));
   });
   try {
     assert.match(document.querySelector('[role="alert"]').textContent, /unavailable/);
     await flush(() => button("Try again").click());
     assert.equal(calls, 2);
-    assert.match(view.element.textContent, /Chiang Rai Rice/);
+    assert.match(view.element.textContent, /North Rice/);
     assert.equal(document.querySelector('[role="alert"]'), null);
   } finally {
     await view.close();
@@ -828,10 +883,10 @@ test("an unavailable menu offers retry and recovers without starting an order", 
 });
 
 test("featured dish links open the correct browse-only details directly", async () => {
-  const view = await mount(async () => response(menu("Chiang Rai")), "/menu?shop=mfu&dish=tea");
+  const view = await mount(async () => response(menu("North")), "/menu?shop=north&dish=tea");
   try {
     const details = document.querySelector('[role="dialog"]');
-    assert.match(details.textContent, /Chiang Rai Tea/);
+    assert.match(details.textContent, /North Tea/);
     assert.match(details.textContent, /฿25/);
     assert.equal(
       document.querySelector('a[href*="/waiter"], a[href*="/delivery"], a[href*="checkout"]'),
@@ -844,10 +899,10 @@ test("featured dish links open the correct browse-only details directly", async 
   }
 });
 
-test("the homepage shows only the ten fictional featured identities in the configured order", async () => {
+test("the homepage shows the first ten active catalogue items in catalogue order", async () => {
   const { featured } = modules(() => {});
-  const ids = featured.MFU_FEATURED_DISH_IDS;
-  const data = menu("Chiang Rai");
+  const ids = FEATURED_IDS;
+  const data = menu("North");
   data.items = ids.map((id, index) => ({
     ...data.items[0],
     id,
@@ -855,13 +910,13 @@ test("the homepage shows only the ten fictional featured identities in the confi
     price: 20 + index,
   }));
   data.items.push({ ...data.items[0], id: "excluded-pork", nameEn: "Wat Thway Dote Htoe" });
-  data.items.reverse();
+
   const view = await mount(async () => response(data), "/", true);
   try {
     const cards = [...document.querySelectorAll(".home-dish")];
     assert.equal(cards.length, 10);
     cards.forEach((card, index) => {
-      assert.equal(card.getAttribute("href"), `/menu?shop=mfu&dish=${ids[index]}`);
+      assert.equal(card.getAttribute("href"), `/menu?shop=north&dish=${ids[index]}`);
       assert.equal(card.querySelector("h3").textContent, `Featured dish ${index + 1}`);
       assert.match(card.textContent, new RegExp(`฿${20 + index}`));
     });
@@ -912,8 +967,8 @@ test("carousel glides at a steady speed and reverses at the end; pauses for hove
     },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
   };
-  const data = menu("Chiang Rai");
-  const ids = modules(() => {}).featured.MFU_FEATURED_DISH_IDS;
+  const data = menu("North");
+  const ids = FEATURED_IDS;
   data.items = ids.map((id) => ({ ...data.items[0], id }));
   const view = await mount(async () => response(data), "/", true, browser);
   try {
@@ -976,8 +1031,8 @@ test("carousel glides at a steady speed and reverses at the end; pauses for hove
 
 test("reduced-motion preference disables automatic carousel animation", async () => {
   let animationFrames = 0;
-  const ids = modules(() => {}).featured.MFU_FEATURED_DISH_IDS;
-  const data = menu("Chiang Rai");
+  const ids = FEATURED_IDS;
+  const data = menu("North");
   data.items = ids.map((id) => ({ ...data.items[0], id }));
   const view = await mount(async () => response(data), "/", true, {
     matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
@@ -996,18 +1051,18 @@ test("reduced-motion preference disables automatic carousel animation", async ()
 });
 
 test("footer contacts use icon-only links and reveal details for hover, focus, and touch", async () => {
-  const view = await mount(async () => response(menu("Chiang Rai")), "/", true);
+  const view = await mount(async () => response(menu("North")), "/", true);
   try {
     const footer = document.querySelector(".home-footer");
     assert.equal(footer.querySelectorAll(".home-contact-icon").length, 8);
-    const facebook = footer.querySelector('.home-contact-facebook[href*="demo-social-mfu"]');
+    const facebook = footer.querySelector('.home-contact-facebook[href*="demo-social-north"]');
     assert.equal(facebook.textContent.trim(), "");
-    assert.match(facebook.getAttribute("aria-label"), /Chiang Rai.*Facebook/);
+    assert.match(facebook.getAttribute("aria-label"), /North.*Facebook/);
     assert.match(facebook.querySelector("img").src, /facebook.svg$/);
     assert.equal(document.querySelector('[role="tooltip"]'), null);
     const item = facebook.closest(".home-contact-item");
     await flush(() => item.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
-    assert.match(document.querySelector('[role="tooltip"]').textContent, /demo-social-mfu/);
+    assert.match(document.querySelector('[role="tooltip"]').textContent, /demo-social-north/);
     await flush(() =>
       document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" })),
     );
@@ -1055,29 +1110,29 @@ test("footer contacts use icon-only links and reveal details for hover, focus, a
 });
 
 test("the locator switches the large map between shops without entering an ordering flow", async () => {
-  const view = await mount(async () => response(menu("Chiang Rai")), "/", true);
+  const view = await mount(async () => response(menu("North")), "/", true);
   try {
     const locator = document.querySelector(".home-locator");
     const rows = [...locator.querySelectorAll(".home-location-select")];
     assert.equal(rows.length, 2);
     assert.equal(rows[0].getAttribute("aria-pressed"), "true");
-    assert.match(locator.querySelector("iframe").src, /demo-mfu/);
+    assert.match(locator.querySelector("iframe").src, /North%20Demo%20Street/);
     await flush(() => rows[1].click());
     assert.equal(rows[1].getAttribute("aria-pressed"), "true");
     assert.equal(rows[0].getAttribute("aria-pressed"), "false");
     assert.equal(locator.querySelectorAll("iframe").length, 1);
-    assert.match(locator.querySelector("iframe").title, /Chiang Mai/);
-    assert.match(locator.querySelector("iframe").src, /demo-cm/);
+    assert.match(locator.querySelector("iframe").title, /South/);
+    assert.match(locator.querySelector("iframe").src, /South%20Demo%20Street/);
     assert.equal(
       locator.querySelector(".home-locator-map-caption a").getAttribute("href"),
-      "https://example.invalid/demo-map-cm",
+      "https://maps.example.test/demo-map-south",
     );
     assert.equal(
       locator.querySelector('a[href*="/waiter"], a[href*="/delivery"], .home-button'),
       null,
     );
     await flush(() => rows[0].click());
-    assert.match(locator.querySelector("iframe").title, /Chiang Rai/);
+    assert.match(locator.querySelector("iframe").title, /North/);
     assert.equal(document.querySelectorAll(".home-footer-explore").length, 1);
     assert.equal(document.querySelector(".home-footer-invitation"), null);
     assert.equal(document.querySelectorAll(".home-footer-shop").length, 2);
@@ -1088,8 +1143,8 @@ test("the locator switches the large map between shops without entering an order
 });
 
 test("dragging the button-free carousel scrolls without accidentally opening a dish", async () => {
-  const ids = modules(() => {}).featured.MFU_FEATURED_DISH_IDS;
-  const data = menu("Chiang Rai");
+  const ids = FEATURED_IDS;
+  const data = menu("North");
   data.items = ids.map((id) => ({ ...data.items[0], id }));
   const view = await mount(async () => response(data), "/", true);
   try {
@@ -1116,4 +1171,63 @@ test("dragging the button-free carousel scrolls without accidentally opening a d
   } finally {
     await view.close();
   }
+});
+
+test("public branding loads from the selected deployment without staff credentials or private fields", async () => {
+  const calls = [];
+  const { api, profiles } = modules(async (url, options) => {
+    calls.push({ url, options });
+    return {
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          name: "Juniper Tea",
+          logoUrl: "/uploads/images/juniper.png",
+          address: "20 Fictional Lane",
+          phone: "0000000000",
+          facebookLink: "https://social.example.test/juniper",
+          websiteUrl: "javascript:alert(1)",
+          taxId: "private-tax",
+          wifiPassword: "private-wifi",
+        },
+      }),
+    };
+  });
+  const shop = await profiles.loadPublicShop(
+    api.getPublicShop("south"),
+    new AbortController().signal,
+  );
+  assert.equal(calls[0].url, "https://api2.example.test/api/v1/settings/shop");
+  assert.equal(calls[0].options.credentials, "omit");
+  assert.equal(calls[0].options.headers, undefined);
+  assert.equal(shop.name, "Juniper Tea");
+  assert.equal(shop.logoUrl, "https://api2.example.test/uploads/images/juniper.png");
+  assert.equal(shop.websiteUrl, "");
+  assert.equal("taxId" in shop, false);
+  assert.equal("wifiPassword" in shop, false);
+  assert.ok(shop.mapEmbedUrl.includes("20%20Fictional%20Lane"));
+});
+
+test("unavailable or malformed branding is rejected and external logos are not embedded", async () => {
+  for (const response of [
+    { ok: false },
+    { ok: true, json: async () => ({ success: true, data: {} }) },
+  ]) {
+    const { api, profiles } = modules(async () => response);
+    await assert.rejects(
+      profiles.loadPublicShop(api.getPublicShop(null), new AbortController().signal),
+    );
+  }
+  const { api, profiles } = modules(async () => ({
+    ok: true,
+    json: async () => ({
+      success: true,
+      data: { name: "Tea Shop", logoUrl: "https://remote.example.test/logo.png" },
+    }),
+  }));
+  const shop = await profiles.loadPublicShop(api.getPublicShop(null), new AbortController().signal);
+  assert.equal(shop.logoUrl, null);
+  assert.equal(shop.mapEmbedUrl, "");
+  assert.equal(shop.phone, "");
 });

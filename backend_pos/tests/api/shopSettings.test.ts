@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { before, after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { unlink } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import type { ShopSettings } from "@prisma/client";
 import { prisma } from "../../src/config/prisma";
 import { signToken } from "../../src/utils/jwt";
@@ -12,6 +13,8 @@ import { startTestServer, type TestServer } from "../helpers/httpTestServer";
 let server: TestServer;
 let original: ShopSettings | null;
 const uploads: string[] = [];
+const tableIds: string[] = [];
+const orderIds: string[] = [];
 const admin = () => signToken({ sub: randomUUID(), role: "ADMIN" });
 const waiter = () => signToken({ sub: randomUUID(), role: "WAITER" });
 const request = async (path: string, token?: string, body?: unknown) => {
@@ -37,6 +40,9 @@ before(async () => {
   server = await startTestServer();
 });
 after(async () => {
+  await prisma.printJob.deleteMany({ where: { orderId: { in: orderIds } } });
+  await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
+  await prisma.table.deleteMany({ where: { id: { in: tableIds } } });
   await prisma.shopSettings.deleteMany({ where: { id: "shop" } });
   if (original) await prisma.shopSettings.create({ data: original });
   for (const path of uploads) await unlink(resolvePublicPath(path));
@@ -100,6 +106,7 @@ test("two fictional shop configurations persist through the same API and omitted
     receiptFooter: "Thank you",
     wifiSsid: "Willow Guest",
     wifiPassword: "fictional-wifi-password",
+    lineId: "@willow_demo",
   };
   assert.equal((await request("/shop", admin(), first)).status, 200);
   const saved = await request("/shop/admin", admin());
@@ -118,12 +125,89 @@ test("two fictional shop configurations persist through the same API and omitted
   assert.equal(changed.body.data.wifiPassword, first.wifiPassword);
   assert.equal(changed.body.data.showPublicPrices, false);
   assert.equal((await request("/shop")).body.data.name, second.name);
+  assert.equal((await request("/shop")).body.data.lineId, first.lineId);
   const receipt = await request("/shop/receipt", waiter());
   assert.equal(receipt.body.data.taxId, first.taxId);
   assert.equal(receipt.body.data.receiptHeader, second.receiptHeader);
   assert.equal("wifiPassword" in receipt.body.data, false);
   assert.equal("publishGuestWifi" in receipt.body.data, false);
   assert.equal(receipt.headers.get("cache-control"), "no-store");
+});
+
+test("table QR uses an escaped configured name and the deployment URL", async () => {
+  await request("/shop", admin(), { name: 'Maple <Tea> & "Cafe"' });
+  const table = await prisma.table.create({ data: { name: "Fictional Table" } });
+  tableIds.push(table.id);
+  const response = await fetch(`${server.baseUrl}/api/v1/qr/table/${table.id}`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const svg = await response.text();
+  assert.ok(svg.includes("Maple &lt;Tea&gt; &amp; &quot;Cafe&quot;"));
+  assert.equal(svg.includes("<Tea>"), false);
+  assert.equal(svg.includes("AHNYAR"), false);
+});
+
+test("queued receipt snapshots server-owned identity and excludes private Wi-Fi", async () => {
+  await request("/shop", admin(), { name: "Maple Cafe", receiptFooter: "See you soon" });
+  const order = await prisma.order.create({
+    data: {
+      orderNumber: `PROFILE-${randomUUID()}`,
+      orderType: "TAKEAWAY",
+      subtotal: 1,
+      grandTotal: 1,
+    },
+  });
+  orderIds.push(order.id);
+  const response = await fetch(`${server.baseUrl}/api/v1/print-jobs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${waiter()}` },
+    body: JSON.stringify({
+      orderId: order.id,
+      printType: "RECEIPT",
+      payload: {
+        shopName: "Spoofed",
+        receiptProfile: { name: "Spoofed", wifiPassword: "private" },
+        orders: [],
+      },
+    }),
+  });
+  assert.equal(response.status, 201);
+  const job = ((await response.json()) as any).data;
+  assert.equal(job.payload.shopName, "Maple Cafe");
+  assert.equal(job.payload.receiptProfile.receiptFooter, "See you soon");
+  assert.equal("wifiPassword" in job.payload.receiptProfile, false);
+  await request("/shop", admin(), { name: "Next Shop" });
+  const saved = await prisma.printJob.findUniqueOrThrow({ where: { id: job.id } });
+  assert.equal((saved.payload as any).receiptProfile.name, "Maple Cafe");
+});
+
+test("bootstrap migration neutralizes only the untouched inherited profile", async () => {
+  const sql = readFileSync(
+    "prisma/migrations/20261212150000_neutralize_unconfigured_import_profile/migration.sql",
+    "utf8",
+  );
+  const profile = await prisma.shopSettings.findUniqueOrThrow({ where: { id: "shop" } });
+  try {
+    for (const configured of [false, true]) {
+      await prisma.shopSettings.delete({ where: { id: "shop" } });
+      const stamp = new Date("2026-01-01T00:00:00Z");
+      await prisma.shopSettings.create({
+        data: {
+          id: "shop",
+          name: "Ahnyar House",
+          createdAt: stamp,
+          updatedAt: stamp,
+          address: configured ? "Fictional configured address" : null,
+        },
+      });
+      await prisma.$executeRawUnsafe(sql);
+      const result = await prisma.shopSettings.findUniqueOrThrow({ where: { id: "shop" } });
+      assert.equal(result.name, configured ? "Ahnyar House" : "Your shop");
+    }
+  } finally {
+    await prisma.shopSettings.delete({ where: { id: "shop" } });
+    await prisma.shopSettings.create({ data: profile });
+  }
 });
 
 test("guest Wi-Fi stays private until explicitly published and opt-out does not erase admin credentials", async () => {
@@ -172,4 +256,9 @@ test("logo upload reuses protected image storage and its saved URL is returned p
   assert.match(url, /^\/uploads\/images\/[a-zA-Z0-9_-]+\.png$/);
   assert.equal((await request("/shop", admin(), { logoUrl: url })).status, 200);
   assert.equal((await request("/shop")).body.data.logoUrl, url);
+  const table = await prisma.table.create({ data: { name: "Logo QR Fixture" } });
+  tableIds.push(table.id);
+  const qr = await fetch(`${server.baseUrl}/api/v1/qr/table/${table.id}`);
+  assert.equal(qr.status, 200);
+  assert.ok((await qr.text()).includes(`data:image/png;base64,${file.toString("base64")}`));
 });

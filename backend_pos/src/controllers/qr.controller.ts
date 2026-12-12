@@ -36,7 +36,7 @@ export const getTableQr = async (
     const image = await qrService.getTableQrImage(req.params.tableId as string, baseUrl);
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader("Content-Type", "image/svg+xml");
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Cache-Control", "no-store");
     res.send(image);
   } catch (error) {
     next(error as Error);

@@ -3,19 +3,20 @@ import { deployment } from "../../config/runtime";
 
 export const PUBLIC_SITE_ORIGIN = deployment.publicUrl;
 export const PUBLIC_SITE_DESCRIPTION =
-  "Discover Burmese food at Ahnyar House in Chiang Rai and Chiang Mai. Explore our menu and featured dishes, find our shops, and get in touch.";
+  "Explore our food and drinks, browse the menu, and find shop contact details.";
 
-export const WEBSITE_STRUCTURED_DATA = {
+export const websiteStructuredData = (name: string) => ({
   "@context": "https://schema.org",
   "@type": "WebSite",
   "@id": `${PUBLIC_SITE_ORIGIN}/#website`,
   url: `${PUBLIC_SITE_ORIGIN}/`,
-  name: "Ahnyar House",
-  alternateName: ["Ahnyarhouse", "Ah Nyar House"],
+  name,
   inLanguage: "en",
-};
+});
 
 interface PublicMetadata {
+  siteName?: string;
+  imageUrl?: string | null;
   title: string;
   description: string;
   path: string;
@@ -24,6 +25,8 @@ interface PublicMetadata {
 }
 
 export function usePublicMetadata({
+  siteName = "Your shop",
+  imageUrl,
   title,
   description,
   path,
@@ -69,9 +72,9 @@ export function usePublicMetadata({
       "og:description": description,
       "og:url": canonical,
       "og:type": "website",
-      "og:site_name": "Ahnyar House",
+      "og:site_name": siteName,
       "og:locale": "en_US",
-      "og:image": `${PUBLIC_SITE_ORIGIN}/product-placeholder.svg`,
+      "og:image": imageUrl || `${PUBLIC_SITE_ORIGIN}/product-placeholder.svg`,
     }))
       setHeadValue("meta", "property", property, "content", content);
     setHeadValue("meta", "name", "twitter:card", "content", "summary");
@@ -87,5 +90,5 @@ export function usePublicMetadata({
       document.title = previousTitle;
       cleanups.reverse().forEach((cleanup) => cleanup());
     };
-  }, [title, description, path, noIndex, structuredJson]);
+  }, [title, description, path, noIndex, structuredJson, siteName, imageUrl]);
 }

@@ -9,11 +9,22 @@ export type ReceiptItem = {
   price?: MoneyLike;
   total?: MoneyLike;
   note?: string | null;
-  modifiers?: Array<{ nameEn?: string | null; nameMy?: string | null; nameTh?: string | null; extraPrice?: MoneyLike }>;
-  addOns?: Array<{ nameEn?: string | null; nameMy?: string | null; nameTh?: string | null; price?: MoneyLike }>;
+  modifiers?: Array<{
+    nameEn?: string | null;
+    nameMy?: string | null;
+    nameTh?: string | null;
+    extraPrice?: MoneyLike;
+  }>;
+  addOns?: Array<{
+    nameEn?: string | null;
+    nameMy?: string | null;
+    nameTh?: string | null;
+    price?: MoneyLike;
+  }>;
 };
 
 export type ReceiptPayload = {
+  shopName?: string;
   id?: string;
   orderNumber?: string | number | null;
   tableNumber?: string | number | null;
@@ -32,9 +43,9 @@ const lineWidthByPaper: Record<string, number> = {
   "80mm": 42,
 };
 
-const money = (value: MoneyLike) => {
+const formatMoney = (value: MoneyLike, currency: string) => {
   const amount = Number(value ?? 0);
-  return Number.isFinite(amount) ? `${amount.toLocaleString("en-US")} Ks` : "0 Ks";
+  return `${(Number.isFinite(amount) ? amount : 0).toLocaleString("en-US")} ${currency}`;
 };
 
 const chooseName = (item: ReceiptItem, language: string) => {
@@ -50,14 +61,15 @@ const pad = (left: string, right: string, width: number) => {
 
 export const formatKitchenReceiptText = (
   payload: ReceiptPayload,
-  options: { language?: "EN" | "MM" | "TH"; paperSize?: "58mm" | "80mm" } = {},
+  options: { language?: "EN" | "MM" | "TH"; paperSize?: "58mm" | "80mm"; currency?: string } = {},
 ) => {
   const language = options.language ?? "EN";
   const width = lineWidthByPaper[options.paperSize ?? "80mm"] ?? 42;
   const items = payload.items ?? payload.orderItems ?? [];
   const lines: string[] = [];
+  const money = (value: MoneyLike) => formatMoney(value, options.currency ?? "THB");
 
-  lines.push("AHNYAR HOUSE");
+  lines.push((payload.shopName || "Your shop").replace(/[\x00-\x1f\x7f]/g, ""));
   lines.push("=".repeat(width));
   lines.push(`Order: ${payload.orderNumber ?? payload.id ?? "N/A"}`);
   if (payload.tableNumber) lines.push(`Table: ${payload.tableNumber}`);
@@ -102,7 +114,9 @@ export const sampleReceiptPayloads: Record<string, ReceiptPayload> = {
     id: "sample-mm",
     orderNumber: "MM-001",
     tableNumber: "B2",
-    items: [{ nameMy: "လက်ဖက်သုပ်", nameEn: "Tea Leaf Salad", quantity: 1, price: 3500, total: 3500 }],
+    items: [
+      { nameMy: "လက်ဖက်သုပ်", nameEn: "Tea Leaf Salad", quantity: 1, price: 3500, total: 3500 },
+    ],
     subtotal: 3500,
     total: 3500,
   },

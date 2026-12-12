@@ -1,6 +1,6 @@
 import type { Order } from "../../types/domain";
 
-const ALERTS_KEY = "ahnyarhouse.customer.orderCancellationAlerts.v1";
+const ALERTS_KEY = "pos-platform.customer.orderCancellationAlerts.v1";
 const ALERTS_UPDATED_EVENT = "customer-cancellation-alerts-updated";
 const MAX_ALERTS = 5;
 

@@ -104,7 +104,7 @@ test("stored frontend language normalizes casing and missing or malformed values
     [null, "EN"],
     [42, "EN"],
   ]) {
-    storage.set("ahnyarhouse.printerSettings.v1", JSON.stringify({ kitchenLanguage: raw }));
+    storage.set("pos-platform.printerSettings.v1", JSON.stringify({ kitchenLanguage: raw }));
     assert.equal(settings.getPrinterSettings().kitchenLanguage, expected);
   }
   storage.clear();
@@ -165,60 +165,122 @@ const directOrder = {
   orderNumber: "LANG-TEST",
   orderType: "DELIVERY",
   tableName: "Test",
-  items: [{
-    menuItem: { nameEn: "Tea", nameMy: "လက်ဖက်ရည်" },
-    quantity: 1,
-    unitPrice: 20,
-    addOns: [{ addOn: { nameEn: "Milk", nameMy: "နို့", price: 2 } }],
-    modifiers: [{ modifierOption: {
-      nameEn: "Hot", nameMy: "ပူ", price: 0,
-      modifierGroup: { nameEn: "Temperature", nameMy: "အပူချိန်" },
-    } }],
-  }, {
-    menuItem: { nameEn: "Cancelled item", nameMy: "မပုံနှိပ်ပါ" },
-    quantity: 1,
-    status: "CANCELLED",
-  }],
+  items: [
+    {
+      menuItem: { nameEn: "Tea", nameMy: "လက်ဖက်ရည်" },
+      quantity: 1,
+      unitPrice: 20,
+      addOns: [{ addOn: { nameEn: "Milk", nameMy: "နို့", price: 2 } }],
+      modifiers: [
+        {
+          modifierOption: {
+            nameEn: "Hot",
+            nameMy: "ပူ",
+            price: 0,
+            modifierGroup: { nameEn: "Temperature", nameMy: "အပူချိန်" },
+          },
+        },
+      ],
+    },
+    {
+      menuItem: { nameEn: "Cancelled item", nameMy: "မပုံနှိပ်ပါ" },
+      quantity: 1,
+      status: "CANCELLED",
+    },
+  ],
 };
 
-function directPrinter(connectionMode, kitchenLanguage, receiptLanguage = "EN") {
+const printProfile = {
+  name: "Maple Cafe",
+  logoUrl: null,
+  address: "10 Fictional Lane",
+  phone: "0000000000",
+  email: null,
+  websiteUrl: null,
+  taxId: "DEMO-TAX",
+  receiptHeader: "Welcome",
+  receiptFooter: "Come again",
+};
+function directPrinter(
+  connectionMode,
+  kitchenLanguage,
+  receiptLanguage = "EN",
+  profile = printProfile,
+) {
   const calls = [];
   const rendered = [];
   let html = "";
-  const boundary = (kind) => async (value, ...options) => calls.push({ kind, value, options });
-  const settings = { connectionMode, kitchenLanguage, receiptLanguage, paperSize: "80mm", autoPrint: false };
-  const printer = load("../src/utils/printOrder.ts", (name) => {
-    if (name.endsWith("printerSettings")) return { getPrinterSettings: () => settings };
-    if (name.endsWith("bluetoothPrinter")) return {
-      printEscPosBytesViaBluetooth: boundary("bluetooth-bitmap"),
-      printEscPosViaBluetooth: boundary("bluetooth-text"),
-    };
-    if (name.endsWith("usbPrinter")) return {
-      printEscPosBytesViaUsb: boundary("usb-bitmap"), printEscPosViaUsb: boundary("usb-text"),
-    };
-    if (name.endsWith("networkPrinter")) return {
-      isNativeNetworkPrinterAvailable: () => true,
-      printEscPosBytesViaNetwork: boundary("network_ip-bitmap"),
-      printEscPosViaNetwork: boundary("network_ip-text"),
-    };
-    if (name.endsWith("mediumAppPrinter")) return { printViaMediumApp: boundary("medium_app-text") };
-    if (name.endsWith("format")) return { formatDate: () => "2026-10-20", formatTime: () => "12:00" };
-    throw Error(`Unexpected import ${name}`);
-  }, {
-    document: {
-      fonts: { ready: Promise.resolve() },
-      createElement: (tag) => {
-        assert.equal(tag, "canvas");
-        return { getContext: () => ({
-          measureText: (text) => ({ width: text.length }),
-          fillRect: () => {},
-          fillText: (text) => rendered.push(text),
-          getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) }),
-        }) };
+  const boundary =
+    (kind) =>
+    async (value, ...options) =>
+      calls.push({ kind, value, options });
+  const settings = {
+    connectionMode,
+    kitchenLanguage,
+    receiptLanguage,
+    paperSize: "80mm",
+    autoPrint: false,
+  };
+  const printer = load(
+    "../src/utils/printOrder.ts",
+    (name) => {
+      if (name.endsWith("api/settingsApi")) return { getReceiptProfile: async () => profile };
+      if (name.endsWith("api/client")) return { API_BASE_URL: "https://api.example.test" };
+      if (name.endsWith("shared/shopProfile"))
+        return load("../src/shared/shopProfile.ts", () => ({}));
+
+      if (name.endsWith("printerSettings")) return { getPrinterSettings: () => settings };
+      if (name.endsWith("bluetoothPrinter"))
+        return {
+          printEscPosBytesViaBluetooth: boundary("bluetooth-bitmap"),
+          printEscPosViaBluetooth: boundary("bluetooth-text"),
+        };
+      if (name.endsWith("usbPrinter"))
+        return {
+          printEscPosBytesViaUsb: boundary("usb-bitmap"),
+          printEscPosViaUsb: boundary("usb-text"),
+        };
+      if (name.endsWith("networkPrinter"))
+        return {
+          isNativeNetworkPrinterAvailable: () => true,
+          printEscPosBytesViaNetwork: boundary("network_ip-bitmap"),
+          printEscPosViaNetwork: boundary("network_ip-text"),
+        };
+      if (name.endsWith("mediumAppPrinter"))
+        return { printViaMediumApp: boundary("medium_app-text") };
+      if (name.endsWith("format"))
+        return { formatDate: () => "2026-10-20", formatTime: () => "12:00" };
+      throw Error(`Unexpected import ${name}`);
+    },
+    {
+      document: {
+        fonts: { ready: Promise.resolve() },
+        createElement: (tag) => {
+          assert.equal(tag, "canvas");
+          return {
+            getContext: () => ({
+              measureText: (text) => ({ width: text.length }),
+              fillRect: () => {},
+              fillText: (text) => rendered.push(text),
+              getImageData: (_x, _y, width, height) => ({
+                data: new Uint8ClampedArray(width * height * 4).fill(255),
+              }),
+            }),
+          };
+        },
+      },
+      window: {
+        open: () => ({
+          document: {
+            write: (text) => {
+              html += text;
+            },
+            close: () => {},
+          },
+        }),
       },
     },
-    window: { open: () => ({ document: { write: (text) => { html += text; }, close: () => {} } }) },
-  });
+  );
   return { printer, calls, rendered, html: () => html };
 }
 
@@ -228,13 +290,22 @@ for (const language of ["EN", "MM"]) {
       test(`${workflow} ${mode} printing follows kitchen language ${language} with the opposite receipt language`, async () => {
         const fixture = directPrinter(mode, language, language === "EN" ? "MM" : "EN");
         if (workflow === "single") await fixture.printer.printKitchenTicket(directOrder);
-        else if (workflow === "session") await fixture.printer.printKitchenSessionTicket([directOrder]);
+        else if (workflow === "session")
+          await fixture.printer.printKitchenSessionTicket([directOrder]);
         else await fixture.printer.printDeliverySlip([directOrder]);
         const bitmap = language === "MM" && ["bluetooth", "usb", "network_ip"].includes(mode);
-        const content = mode === "browser" ? fixture.html()
-          : bitmap ? fixture.rendered.join("\n") : fixture.calls[0]?.value;
+        const content =
+          mode === "browser"
+            ? fixture.html()
+            : bitmap
+              ? fixture.rendered.join("\n")
+              : fixture.calls[0]?.value;
         assert.equal(typeof content, "string");
-        for (const [english, burmese] of [["Tea", "လက်ဖက်ရည်"], ["Milk", "နို့"], ["Hot", "ပူ"]]) {
+        for (const [english, burmese] of [
+          ["Tea", "လက်ဖက်ရည်"],
+          ["Milk", "နို့"],
+          ["Hot", "ပူ"],
+        ]) {
           assert.ok(content.includes(language === "MM" ? burmese : english), content);
           assert.ok(!content.includes(language === "MM" ? english : burmese), content);
         }
@@ -254,7 +325,11 @@ for (const language of ["EN", "MM"]) {
 
 test("payment receipt continues to use its independent receipt language", async () => {
   for (const receiptLanguage of ["EN", "MM"]) {
-    const fixture = directPrinter("browser", receiptLanguage === "EN" ? "MM" : "EN", receiptLanguage);
+    const fixture = directPrinter(
+      "browser",
+      receiptLanguage === "EN" ? "MM" : "EN",
+      receiptLanguage,
+    );
     await fixture.printer.printPaymentReceipt({ orders: [directOrder], paymentMethod: "CASH" });
     assert.ok(fixture.html().includes(receiptLanguage === "MM" ? "လက်ဖက်ရည်" : "Tea"));
     assert.ok(!fixture.html().includes(receiptLanguage === "MM" ? "Tea" : "လက်ဖက်ရည်"));
@@ -262,12 +337,17 @@ test("payment receipt continues to use its independent receipt language", async 
 });
 
 test("actual Settings sample reaches both the direct printer and native kitchen queue", async () => {
-  const source = ts.createSourceFile("SettingsPage.tsx", readFileSync(new URL(
-    "../src/features/admin/pages/SettingsPage.tsx", import.meta.url,
-  ), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile(
+    "SettingsPage.tsx",
+    readFileSync(new URL("../src/features/admin/pages/SettingsPage.tsx", import.meta.url), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
   let initializer;
   const visit = (node) => {
-    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "sampleOrder") initializer = node.initializer;
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "sampleOrder")
+      initializer = node.initializer;
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -278,8 +358,52 @@ test("actual Settings sample reaches both the direct printer and native kitchen 
   assert.equal(fixture.calls.length, 1);
   assert.match(fixture.calls[0].value, /Test Tea/);
   let enqueued;
-  const { service } = setup({ enqueueOrder: async (options) => { enqueued = options; return {}; } });
+  const { service } = setup({
+    enqueueOrder: async (options) => {
+      enqueued = options;
+      return {};
+    },
+  });
   await service.enqueueNativeKitchenReprint(sample);
   assert.equal(enqueued.order.items.length, 1);
   assert.equal(enqueued.order.items[0].name, "Test Tea");
+});
+
+for (const mode of ["browser", "bluetooth", "usb", "network_ip", "medium_app"]) {
+  test(`configured receipt profile reaches payment and delivery output through ${mode}`, async () => {
+    const fixture = directPrinter(mode, "EN");
+    await fixture.printer.printPaymentReceipt({
+      orders: [directOrder],
+      paymentMethod: "CASH",
+      shopName: "Old caller name",
+    });
+    await fixture.printer.printDeliverySlip([directOrder], "Old caller name");
+    const output =
+      mode === "browser" ? fixture.html() : fixture.calls.map((call) => call.value).join("\n");
+    for (const text of ["Maple Cafe", "10 Fictional Lane", "DEMO-TAX", "Welcome", "Come again"])
+      assert.ok(output.includes(text), `Missing ${text}`);
+    assert.ok(!output.includes("Old caller name"));
+  });
+}
+
+test("browser receipt escapes profile content and uses only the deployment's uploaded logo", async () => {
+  const fixture = directPrinter("browser", "EN", "EN", {
+    ...printProfile,
+    name: "<script>alert(1)</script>",
+    receiptFooter: "<b>Bye</b>",
+    logoUrl: "/uploads/images/fictional.png",
+  });
+  await fixture.printer.printPaymentReceipt({ orders: [directOrder], paymentMethod: "CASH" });
+  assert.ok(fixture.html().includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(fixture.html().includes("https://api.example.test/uploads/images/fictional.png"));
+  assert.ok(!fixture.html().includes("<b>Bye</b>"));
+});
+
+test("Unicode profile selects raster without changing English item names", async () => {
+  const fixture = directPrinter("usb", "EN", "EN", { ...printProfile, name: "Maple ဆိုင်" });
+  await fixture.printer.printPaymentReceipt({ orders: [directOrder], paymentMethod: "CASH" });
+  assert.equal(fixture.calls[0].kind, "usb-bitmap");
+  assert.ok(fixture.rendered.some((line) => line.includes("Maple ဆိုင်")));
+  assert.ok(fixture.rendered.some((line) => line.includes("Tea")));
+  assert.ok(!fixture.rendered.some((line) => line.includes("လက်ဖက်ရည်")));
 });

@@ -42,6 +42,7 @@ export const updateShopSettingsSchema = z
     publishGuestWifi: z.boolean().optional(),
     mapLink: optionalWebLink,
     facebookLink: optionalWebLink,
+    lineId: z.string().trim().regex(/^@?[a-zA-Z0-9._-]{1,100}$/).nullable().optional(),
     receiptHeader: optionalText(300),
     receiptFooter: optionalText(500),
   })

@@ -46,7 +46,7 @@ if ((posSecondaryAdminUrl != '') != (posSecondaryApiUrl != '')) {
 }
 
 android {
-    namespace = "com.ahnyarhouse.pos"
+    namespace = "com.example.posplatform"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.example.posplatform"
@@ -54,6 +54,8 @@ android {
         buildConfigField 'boolean', 'LIVE_POS_TEST', 'false'
         buildConfigField 'boolean', 'PRODUCTION_POS', 'false'
         manifestPlaceholders = [posAppLabel: '@string/app_name', posCleartext: localPosHost ? 'true' : 'false']
+        buildConfigField 'String', 'POS_SHOP_LABEL', groovy.json.JsonOutput.toJson(providers.gradleProperty('posShopLabel').orElse('Our shop').get())
+        buildConfigField 'String', 'POS_SECONDARY_SHOP_LABEL', groovy.json.JsonOutput.toJson(providers.gradleProperty('posSecondaryShopLabel').orElse('Second shop').get())
         buildConfigField 'String', 'POS_ADMIN_URL', groovy.json.JsonOutput.toJson(posAdminUrl)
         buildConfigField 'String', 'POS_API_URL', groovy.json.JsonOutput.toJson(posApiUrl)
         buildConfigField 'String', 'POS_SECONDARY_ADMIN_URL', groovy.json.JsonOutput.toJson(posSecondaryAdminUrl)

@@ -59,7 +59,7 @@ const createSecureUuid = () => {
 };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
-const STORAGE_KEY = "ahnyarhouse.customer.drafts.v1";
+const STORAGE_KEY = "pos-platform.customer.drafts.v1";
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const validBinding = (identity: CustomerDraftIdentity, payload: CreateOrderPayload) => {
   if (payload.orderType === "DINE_IN") {

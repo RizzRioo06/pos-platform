@@ -1,8 +1,8 @@
+import { getReceiptProfile, type ReceiptProfile } from "../api/settingsApi";
+import { API_BASE_URL } from "../api/client";
+import { shopLogoUrl } from "../shared/shopProfile";
 import type { Order, OrderItem } from "../types/domain";
-import {
-  printEscPosBytesViaBluetooth,
-  printEscPosViaBluetooth,
-} from "./bluetoothPrinter";
+import { printEscPosBytesViaBluetooth, printEscPosViaBluetooth } from "./bluetoothPrinter";
 import { formatDate, formatTime } from "./format";
 import { printViaMediumApp } from "./mediumAppPrinter";
 import {
@@ -13,7 +13,47 @@ import {
 import { getPrinterSettings, type PrinterPaperSize, type PrinterSettings } from "./printerSettings";
 import { printEscPosBytesViaUsb, printEscPosViaUsb } from "./usbPrinter";
 
-const DEFAULT_SHOP_NAME = "Ahnyar House";
+const DEFAULT_SHOP_NAME = "Your shop";
+
+const profileText = (value: string | null | undefined) =>
+  (value || "").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "");
+const profileHeader = (profile?: ReceiptProfile, shopName?: string) =>
+  [
+    profileText(profile?.name || shopName || DEFAULT_SHOP_NAME),
+    profileText(profile?.receiptHeader),
+    profileText(profile?.address),
+    profileText(profile?.phone),
+    profileText(profile?.email),
+    profileText(profile?.websiteUrl),
+    profile?.taxId ? `Tax ID: ${profileText(profile.taxId)}` : "",
+  ].filter(Boolean);
+const profileFooter = (profile?: ReceiptProfile, fallback = "Thank you") =>
+  profileText(profile?.receiptFooter || fallback);
+const profileTextLines = (values: string[], paperSize: PrinterPaperSize) =>
+  values.flatMap((value) =>
+    value.split("\n").flatMap((line) => {
+      const width = paperSize === "58mm" ? 32 : 42;
+      const characters = Array.from(line);
+      const rows = [];
+      for (let i = 0; i < characters.length; i += width)
+        rows.push(
+          " ".repeat(Math.max(0, Math.floor((width - characters.slice(i, i + width).length) / 2))) +
+            characters.slice(i, i + width).join(""),
+        );
+      return rows;
+    }),
+  );
+const profileHtml = (profile: ReceiptProfile) => {
+  const logo = shopLogoUrl(profile.logoUrl, API_BASE_URL);
+  return `${logo ? `<img src="${escapeHtml(logo)}" alt="" style="display:block;max-width:100%;height:18mm;object-fit:contain;margin:0 auto 2mm" />` : ""}${profileHeader(
+    profile,
+  )
+    .map(
+      (line, index) =>
+        `<div class="${index ? "shop-subtitle" : "shop"}" style="white-space:pre-line;overflow-wrap:anywhere">${escapeHtml(line)}</div>`,
+    )
+    .join("")}`;
+};
 
 interface BrowserPrintLayout {
   pageWidth: string;
@@ -75,7 +115,8 @@ const getItemName = (item: OrderItem) =>
   getName(item.menuItem) || item.manualName || getName(item) || "Menu item";
 
 const isKitchenPrintableItem = (item: OrderItem) =>
-  item.status !== "CANCELLED" && Boolean(item.menuItemId || item.menuItem || item.manualPrintToKitchen);
+  item.status !== "CANCELLED" &&
+  Boolean(item.menuItemId || item.menuItem || item.manualPrintToKitchen);
 
 const getKitchenPrintableItems = (order: Order) =>
   (order.items ?? []).filter(isKitchenPrintableItem);
@@ -182,7 +223,7 @@ const getItemBoxFee = (item: OrderItem, orderType?: string) =>
   Number(
     item.boxFeeTotal ??
       ((orderType === "TAKEAWAY" || orderType === "DELIVERY") && item.menuItem?.boxFeeEnabled
-        ? item.menuItem?.boxFee ?? 5
+        ? (item.menuItem?.boxFee ?? 5)
         : 0),
   );
 
@@ -228,12 +269,33 @@ const formatPrintAmount = (value: number) =>
     maximumFractionDigits: 2,
   }).format(Number(value) || 0);
 
-const formatReceiptTextRow = (label: string, amount: string, paperSize: PrinterPaperSize, preserveUnicode = false) => {
+const formatReceiptTextRow = (
+  label: string,
+  amount: string,
+  paperSize: PrinterPaperSize,
+  preserveUnicode = false,
+) => {
   const width = paperSize === "58mm" ? 32 : 42;
   const normalizedLabel = preserveUnicode ? label.trim() : normalizeText(label);
   const normalizedAmount = normalizeText(amount);
   const spaces = Math.max(1, width - normalizedLabel.length - normalizedAmount.length);
   return `${normalizedLabel}${" ".repeat(spaces)}${normalizedAmount}`;
+};
+
+let receiptFontPromise: Promise<void> | null = null;
+const ensureReceiptFont = () => {
+  if (!receiptFontPromise)
+    receiptFontPromise = (async () => {
+      if (typeof FontFace !== "undefined" && document.fonts) {
+        const font = new FontFace("Noto Sans Myanmar", 'url("/fonts/NotoSansMyanmar-Regular.ttf")');
+        document.fonts.add(await font.load());
+      }
+      await document.fonts?.ready;
+    })().catch((error) => {
+      receiptFontPromise = null;
+      throw error;
+    });
+  return receiptFontPromise;
 };
 
 const concatPrintBytes = (chunks: Uint8Array[]) => {
@@ -251,11 +313,7 @@ const asciiPrintBytes = (text: string) =>
     Array.from(text.replace(/[^\x20-\x7e\n]/g, ""), (character) => character.charCodeAt(0)),
   );
 
-const wrapCanvasText = (
-  context: CanvasRenderingContext2D,
-  value: string,
-  maxWidth: number,
-) => {
+const wrapCanvasText = (context: CanvasRenderingContext2D, value: string, maxWidth: number) => {
   const lines: string[] = [];
   let line = "";
   for (const character of Array.from(value)) {
@@ -326,9 +384,7 @@ const renderReceiptRasterRow = (
           if (x >= width) continue;
           const pixel = (y * width + x) * 4;
           const luminance =
-            (image.data[pixel] * 299 +
-              image.data[pixel + 1] * 587 +
-              image.data[pixel + 2] * 114) /
+            (image.data[pixel] * 299 + image.data[pixel + 1] * 587 + image.data[pixel + 2] * 114) /
             1000;
           if (luminance < 180) packed |= 0x80 >> bit;
         }
@@ -340,11 +396,7 @@ const renderReceiptRasterRow = (
   return new Uint8Array(chunks);
 };
 
-const renderReceiptRasterParagraph = (
-  value: string,
-  paperSize: PrinterPaperSize,
-  bold = false,
-) => {
+const renderReceiptRasterParagraph = (value: string, paperSize: PrinterPaperSize, bold = false) => {
   const width = paperSize === "58mm" ? 384 : 576;
   const margin = paperSize === "58mm" ? 10 : 14;
   const fontSize = paperSize === "58mm" ? 22 : 26;
@@ -391,9 +443,7 @@ const renderReceiptRasterParagraph = (
           if (x >= width) continue;
           const pixel = (y * width + x) * 4;
           const luminance =
-            (image.data[pixel] * 299 +
-              image.data[pixel + 1] * 587 +
-              image.data[pixel + 2] * 114) /
+            (image.data[pixel] * 299 + image.data[pixel + 1] * 587 + image.data[pixel + 2] * 114) /
             1000;
           if (luminance < 180) packed |= 0x80 >> bit;
         }
@@ -524,9 +574,7 @@ const buildReceiptTextInfoRows = (
 
   if (isDeliveryReceipt(orders)) {
     const deliveryDetails = getDeliveryReceiptDetails(order);
-    const lines = [
-      formatReceiptTextRow("Name", getOrderCustomerName(order), paperSize),
-    ];
+    const lines = [formatReceiptTextRow("Name", getOrderCustomerName(order), paperSize)];
 
     appendReceiptTextBlock(lines, "Delivery Address", deliveryDetails.address);
     if (deliveryDetails.locationNote) {
@@ -535,7 +583,11 @@ const buildReceiptTextInfoRows = (
 
     lines.push(
       formatReceiptTextRow("Time", formatTime(paidAt), paperSize),
-      formatReceiptTextRow("Method", paymentMethod === "PROMPTPAY" ? "PromptPay" : "Cash", paperSize),
+      formatReceiptTextRow(
+        "Method",
+        paymentMethod === "PROMPTPAY" ? "PromptPay" : "Cash",
+        paperSize,
+      ),
     );
 
     return lines;
@@ -658,9 +710,11 @@ const buildHybridPaymentReceiptBytes = async ({
   orders,
   paymentMethod,
   receivedAmount,
+  shopName,
+  receiptProfile,
   paperSize,
 }: PaymentReceiptInput & { paperSize: PrinterPaperSize }) => {
-  await document.fonts?.ready;
+  await ensureReceiptFont();
   const paidAt = new Date();
   const total = orders.reduce((sum, order) => sum + getOrderTotal(order), 0);
   const received = paymentMethod === "CASH" ? (receivedAmount ?? total) : total;
@@ -671,10 +725,11 @@ const buildHybridPaymentReceiptBytes = async ({
   const dashedDivider = receiptDivider(paperSize, "-");
   const chunks: Uint8Array[] = [
     new Uint8Array([0x1b, 0x40, 0x1b, 0x74, 0x1e, 0x1b, 0x61, 0x00]),
+    ...profileHeader(receiptProfile, shopName).flatMap((line) =>
+      line.split("\n").map((row) => renderReceiptRasterParagraph(row, paperSize)),
+    ),
     asciiPrintBytes(
       [
-        centerReceiptText("Ah Nyar House", paperSize),
-        centerReceiptText("Burmese Restaurant", paperSize),
         centerReceiptText("PAYMENT RECEIPT", paperSize),
         solidDivider,
         ...buildReceiptTextInfoRows(orders, paidAt, paymentMethod, paperSize),
@@ -699,12 +754,7 @@ const buildHybridPaymentReceiptBytes = async ({
       const freeOptions = getReceiptFreeOptions(item, true);
       if (freeOptions) {
         chunks.push(
-          renderReceiptRasterRow(
-            `  ${freeOptions}`,
-            formatPrintAmount(0),
-            paperSize,
-            false,
-          ),
+          renderReceiptRasterRow(`  ${freeOptions}`, formatPrintAmount(0), paperSize, false),
         );
       }
       for (const extra of getReceiptPaidExtras(item, true)) {
@@ -738,23 +788,24 @@ const buildHybridPaymentReceiptBytes = async ({
         formatReceiptTextRow("Received", formatPrintAmount(received), paperSize),
         formatReceiptTextRow("Change", formatPrintAmount(change), paperSize),
         solidDivider,
-        centerReceiptText("Thank you", paperSize),
+
         "",
         "",
         "",
       ].join("\n"),
     ),
+    ...profileFooter(receiptProfile, "Thank you")
+      .split("\n")
+      .map((row) => renderReceiptRasterParagraph(row, paperSize)),
+    asciiPrintBytes("\n\n"),
     new Uint8Array([0x1d, 0x56, 0x42, 0x00]),
   );
   return concatPrintBytes(chunks);
 };
 
-const buildHybridKitchenTicketBytes = async (
-  orders: Order[],
-  paperSize: PrinterPaperSize,
-) => {
+const buildHybridKitchenTicketBytes = async (orders: Order[], paperSize: PrinterPaperSize) => {
   if (orders.length === 0) return new Uint8Array();
-  await document.fonts?.ready;
+  await ensureReceiptFont();
   const baseOrder = orders[0];
   const dashedDivider = receiptDivider(paperSize, "-");
   const chunks: Uint8Array[] = [
@@ -773,7 +824,9 @@ const buildHybridKitchenTicketBytes = async (
   for (const entry of getOrderNoteLines(orders)) {
     chunks.push(
       renderReceiptRasterRow(
-        orders.length === 1 ? `Order note: ${entry.note}` : `Order note ${entry.label}: ${entry.note}`,
+        orders.length === 1
+          ? `Order note: ${entry.note}`
+          : `Order note ${entry.label}: ${entry.note}`,
         "",
         paperSize,
         false,
@@ -840,6 +893,8 @@ const buildPaymentReceiptText = ({
   orders,
   paymentMethod,
   receivedAmount,
+  shopName,
+  receiptProfile,
   paperSize,
   receiptLanguage,
 }: PaymentReceiptInput & {
@@ -858,8 +913,7 @@ const buildPaymentReceiptText = ({
   const myanmar = receiptLanguage === "MM";
 
   const lines = [
-    centerReceiptText("Ah Nyar House", paperSize),
-    centerReceiptText("Burmese Restaurant", paperSize),
+    ...profileTextLines(profileHeader(receiptProfile, shopName), paperSize),
     centerReceiptText("PAYMENT RECEIPT", paperSize),
     solidDivider,
     ...buildReceiptTextInfoRows(orders, paidAt, paymentMethod, paperSize),
@@ -911,7 +965,7 @@ const buildPaymentReceiptText = ({
     formatReceiptTextRow("Received", formatPrintAmount(effectiveReceivedAmount), paperSize),
     formatReceiptTextRow("Change", formatPrintAmount(changeAmount), paperSize),
     solidDivider,
-    centerReceiptText("Thank you", paperSize),
+    ...profileTextLines([profileFooter(receiptProfile)], paperSize),
   );
 
   return `${lines.join("\n")}\n`;
@@ -920,11 +974,13 @@ const buildPaymentReceiptText = ({
 const buildDeliverySlipText = ({
   orders,
   shopName,
+  receiptProfile,
   paperSize,
   kitchenLanguage,
 }: {
   orders: Order[];
   shopName?: string;
+  receiptProfile?: ReceiptProfile;
   paperSize: PrinterPaperSize;
   kitchenLanguage: "EN" | "MM";
 }): string => {
@@ -939,8 +995,7 @@ const buildDeliverySlipText = ({
   const myanmar = kitchenLanguage === "MM";
 
   const lines = [
-    centerReceiptText(shopName || "Ahnyar House", paperSize),
-    centerReceiptText("Burmese Restaurant", paperSize),
+    ...profileTextLines(profileHeader(receiptProfile, shopName), paperSize),
     centerReceiptText("UNPAID DELIVERY SLIP", paperSize),
     solidDivider,
     ...buildReceiptTextInfoRows(orders, paidAt, "CASH", paperSize).filter(
@@ -967,11 +1022,7 @@ const buildDeliverySlipText = ({
       }
       for (const extra of getReceiptPaidExtras(item, myanmar)) {
         lines.push(
-          formatRow(
-            `  ${extra.name}`,
-            formatPrintAmount(extra.price * quantity),
-            paperSize,
-          ),
+          formatRow(`  ${extra.name}`, formatPrintAmount(extra.price * quantity), paperSize),
         );
       }
       lines.push(dashedDivider);
@@ -980,19 +1031,19 @@ const buildDeliverySlipText = ({
 
   if (orders[0]?.orderType === "DELIVERY") {
     lines.push(
-      formatRow(
-        "Delivery fee",
-        formatPrintAmount(getReceiptDeliveryFeeAmount(orders)),
-        paperSize,
-      ),
+      formatRow("Delivery fee", formatPrintAmount(getReceiptDeliveryFeeAmount(orders)), paperSize),
     );
   }
 
   lines.push(
     solidDivider,
-    formatRow("Total", formatPrintAmount(orders.reduce((sum, receiptOrder) => sum + getOrderTotal(receiptOrder), 0)), paperSize),
+    formatRow(
+      "Total",
+      formatPrintAmount(orders.reduce((sum, receiptOrder) => sum + getOrderTotal(receiptOrder), 0)),
+      paperSize,
+    ),
     solidDivider,
-    centerReceiptText("Please deliver this order", paperSize),
+    ...profileTextLines([profileFooter(receiptProfile, "Please deliver this order")], paperSize),
   );
 
   return `${lines.join("\n")}\n`;
@@ -1001,15 +1052,17 @@ const buildDeliverySlipText = ({
 const buildHybridDeliverySlipBytes = async ({
   orders,
   shopName,
+  receiptProfile,
   paperSize,
   kitchenLanguage,
 }: {
   orders: Order[];
   shopName?: string;
+  receiptProfile?: ReceiptProfile;
   paperSize: PrinterPaperSize;
   kitchenLanguage: "EN" | "MM";
 }) => {
-  await document.fonts?.ready;
+  await ensureReceiptFont();
   const paidAt = new Date();
   const order = orders[0];
   const solidDivider = receiptDivider(paperSize, "=");
@@ -1019,13 +1072,11 @@ const buildHybridDeliverySlipBytes = async ({
 
   const chunks: Uint8Array[] = [
     new Uint8Array([0x1b, 0x40, 0x1b, 0x74, 0x1e, 0x1b, 0x61, 0x00]),
+    ...profileHeader(receiptProfile, shopName).flatMap((line) =>
+      line.split("\n").map((row) => renderReceiptRasterParagraph(row, paperSize)),
+    ),
     asciiPrintBytes(
-      [
-        centerReceiptText(shopName || "Ahnyar House", paperSize),
-        centerReceiptText("Burmese Restaurant", paperSize),
-        centerReceiptText("UNPAID DELIVERY SLIP", paperSize),
-        solidDivider,
-      ].join("\n") + "\n",
+      [centerReceiptText("UNPAID DELIVERY SLIP", paperSize), solidDivider].join("\n") + "\n",
     ),
   ];
 
@@ -1060,7 +1111,9 @@ const buildHybridDeliverySlipBytes = async ({
           formatReceiptTextRow("Name", order?.customerName || "-", paperSize),
           ...(() => {
             const deliveryDetails = getDeliveryReceiptDetails(order);
-            const rows = [formatReceiptTextRow("Delivery Address", deliveryDetails.address, paperSize)];
+            const rows = [
+              formatReceiptTextRow("Delivery Address", deliveryDetails.address, paperSize),
+            ];
             if (deliveryDetails.locationNote) {
               rows.push(
                 formatReceiptTextRow("Location / Note", deliveryDetails.locationNote, paperSize),
@@ -1142,16 +1195,31 @@ const buildHybridDeliverySlipBytes = async ({
         ),
         formatReceiptTextRow("Total", formatPrintAmount(total), paperSize),
         solidDivider,
-        centerReceiptText("Please deliver this order", paperSize),
+
         "",
         "",
         "",
       ].join("\n"),
     ),
+    ...profileFooter(receiptProfile, "Please deliver this order")
+      .split("\n")
+      .map((row) => renderReceiptRasterParagraph(row, paperSize)),
+    asciiPrintBytes("\n\n"),
     new Uint8Array([0x1d, 0x56, 0x42, 0x00]),
   );
 
   return concatPrintBytes(chunks);
+};
+
+const needsProfileRaster = (profile: ReceiptProfile) =>
+  /[^\x20-\x7e\n]/.test([...profileHeader(profile), profileFooter(profile)].join("\n"));
+const buildProfileRasterReceipt = async (text: string, paperSize: PrinterPaperSize) => {
+  await ensureReceiptFont();
+  return concatPrintBytes([
+    new Uint8Array([0x1b, 0x40]),
+    ...text.split("\n").map((line) => renderReceiptRasterParagraph(line, paperSize)),
+    new Uint8Array([0x0a, 0x0a, 0x1d, 0x56, 0x42, 0x00]),
+  ]);
 };
 
 const printBluetoothTicket = async (text: string, printerSettings: PrinterSettings) => {
@@ -1201,7 +1269,12 @@ export const printKitchenTicket = async (order: Order, shopName = DEFAULT_SHOP_N
   }
 
   const printerSettings = getActivePrinterSettings();
-  const ticketText = buildKitchenTicketText(order, shopName, printerSettings.paperSize, printerSettings.kitchenLanguage === "MM");
+  const ticketText = buildKitchenTicketText(
+    order,
+    shopName,
+    printerSettings.paperSize,
+    printerSettings.kitchenLanguage === "MM",
+  );
   const hybridBytes =
     printerSettings.kitchenLanguage === "MM" &&
     ["bluetooth", "usb", "network_ip"].includes(printerSettings.connectionMode)
@@ -1397,7 +1470,12 @@ export const printKitchenSessionTicket = async (orders: Order[], shopName = DEFA
   }
 
   const printerSettings = getActivePrinterSettings();
-  const ticketText = buildKitchenSessionTicketText(orders, shopName, printerSettings.paperSize, printerSettings.kitchenLanguage === "MM");
+  const ticketText = buildKitchenSessionTicketText(
+    orders,
+    shopName,
+    printerSettings.paperSize,
+    printerSettings.kitchenLanguage === "MM",
+  );
   const hybridBytes =
     printerSettings.kitchenLanguage === "MM" &&
     ["bluetooth", "usb", "network_ip"].includes(printerSettings.connectionMode)
@@ -1596,6 +1674,7 @@ interface PaymentReceiptInput {
   paymentMethod: "CASH" | "PROMPTPAY";
   receivedAmount?: number;
   shopName?: string;
+  receiptProfile?: ReceiptProfile;
 }
 
 const getOrderTotal = (order: Order) => Number(order.grandTotal || order.totalAmount || 0);
@@ -1612,24 +1691,43 @@ export const printPaymentReceipt = async ({
   }
 
   const printerSettings = getActivePrinterSettings();
+  const reservedWindow =
+    printerSettings.connectionMode === "browser"
+      ? window.open("", "_blank", "width=420,height=640")
+      : null;
+  if (printerSettings.connectionMode === "browser" && !reservedWindow)
+    throw new Error("Popup blocked. Allow popups to print payment receipts.");
+  let receiptProfile: ReceiptProfile;
+  try {
+    receiptProfile = await getReceiptProfile();
+  } catch (error) {
+    reservedWindow?.close();
+    throw error;
+  }
   const receiptText = buildPaymentReceiptText({
     orders: printableOrders,
     paymentMethod,
     receivedAmount,
     shopName,
+    receiptProfile,
     paperSize: printerSettings.paperSize,
     receiptLanguage: printerSettings.receiptLanguage,
   });
   const hybridReceiptBytes =
-    printerSettings.receiptLanguage === "MM"
+    printerSettings.receiptLanguage === "MM" &&
+    ["bluetooth", "usb", "network_ip"].includes(printerSettings.connectionMode)
       ? await buildHybridPaymentReceiptBytes({
           orders: printableOrders,
           paymentMethod,
           receivedAmount,
           shopName,
+          receiptProfile,
           paperSize: printerSettings.paperSize,
         })
-      : null;
+      : needsProfileRaster(receiptProfile) &&
+          ["bluetooth", "usb", "network_ip"].includes(printerSettings.connectionMode)
+        ? await buildProfileRasterReceipt(receiptText, printerSettings.paperSize)
+        : null;
 
   if (printerSettings.connectionMode === "bluetooth") {
     if (hybridReceiptBytes) {
@@ -1658,7 +1756,7 @@ export const printPaymentReceipt = async ({
   }
 
   const printLayout = getBrowserPrintLayout(printerSettings.paperSize);
-  const printWindow = window.open("", "_blank", "width=420,height=640");
+  const printWindow = reservedWindow || window.open("", "_blank", "width=420,height=640");
   if (!printWindow) {
     throw new Error("Popup blocked. Allow popups to print payment receipts.");
   }
@@ -1806,8 +1904,7 @@ export const printPaymentReceipt = async ({
       </head>
       <body>
         <main>
-          <div class="shop">Ah Nyar House</div>
-          <div class="shop-subtitle">Burmese Restaurant</div>
+          ${profileHtml(receiptProfile)}
           <h1>Payment Receipt</h1>
           ${renderBrowserReceiptInfoRows(orders, paidAt, paymentMethod)}
           <section class="orders">
@@ -1837,7 +1934,7 @@ export const printPaymentReceipt = async ({
             <span class="label">Change</span>
             <span>${escapeHtml(formatPrintAmount(changeAmount))}</span>
           </div>
-          <div class="footer">Thank you</div>
+          <div class="footer" style="white-space:pre-line;overflow-wrap:anywhere">${escapeHtml(profileFooter(receiptProfile))}</div>
         </main>
         <script>
           ${renderPrintScript(printLayout.pageWidth, printerSettings.autoPrint)}
@@ -1853,9 +1950,23 @@ export const printDeliverySlip = async (orders: Order[], shopName = DEFAULT_SHOP
   if (printableOrders.length === 0) return;
 
   const printerSettings = getActivePrinterSettings();
+  const reservedWindow =
+    printerSettings.connectionMode === "browser"
+      ? window.open("", "_blank", "width=420,height=640")
+      : null;
+  if (printerSettings.connectionMode === "browser" && !reservedWindow)
+    throw new Error("Popup blocked. Allow popups to print delivery slips.");
+  let receiptProfile: ReceiptProfile;
+  try {
+    receiptProfile = await getReceiptProfile();
+  } catch (error) {
+    reservedWindow?.close();
+    throw error;
+  }
   const slipText = buildDeliverySlipText({
     orders: printableOrders,
     shopName,
+    receiptProfile,
     paperSize: printerSettings.paperSize,
     kitchenLanguage: printerSettings.kitchenLanguage,
   });
@@ -1865,10 +1976,14 @@ export const printDeliverySlip = async (orders: Order[], shopName = DEFAULT_SHOP
       ? await buildHybridDeliverySlipBytes({
           orders: printableOrders,
           shopName,
+          receiptProfile,
           paperSize: printerSettings.paperSize,
           kitchenLanguage: printerSettings.kitchenLanguage,
         })
-      : null;
+      : needsProfileRaster(receiptProfile) &&
+          ["bluetooth", "usb", "network_ip"].includes(printerSettings.connectionMode)
+        ? await buildProfileRasterReceipt(slipText, printerSettings.paperSize)
+        : null;
 
   if (printerSettings.connectionMode === "bluetooth") {
     if (hybridSlipBytes) return printEscPosBytesViaBluetooth(hybridSlipBytes, printerSettings);
@@ -1895,7 +2010,7 @@ export const printDeliverySlip = async (orders: Order[], shopName = DEFAULT_SHOP
   }
 
   const printLayout = getBrowserPrintLayout(printerSettings.paperSize);
-  const printWindow = window.open("", "_blank", "width=420,height=640");
+  const printWindow = reservedWindow || window.open("", "_blank", "width=420,height=640");
   if (!printWindow) {
     throw new Error("Popup blocked. Allow popups to print delivery slips.");
   }
@@ -1905,7 +2020,9 @@ export const printDeliverySlip = async (orders: Order[], shopName = DEFAULT_SHOP
   const total = printableOrders.reduce((sum, receiptOrder) => sum + getOrderTotal(receiptOrder), 0);
   const orderLabels = printableOrders.map(getOrderLabel).join(", ");
   const receiptOrderLabel =
-    printableOrders.length === 1 ? getOrderLabel(printableOrders[0]) : `${getTableLabel(order)} session`;
+    printableOrders.length === 1
+      ? getOrderLabel(printableOrders[0])
+      : `${getTableLabel(order)} session`;
   const deliveryDetails = getDeliveryReceiptDetails(order);
   const deliveryFee = formatPrintAmount(getReceiptDeliveryFeeAmount(printableOrders));
 
@@ -2043,8 +2160,7 @@ export const printDeliverySlip = async (orders: Order[], shopName = DEFAULT_SHOP
       </head>
       <body>
         <main>
-          <div class="shop">${escapeHtml(shopName || DEFAULT_SHOP_NAME)}</div>
-          <div class="shop-subtitle">Burmese Restaurant</div>
+          ${profileHtml(receiptProfile)}
           <h1>UNPAID DELIVERY SLIP</h1>
           <div class="row">
             <span class="label">Name</span>
@@ -2081,7 +2197,7 @@ export const printDeliverySlip = async (orders: Order[], shopName = DEFAULT_SHOP
             <span>Total</span>
             <span>${escapeHtml(formatPrintAmount(total))}</span>
           </div>
-          <div class="footer">Please deliver this order</div>
+          <div class="footer" style="white-space:pre-line;overflow-wrap:anywhere">${escapeHtml(profileFooter(receiptProfile, "Please deliver this order"))}</div>
         </main>
         <script>
           ${renderPrintScript(printLayout.pageWidth, printerSettings.autoPrint)}

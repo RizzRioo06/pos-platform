@@ -45,45 +45,43 @@ export async function loadPublicPriceVisibility(shop: PublicShop, signal: AbortS
     throw new Error("Invalid website settings");
   return result.data.showPublicPrices as boolean;
 }
-export type PublicShopId = "mfu" | "cm";
+export type PublicShopId = string;
 export interface PublicShop {
   id: PublicShopId;
   label: string;
   apiUrl: string;
+  name: string;
+  logoUrl: string | null;
+  address: string;
   phone: string;
+  email: string;
+  websiteUrl: string;
   facebookUrl: string;
   mapUrl: string;
   mapEmbedUrl: string;
   lineId?: string;
 }
-
-const currentShop: PublicShopId = import.meta.env.VITE_PUBLIC_DEFAULT_SHOP === "cm" ? "cm" : "mfu";
-
-export const PUBLIC_SHOPS: PublicShop[] = [
-  {
-    id: "mfu",
-    label: "Chiang Rai",
-    apiUrl: deployment.catalogue.mfu,
-    phone: "0000000001",
-    facebookUrl: "https://example.invalid/social/demo-social-mfu",
-    mapUrl: "https://example.invalid/demo-map-mfu",
-    mapEmbedUrl: "https://example.invalid/embed/demo-mfu",
-    lineId: "@demo_shop_a",
-  },
-  {
-    id: "cm",
-    label: "Chiang Mai",
-    apiUrl: deployment.catalogue.cm,
-    phone: "0000000002",
-    facebookUrl: "https://example.invalid/social/demo-social-cm",
-    mapUrl: "https://example.invalid/demo-map-cm",
-    mapEmbedUrl: "https://example.invalid/embed/demo-cm",
-  },
-];
-
+export const emptyShop = (entry: { id: string; label: string; apiUrl: string }): PublicShop => ({
+  ...entry,
+  name: "Your shop",
+  logoUrl: null,
+  address: "",
+  phone: "",
+  email: "",
+  websiteUrl: "",
+  facebookUrl: "",
+  mapUrl: "",
+  mapEmbedUrl: "",
+});
+export const PUBLIC_SHOPS = deployment.catalogue.map(emptyShop);
+export const ORDERING_SHOP = emptyShop({
+  id: deployment.id,
+  label: "Our shop",
+  apiUrl: deployment.apiUrl,
+});
 export const getPublicShop = (id: string | null) =>
   PUBLIC_SHOPS.find((shop) => shop.id === id) ??
-  PUBLIC_SHOPS.find((shop) => shop.id === currentShop)!;
+  PUBLIC_SHOPS.find((shop) => shop.id === deployment.defaultShop)!;
 
 export const publicMenuImageUrl = (imageUrl: string | null | undefined, shop: PublicShop) => {
   if (!imageUrl) return undefined;

@@ -125,6 +125,7 @@ model ShopSettings {
     wifiPassword String?
     mapLink      String?
     facebookLink String?
+  lineId       String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

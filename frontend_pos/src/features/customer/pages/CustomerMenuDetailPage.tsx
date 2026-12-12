@@ -1,3 +1,4 @@
+import { useOrderingShop } from "../usePublicShop";
 import { useCustomerTableSelection } from "../useCustomerTableSelection";
 import { getDeliverySession } from "../deliverySession";
 import { useEffect, useMemo, useState } from "react";
@@ -40,6 +41,7 @@ import {
 } from "../customerMenuStore";
 
 export function CustomerMenuDetailPage() {
+  const shop = useOrderingShop();
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -320,7 +322,7 @@ export function CustomerMenuDetailPage() {
             />
           ) : (
             <div className="flex h-full items-center justify-center text-muted-foreground">
-              Ahnyar House
+              {shop.name}
             </div>
           )}
         </div>

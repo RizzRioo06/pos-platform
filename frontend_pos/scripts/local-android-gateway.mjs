@@ -16,8 +16,8 @@ if (!backend || !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(backend)) {
 }
 process.env.VITE_DEPLOYMENT_MODE = "local";
 process.env.VITE_DEPLOYMENT_ID = `local-android-${restaurant}`;
-process.env.VITE_PUBLIC_MENU_MFU_API_URL = origin;
-process.env.VITE_PUBLIC_MENU_CM_API_URL = origin;
+process.env.VITE_PUBLIC_SHOPS = JSON.stringify([{ id: "main", label: "Our shop", apiUrl: origin }]);
+process.env.VITE_PUBLIC_DEFAULT_SHOP = "main";
 
 process.env.VITE_FORCE_ADMIN = "true";
 process.env.VITE_LOCAL_POS_ANDROID = "true";

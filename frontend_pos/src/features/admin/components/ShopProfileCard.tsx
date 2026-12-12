@@ -189,6 +189,7 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
               {input("facebookLink", "Facebook link", "url", 500)}
             </div>
             {input("taxId", "Tax ID", "text", 80)}
+            {input("lineId", "LINE ID", "text", 101)}
             <div className="space-y-3 border-t border-border pt-4">
               <h4 className="font-medium">Receipt profile</h4>
               <div>

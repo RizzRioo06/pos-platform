@@ -1,8 +1,8 @@
 import type { Order } from "../../types/domain";
 
-const STORAGE_KEY = "ahnyarhouse.customer.sessionOrders.v2";
-const LEGACY_STORAGE_KEY = "ahnyarhouse.customer.sessionOrders.v1";
-const SUBMITTED_ORDERS_KEY = "ahnyarhouse.customer.submittedOrders.v1";
+const STORAGE_KEY = "pos-platform.customer.sessionOrders.v2";
+const LEGACY_STORAGE_KEY = "pos-platform.customer.sessionOrders.v1";
+const SUBMITTED_ORDERS_KEY = "pos-platform.customer.submittedOrders.v1";
 const MAX_SESSION_ORDERS = 30;
 export const CUSTOMER_SESSION_ORDERS_UPDATED_EVENT = "customer-session-orders-updated";
 

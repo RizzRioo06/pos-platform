@@ -49,13 +49,40 @@ export const readFrontendDeployment = (input: Input) => {
   const adminHost = text(input, "VITE_ADMIN_HOST").toLowerCase();
   if (adminHost && !/^[a-z0-9.-]+$/.test(adminHost))
     invalid("VITE_ADMIN_HOST", "must be a hostname without a scheme, port, or path");
-  const catalogue = {
-    mfu: origin(
-      text(input, "VITE_PUBLIC_MENU_MFU_API_URL") || apiUrl,
-      "VITE_PUBLIC_MENU_MFU_API_URL",
-    ),
-    cm: origin(text(input, "VITE_PUBLIC_MENU_CM_API_URL") || apiUrl, "VITE_PUBLIC_MENU_CM_API_URL"),
-  };
+  // Each entry browses a separate deployment. It does not provide tenant isolation.
+  let entries: unknown = [{ id: "main", label: "Our shop", apiUrl }];
+  if (text(input, "VITE_PUBLIC_SHOPS")) {
+    try {
+      entries = JSON.parse(text(input, "VITE_PUBLIC_SHOPS"));
+    } catch {
+      invalid("VITE_PUBLIC_SHOPS", "must be a JSON array");
+    }
+  }
+  if (!Array.isArray(entries) || !entries.length || entries.length > 20)
+    invalid("VITE_PUBLIC_SHOPS", "must contain 1 to 20 shop deployments");
+  const seen = new Set<string>();
+  const catalogue = (entries as unknown[]).map((entry) => {
+    if (!entry || typeof entry !== "object")
+      return invalid("VITE_PUBLIC_SHOPS", "has an invalid entry");
+    const item = entry as Input;
+    const shopId = text(item, "id"),
+      label = text(item, "label");
+    if (
+      !/^[a-z0-9][a-z0-9_-]{0,62}$/.test(shopId) ||
+      seen.has(shopId) ||
+      !label ||
+      label.length > 120
+    )
+      return invalid(
+        "VITE_PUBLIC_SHOPS",
+        "requires unique IDs and nonblank labels up to 120 characters",
+      );
+    seen.add(shopId);
+    return { id: shopId, label, apiUrl: origin(text(item, "apiUrl"), "VITE_PUBLIC_SHOPS.apiUrl") };
+  });
+  const defaultShop = text(input, "VITE_PUBLIC_DEFAULT_SHOP") || catalogue[0]!.id;
+  if (!seen.has(defaultShop))
+    invalid("VITE_PUBLIC_DEFAULT_SHOP", "must match a configured shop ID");
   return {
     id,
     mode,
@@ -64,6 +91,7 @@ export const readFrontendDeployment = (input: Input) => {
     publicUrl,
     adminHost,
     catalogue,
+    defaultShop,
     publicIndexing: mode === "production" && text(input, "VITE_PUBLIC_INDEXING") === "true",
   };
 };

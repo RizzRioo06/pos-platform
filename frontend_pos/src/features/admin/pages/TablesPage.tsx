@@ -1,3 +1,4 @@
+import { shopLogoUrl } from "../../../shared/shopProfile";
 import { Clipboard, Download, Edit, Plus, Printer, Trash2, X, Eye } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -357,6 +358,8 @@ export function TablesPage() {
         </p>`
       : "";
 
+    const logo = shopLogoUrl(shopSettings?.logoUrl, API_BASE_URL);
+    const brandHtml = `<h1>${escapeHtml(shopSettings?.name || "Your shop")}</h1>${logo ? `<img src="${escapeHtml(logo)}" alt="" style="width:auto;height:0.65in;margin:0 auto 0.15in" />` : ""}`;
     const printableHtml = `
       <html>
         <head>
@@ -420,6 +423,7 @@ export function TablesPage() {
         </head>
         <body>
           <main>
+            ${isDeliveryTable(table) ? brandHtml : ""}
             ${isDeliveryTable(table) ? `<h1>${escapeHtml(table.name)}</h1>` : ""}
             <img src="${qrUrl}" alt="${escapeHtml(table.name)} QR code" />
             <p>${escapeHtml(printText)}</p>

@@ -27,8 +27,9 @@ test("one configured deployment supplies API, socket, public and catalogue origi
   const config = read(input);
   assert.equal(config.apiUrl, input.VITE_API_BASE_URL);
   assert.equal(config.socketUrl, config.apiUrl);
-  assert.equal(config.catalogue.mfu, config.apiUrl);
-  assert.equal(config.catalogue.cm, config.apiUrl);
+  assert.equal(config.catalogue.length, 1);
+  assert.equal(config.catalogue[0].apiUrl, config.apiUrl);
+  assert.equal(config.defaultShop, "main");
   assert.equal(config.publicIndexing, false);
 });
 
@@ -61,11 +62,13 @@ test("production frontend requires HTTPS and supports distinct socket and catalo
     VITE_API_BASE_URL: "https://api.example.test",
     VITE_SOCKET_URL: "https://socket.example.test",
     VITE_CUSTOMER_BASE_URL: "https://shop.example.test",
-    VITE_PUBLIC_MENU_CM_API_URL: "https://api2.example.test",
+    VITE_PUBLIC_SHOPS: JSON.stringify([
+      { id: "other", label: "Other shop", apiUrl: "https://api2.example.test" },
+    ]),
     VITE_PUBLIC_INDEXING: "true",
   });
   assert.equal(config.socketUrl, "https://socket.example.test");
-  assert.equal(config.catalogue.cm, "https://api2.example.test");
+  assert.equal(config.catalogue[0].apiUrl, "https://api2.example.test");
   assert.equal(config.publicIndexing, true);
 });
 
@@ -123,4 +126,31 @@ test("changing deployment on the same browser origin cannot reuse another deploy
   second.authStorage.setToken("fictional-second-token");
   first.authStorage.clearToken();
   assert.equal(second.authStorage.getToken(), "fictional-second-token");
+});
+
+test("public catalogue rejects malformed, duplicate, insecure or unknown-default deployments", () => {
+  for (const entries of [
+    "invalid",
+    "[]",
+    "{}",
+    JSON.stringify([{ id: "one", label: "One", apiUrl: "https://remote.example.test" }]),
+    JSON.stringify([{ id: "one", label: "", apiUrl: input.VITE_API_BASE_URL }]),
+    JSON.stringify([
+      { id: "one", label: "One", apiUrl: input.VITE_API_BASE_URL },
+      { id: "one", label: "Other", apiUrl: input.VITE_API_BASE_URL },
+    ]),
+  ]) {
+    assert.throws(() => read({ ...input, VITE_PUBLIC_SHOPS: entries }), /Invalid configuration/);
+  }
+  assert.throws(
+    () => read({ ...input, VITE_PUBLIC_DEFAULT_SHOP: "missing" }),
+    /Invalid configuration/,
+  );
+  const custom = read({
+    ...input,
+    VITE_PUBLIC_SHOPS: JSON.stringify([
+      { id: "tea", label: "Tea shop", apiUrl: input.VITE_API_BASE_URL },
+    ]),
+  });
+  assert.equal(custom.defaultShop, "tea");
 });

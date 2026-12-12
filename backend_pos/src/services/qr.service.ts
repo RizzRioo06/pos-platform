@@ -1,6 +1,9 @@
 import QRCode from "qrcode";
+import { readFile, stat } from "node:fs/promises";
 import { prisma } from "../config/prisma";
 import { ApiError } from "../utils/errors";
+import { resolvePublicPath } from "../utils/file";
+import { getShopSettings } from "./settings.service";
 
 const TABLE_PATH = "/waiter";
 const DELIVERY_PATH = "/delivery";
@@ -33,7 +36,27 @@ const escapeXml = (value: string): string =>
     return entities[character] ?? character;
   });
 
-const createLabeledQrSvg = async (url: string, title: string, subtitle: string): Promise<Buffer> => {
+const createLabeledQrSvg = async (
+  url: string,
+  title: string,
+  subtitle: string,
+): Promise<Buffer> => {
+  const shop = await getShopSettings();
+  let logo = "";
+  if (shop.logoUrl && /^\/uploads\/images\/[a-zA-Z0-9_-]+\.(png|jpe?g|webp)$/i.test(shop.logoUrl)) {
+    try {
+      const path = resolvePublicPath(shop.logoUrl);
+      if ((await stat(path)).size <= 5 * 1024 * 1024) {
+        const extension = shop.logoUrl.split(".").pop()!.toLowerCase();
+        const mime =
+          extension === "png" ? "image/png" : extension === "webp" ? "image/webp" : "image/jpeg";
+        logo = `data:${mime};base64,${(await readFile(path)).toString("base64")}`;
+      }
+    } catch {
+      /* A missing logo must not prevent a valid ordering QR. */
+    }
+  }
+  const offset = logo ? 80 : 0;
   const qrSvg = await QRCode.toString(url, {
     type: "svg",
     errorCorrectionLevel: "M",
@@ -43,14 +66,15 @@ const createLabeledQrSvg = async (url: string, title: string, subtitle: string):
   const qrContent = qrSvg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="420" height="500" viewBox="0 0 420 500">
-  <rect width="420" height="500" rx="20" fill="#ffffff"/>
-  <text x="210" y="45" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#111827">AHNYAR HOUSE</text>
-  <text x="210" y="78" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#111827">${escapeXml(title)}</text>
-  <svg x="40" y="100" width="340" height="340" viewBox="${viewBox}" shape-rendering="crispEdges">
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="${500 + offset}" viewBox="0 0 420 ${500 + offset}">
+  <rect width="420" height="${500 + offset}" rx="20" fill="#ffffff"/>
+  <text x="210" y="45" text-anchor="middle" ${shop.name.length > 36 ? 'textLength="360" lengthAdjust="spacingAndGlyphs"' : ""} font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#111827">${escapeXml(shop.name)}</text>
+  ${logo ? `<image href="${logo}" x="165" y="60" width="90" height="65" preserveAspectRatio="xMidYMid meet"/>` : ""}
+  <text x="210" y="${78 + offset}" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#111827">${escapeXml(title)}</text>
+  <svg x="40" y="${100 + offset}" width="340" height="340" viewBox="${viewBox}" shape-rendering="crispEdges">
     ${qrContent}
   </svg>
-  <text x="210" y="470" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#4b5563">${escapeXml(subtitle)}</text>
+  <text x="210" y="${470 + offset}" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#4b5563">${escapeXml(subtitle)}</text>
 </svg>`;
 
   return Buffer.from(svg);

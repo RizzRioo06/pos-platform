@@ -4,6 +4,7 @@ import { prisma } from "../config/prisma";
 import { env } from "../config/env";
 import { emitStaffEvent } from "../socket";
 import { ApiError } from "../utils/errors";
+import { getReceiptProfile } from "./settings.service";
 import {
   INCOMPLETE_PRINT_JOB_STATUSES,
   isValidPrintJobTransition,
@@ -109,6 +110,13 @@ export const createQueuedPrintJob = async ({
   const printerId = getDefaultPrinterId();
   const branchId = getDefaultBranchId();
   const key = idempotencyKey?.trim() || getGeneratedIdempotencyKey(printType, orderId, printerId);
+  // Snapshot the server-owned profile so queued native receipts survive later edits.
+  const profile = await getReceiptProfile();
+  const printPayload = {
+    ...(payload as Record<string, unknown>),
+    shopName: profile.name,
+    receiptProfile: profile,
+  };
 
   const job = await prisma.printJob.upsert({
     where: { idempotencyKey: key },
@@ -118,7 +126,7 @@ export const createQueuedPrintJob = async ({
       printerId,
       branchId,
       printType,
-      payload: serializeOrderPayload(payload) as Prisma.InputJsonValue,
+      payload: serializeOrderPayload(printPayload) as Prisma.InputJsonValue,
       status: "QUEUED",
       priority,
       queuedAt: new Date(),

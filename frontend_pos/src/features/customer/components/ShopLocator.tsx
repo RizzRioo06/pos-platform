@@ -1,12 +1,12 @@
 import { MapPin, Phone } from "lucide-react";
 import { useState } from "react";
-import { getPublicShop, PUBLIC_SHOPS } from "../publicMenu";
+import { getPublicShop, type PublicShop } from "../publicMenu";
 import { SHOWCASE_COPY } from "../showcaseCopy";
 
-export function ShopLocator() {
+export function ShopLocator({ shops }: { shops: PublicShop[] }) {
   const text = SHOWCASE_COPY;
   const [selectedId, setSelectedId] = useState(() => getPublicShop(null).id);
-  const selected = getPublicShop(selectedId);
+  const selected = shops.find((shop) => shop.id === selectedId) ?? shops[0]!;
 
   return (
     <div className="home-locator">
@@ -19,7 +19,7 @@ export function ShopLocator() {
             </span>
             <p>{text.selectLocation}</p>
           </div>
-          {PUBLIC_SHOPS.map((shop) => (
+          {shops.map((shop) => (
             <article
               className={`home-locator-entry${shop.id === selectedId ? " is-selected" : ""}`}
               key={shop.id}
@@ -35,20 +35,22 @@ export function ShopLocator() {
                   <MapPin aria-hidden="true" />
                 </span>
                 <span className="home-location-name">
-                  <small>Ahnyar House</small>
+                  <small>{shop.name}</small>
                   <strong>{shop.label}</strong>
                   <span>{text.shopDetail}</span>
                 </span>
                 <span className="home-location-radio" aria-hidden="true" />
               </button>
               <div className="home-location-meta">
-                <a
-                  href={`tel:${shop.phone}`}
-                  aria-label={`${text.call}: ${shop.label}, ${shop.phone}`}
-                >
-                  <Phone aria-hidden="true" />
-                  {shop.phone}
-                </a>
+                {shop.phone && (
+                  <a
+                    href={`tel:${shop.phone}`}
+                    aria-label={`${text.call}: ${shop.label}, ${shop.phone}`}
+                  >
+                    <Phone aria-hidden="true" />
+                    {shop.phone}
+                  </a>
+                )}
                 {shop.id === selectedId && (
                   <span className="home-location-selected">{text.viewingMap}</span>
                 )}
@@ -59,20 +61,30 @@ export function ShopLocator() {
         </div>
         <div className="home-locator-map-panel" id="home-location-map">
           <div className="home-locator-map-caption">
-            <span>Ahnyar House · {selected.label}</span>
-            <a href={selected.mapUrl} target="_blank" rel="noopener noreferrer">
-              Google Maps
-            </a>
+            <span>
+              {selected.name} · {selected.label}
+            </span>
+            {selected.mapUrl && (
+              <a href={selected.mapUrl} target="_blank" rel="noopener noreferrer">
+                Get directions
+              </a>
+            )}
           </div>
-          <iframe
-            key={selected.id}
-            className="home-shop-map"
-            src={selected.mapEmbedUrl}
-            title={`Ahnyar House ${selected.label} — Google Maps`}
-            loading="lazy"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
+          {selected.mapEmbedUrl ? (
+            <iframe
+              key={selected.id}
+              className="home-shop-map"
+              src={selected.mapEmbedUrl}
+              title={`${selected.name} ${selected.label} — Google Maps`}
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          ) : (
+            <p className="p-6">
+              {selected.address || "Location details have not been configured yet."}
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -7,10 +7,10 @@ import {
   getPublicShop,
   loadPublicMenu,
   PUBLIC_MENU_ENABLED,
-  PUBLIC_SHOPS,
   publicMenuImageUrl,
   publicDishName,
 } from "../publicMenu";
+import { usePublicShop, usePublicShops } from "../usePublicShop";
 import { getFeaturedDishes } from "../showcase";
 import { SHOWCASE_COPY } from "../showcaseCopy";
 import { usePublicPrices } from "../usePublicPrices";
@@ -25,15 +25,15 @@ import { PublicLegalLinks } from "../components/PublicLegalLinks";
 import {
   PUBLIC_SITE_DESCRIPTION,
   usePublicMetadata,
-  WEBSITE_STRUCTURED_DATA,
+  websiteStructuredData,
 } from "../publicMetadata";
 import "./restaurantHome.css";
 
-const mfu = getPublicShop("mfu");
+const catalogueShop = getPublicShop(null);
 
 function FeaturedPhoto({ item, name }: { item: MenuItem; name: string }) {
   const [failed, setFailed] = useState(false);
-  const src = publicMenuImageUrl(item.imageUrl, mfu);
+  const src = publicMenuImageUrl(item.imageUrl, catalogueShop);
   return (
     <div className="home-dish-photo">
       {src && !failed ? (
@@ -53,15 +53,20 @@ function FeaturedPhoto({ item, name }: { item: MenuItem; name: string }) {
 }
 
 export function RestaurantHomePage() {
+  const profile = usePublicShop(catalogueShop);
+  const shops = usePublicShops();
+  const menuPath = `/menu?shop=${encodeURIComponent(catalogueShop.id)}`;
   usePublicMetadata({
-    title: "Ahnyar House | Burmese Food in Chiang Rai & Chiang Mai",
+    siteName: profile.name,
+    imageUrl: profile.logoUrl,
+    title: `${profile.name} | Food & Drinks`,
     description: PUBLIC_SITE_DESCRIPTION,
     path: "/",
-    structuredData: WEBSITE_STRUCTURED_DATA,
+    structuredData: websiteStructuredData(profile.name),
   });
   const text = SHOWCASE_COPY;
   const { language, changeLanguage } = usePublicMenuLanguage();
-  const showPrices = usePublicPrices(mfu);
+  const showPrices = usePublicPrices(catalogueShop);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -73,7 +78,7 @@ export function RestaurantHomePage() {
     let active = true;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 15000);
-    void loadPublicMenu(mfu, controller.signal)
+    void loadPublicMenu(catalogueShop, controller.signal)
       .then((value) => {
         if (active) {
           setItems(value.items);
@@ -103,18 +108,18 @@ export function RestaurantHomePage() {
         {text.skip}
       </a>
       <header className="home-header home-container">
-        <a href="#top" className="home-brand" aria-label="Ahnyar House home">
-          <img src="/product-placeholder.svg" alt="" width="52" height="52" />
+        <a href="#top" className="home-brand" aria-label={`${profile.name} home`}>
+          <img src={profile.logoUrl || "/product-placeholder.svg"} alt="" width="52" height="52" />
           <span>
-            Ahnyar<span className="home-brand-house">House</span>
-            <small>Burmese Food & Restaurant</small>
+            {profile.name}
+            <small>{text.shopDetail}</small>
           </span>
         </a>
         <nav className="home-nav" aria-label={text.mainNav}>
           <a href="#top" aria-current="page">
             {text.home}
           </a>
-          {PUBLIC_MENU_ENABLED && <Link to="/menu?shop=mfu">{text.menu}</Link>}
+          {PUBLIC_MENU_ENABLED && <Link to={menuPath}>{text.menu}</Link>}
           <a href="#shops">{text.shops}</a>
           <a href="#contact">{text.contact}</a>
         </nav>
@@ -134,7 +139,7 @@ export function RestaurantHomePage() {
             <p className="home-intro">{text.intro}</p>
             <div className="home-actions">
               {PUBLIC_MENU_ENABLED && (
-                <Link to="/menu?shop=mfu" className="home-button home-button-primary">
+                <Link to={menuPath} className="home-button home-button-primary">
                   {text.viewMenu}
                 </Link>
               )}
@@ -143,7 +148,7 @@ export function RestaurantHomePage() {
                 {text.findShops}
               </a>
             </div>
-            <p className="home-greeting">Welcome to Ahnyar House</p>
+            <p className="home-greeting">Welcome to {profile.name}</p>
           </div>
           <figure className="home-hero-art">
             <div className="home-hero-shape" aria-hidden="true" />
@@ -288,7 +293,7 @@ export function RestaurantHomePage() {
                 <Link
                   key={item.id}
                   className="home-dish"
-                  to={`/menu?shop=mfu&dish=${encodeURIComponent(item.id)}`}
+                  to={`${menuPath}&dish=${encodeURIComponent(item.id)}`}
                   aria-label={`${text.viewDetails}: ${name.text}`}
                 >
                   {content}
@@ -302,7 +307,7 @@ export function RestaurantHomePage() {
           </div>
           {PUBLIC_MENU_ENABLED && (
             <div className="home-menu-bottom">
-              <Link to="/menu?shop=mfu" className="home-text-link">
+              <Link to={menuPath} className="home-text-link">
                 {text.viewMenu}
               </Link>
             </div>
@@ -316,7 +321,7 @@ export function RestaurantHomePage() {
               <h2 id="home-shops-title">{text.shopsTitle}</h2>
               <p>{text.shopsText}</p>
             </div>
-            <ShopLocator />
+            <ShopLocator shops={shops} />
           </div>
         </section>
       </main>
@@ -326,9 +331,15 @@ export function RestaurantHomePage() {
           <div className="home-footer-grid">
             <div className="home-footer-about">
               <a href="#top" className="home-footer-brand">
-                <img src="/product-placeholder.svg" alt="" width="54" height="54" />
+                <img
+                  src={profile.logoUrl || "/product-placeholder.svg"}
+                  alt=""
+                  width="54"
+                  height="54"
+                />
                 <span>
-                  Ahnyar House<small>{text.shopDetail}</small>
+                  {profile.name}
+                  <small>{text.shopDetail}</small>
                 </span>
               </a>
               <p>{text.footerText}</p>
@@ -336,7 +347,7 @@ export function RestaurantHomePage() {
             <nav className="home-footer-explore" aria-label={text.exploreLabel}>
               <h2>{text.exploreLabel}</h2>
               <a href="#top">{text.home}</a>
-              {PUBLIC_MENU_ENABLED && <Link to="/menu?shop=mfu">{text.menu}</Link>}
+              {PUBLIC_MENU_ENABLED && <Link to={menuPath}>{text.menu}</Link>}
               <a href="#popular">{text.featured}</a>
               <a href="#shops">{text.shops}</a>
             </nav>
@@ -344,11 +355,15 @@ export function RestaurantHomePage() {
               <h2>{text.websiteSupport}</h2>
               <p className="home-support-email">
                 <Mail aria-hidden="true" />
-                <span>{text.supportEmailPlaceholder}</span>
+                {profile.email ? (
+                  <a href={`mailto:${profile.email}`}>{profile.email}</a>
+                ) : (
+                  <span>{text.supportEmailPlaceholder}</span>
+                )}
               </p>
             </section>
             <div className="home-footer-shops">
-              {PUBLIC_SHOPS.map((shop) => (
+              {shops.map((shop) => (
                 <section
                   key={shop.id}
                   className="home-footer-shop"
@@ -360,21 +375,21 @@ export function RestaurantHomePage() {
                       kind="phone"
                       label={`${shop.label} · ${text.call}`}
                       detail={shop.phone}
-                      href={`tel:${shop.phone}`}
+                      href={shop.phone ? `tel:${shop.phone}` : undefined}
                       tapHint={text.tapContact}
                     />
                     <ContactIcon
                       kind="facebook"
                       label={`${shop.label} · ${text.facebook}`}
                       detail={shop.facebookUrl.replace("https://www.", "")}
-                      href={shop.facebookUrl}
+                      href={shop.facebookUrl || undefined}
                       tapHint={text.tapContact}
                     />
                     <ContactIcon
                       kind="googlemaps"
                       label={`${shop.label} · Google Maps`}
-                      detail={`Ahnyar House · ${shop.label}`}
-                      href={shop.mapUrl}
+                      detail={`${shop.name} · ${shop.label}`}
+                      href={shop.mapUrl || undefined}
                       tapHint={text.tapContact}
                     />
                     <ContactIcon
@@ -395,7 +410,7 @@ export function RestaurantHomePage() {
           </div>
           <div className="home-footer-bottom">
             <p>
-              © {new Date().getFullYear()} Ahnyar House. {text.rights}
+              © {new Date().getFullYear()} {profile.name}. {text.rights}
             </p>
             <PublicLegalLinks backToTop />
           </div>

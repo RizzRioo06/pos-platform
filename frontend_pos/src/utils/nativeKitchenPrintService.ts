@@ -92,7 +92,7 @@ export const startNativeKitchenPrintService = (settings: PrinterSettings, shopNa
   return NativeKitchenPrintService.start({
     apiBaseUrl: API_BASE_URL,
     authToken: token,
-    shopName: shopName.trim() || "Ahnyar House",
+    shopName: shopName.trim() || "Your shop",
     printerId: "kitchen",
     connectionMode: settings.connectionMode,
     bluetoothTransportProfile: settings.bluetoothTransportProfile,

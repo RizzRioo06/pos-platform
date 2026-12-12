@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isPublicMenuLanguage, type PublicMenuLanguage } from "../publicMenu";
 
-const STORAGE_KEY = "ahnyar-public-menu-language";
+const STORAGE_KEY = "pos-platform.public-menu-language";
 
 export function usePublicMenuLanguage() {
   const [language, setLanguage] = useState<PublicMenuLanguage>(() => {

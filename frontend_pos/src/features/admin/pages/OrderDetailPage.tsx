@@ -65,7 +65,7 @@ export function OrderDetailPage() {
     itemName: string;
   } | null>(null);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
-  const [shopName, setShopName] = useState("Ahnyar House");
+  const [shopName, setShopName] = useState("Your shop");
   const [deliveryFeeDraft, setDeliveryFeeDraft] = useState("10");
   const [deliveryFeeSaving, setDeliveryFeeSaving] = useState(false);
   const [deliverySlipPrinting, setDeliverySlipPrinting] = useState(false);

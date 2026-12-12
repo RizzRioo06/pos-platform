@@ -1,3 +1,4 @@
+import { usePublicShop } from "../usePublicShop";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Search, UtensilsCrossed, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -30,7 +31,7 @@ const text = {
   home: "Back to home",
   shop: "Choose a shop",
   intro: "Take a look around. Find something you love.",
-  browse: "Explore the flavours of Ahnyar House, one dish at a time.",
+  browse: "Explore our food and drinks, one dish at a time.",
   all: "All dishes",
   search: "Search the menu",
   loading: "Loading the menu…",
@@ -355,9 +356,12 @@ export function PublicMenuPage() {
   const [params, setParams] = useSearchParams();
   const { language, changeLanguage } = usePublicMenuLanguage();
   const shop = getPublicShop(params.get("shop"));
+  const profile = usePublicShop(shop);
   usePublicMetadata({
-    title: `${shop.label} Menu | Ahnyar House`,
-    description: `Explore Burmese dishes and food photos from Ahnyar House in ${shop.label}. Browse the public menu and find our shops.`,
+    siteName: profile.name,
+    imageUrl: profile.logoUrl,
+    title: `${profile.name} | ${shop.label} Menu`,
+    description: `Explore the menu and food photos from ${profile.name}. Browse food and drinks and find shop contact details.`,
     path: `/menu?shop=${shop.id}`,
   });
   useEffect(() => {
@@ -367,9 +371,10 @@ export function PublicMenuPage() {
     <div className="restaurant-home public-menu-page" lang="en">
       <header className="home-header home-container">
         <Link to="/#top" className="home-brand">
-          <img src="/product-placeholder.svg" alt="" width="52" height="52" />
+          <img src={profile.logoUrl || "/product-placeholder.svg"} alt="" width="52" height="52" />
           <span>
-            AHNYAR HOUSE<small>{text.title}</small>
+            {profile.name}
+            <small>{text.title}</small>
           </span>
         </Link>
         <Link to="/#top" className="public-menu-home">

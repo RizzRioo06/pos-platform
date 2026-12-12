@@ -23,7 +23,7 @@ const shouldSkipForegroundPrint = async () => {
 };
 
 export const KitchenAutoPrintListener = () => {
-  const shopNameRef = useRef("Ahnyar House");
+  const shopNameRef = useRef("Your shop");
   const printedOrderIds = useRef(new Set<string>());
   const queuedOrderIds = useRef(new Set<string>());
   const printQueue = useRef(Promise.resolve());
@@ -31,7 +31,7 @@ export const KitchenAutoPrintListener = () => {
   useEffect(() => {
     getShopSettings()
       .then((settings) => {
-        shopNameRef.current = settings.name || "Ahnyar House";
+        shopNameRef.current = settings.name || "Your shop";
       })
       .catch(() => {
         /* keep default shop name */

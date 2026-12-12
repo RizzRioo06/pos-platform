@@ -1,3 +1,4 @@
+import { useOrderingShop } from "../usePublicShop";
 import { CustomerDraftReview } from "../components/CustomerDraftReview";
 import { Globe, Search, ShoppingCart } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +54,7 @@ const buildMenuItemSearchText = (item: MenuItem, category?: Category) =>
     .toLowerCase();
 
 export function CustomerMenuPage() {
+  const shop = useOrderingShop();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -67,7 +69,10 @@ export function CustomerMenuPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [dailySpecialIds, setDailySpecialIds] = useState<Set<string>>(new Set());
-  const [viewMode, setViewMode] = useMenuViewPreference("ahnyarhouse.customer.menuView.v1", "list");
+  const [viewMode, setViewMode] = useMenuViewPreference(
+    "pos-platform.customer.menuView.v1",
+    "list",
+  );
   const menuReloadTimerRef = useRef<number | null>(null);
   const categoryNameById = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
@@ -265,7 +270,7 @@ export function CustomerMenuPage() {
         <div className="px-4 py-4">
           <div className="mb-4 space-y-1">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Ahnyar House
+              {shop.name}
             </p>
             <div className="flex min-w-0 items-center justify-between gap-3">
               <h1 className="min-w-0 shrink text-xl font-bold text-foreground">
@@ -382,6 +387,7 @@ export function CustomerMenuPage() {
               >
                 {todaySpecialItems.map((item) => (
                   <CustomerFoodCard
+                    shopName={shop.name}
                     key={item.id}
                     item={item}
                     onAddToCart={addSingle}
@@ -436,6 +442,7 @@ export function CustomerMenuPage() {
                 {(selectedCategory === null && !searchQuery ? regularMenuItems : filteredItems).map(
                   (item) => (
                     <CustomerFoodCard
+                      shopName={shop.name}
                       key={item.id}
                       item={item}
                       onAddToCart={addSingle}

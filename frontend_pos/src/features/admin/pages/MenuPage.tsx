@@ -115,7 +115,7 @@ export function MenuPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSavingMenu, setIsSavingMenu] = useState(false);
   const [isCreatingDailyItem, setIsCreatingDailyItem] = useState(false);
-  const [viewMode, setViewMode] = useMenuViewPreference("ahnyarhouse.admin.menuView.v1");
+  const [viewMode, setViewMode] = useMenuViewPreference("pos-platform.admin.menuView.v1");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [previewTarget, setPreviewTarget] = useState<{ src: string; alt: string } | null>(null);

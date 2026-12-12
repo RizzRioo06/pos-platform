@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import type { ShopSettings } from "@prisma/client";
 import { DEFAULT_SHOP_PROFILE } from "../config/shopDefaults";
 import { ApiError } from "../utils/errors";
 import type {
@@ -18,6 +19,7 @@ const publicFields = {
   websiteUrl: true,
   mapLink: true,
   facebookLink: true,
+  lineId: true,
   showPublicPrices: true,
 } as const;
 const receiptFields = {
@@ -59,7 +61,7 @@ export const getShopSettings = async () => {
   // Explicit projection also protects fallback objects when no row exists yet.
   const visible = Object.fromEntries(
     Object.keys(publicFields).map((key) => [key, profile[key as keyof typeof profile]]),
-  );
+  ) as Pick<ShopSettings, keyof typeof publicFields>;
   return {
     ...visible,
     guestWifi: publishGuestWifi && wifiSsid ? { ssid: wifiSsid, password: wifiPassword } : null,

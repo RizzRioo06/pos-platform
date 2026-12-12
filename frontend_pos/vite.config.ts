@@ -7,7 +7,11 @@ import { siteDocuments } from "./src/config/siteDocuments";
 export default defineConfig(({ mode }) => {
   const values = loadEnv(mode, process.cwd(), "VITE_");
   const config = readFrontendDeployment(values);
-  const documents = siteDocuments(config.publicUrl, config.publicIndexing);
+  const documents = siteDocuments(
+    config.publicUrl,
+    config.publicIndexing,
+    config.catalogue.map((shop) => shop.id),
+  );
   return {
     plugins: [
       react(),

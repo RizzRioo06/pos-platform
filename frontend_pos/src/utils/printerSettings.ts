@@ -31,7 +31,7 @@ export interface PrinterSettings {
   mediumAppName: string;
 }
 
-const PRINTER_SETTINGS_KEY = "ahnyarhouse.printerSettings.v1";
+const PRINTER_SETTINGS_KEY = "pos-platform.printerSettings.v1";
 
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   printerName: "Cashier Printer",

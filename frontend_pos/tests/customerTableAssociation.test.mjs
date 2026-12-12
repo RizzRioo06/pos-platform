@@ -72,6 +72,8 @@ function modules(api) {
         crypto: globalThis.crypto,
         console,
         require: (name) => {
+          if (name.endsWith("/usePublicShop"))
+            return { useOrderingShop: () => ({ name: "Fictional Tea", logoUrl: null }) };
           if (name === "react") return React;
           if (name === "react/jsx-runtime") return jsx;
           if (name === "react-router-dom") return router;
@@ -498,7 +500,7 @@ test("legacy/shared localStorage history cannot redirect the active tab's Table5
   try {
     await app.add();
     window.localStorage.setItem(
-      "ahnyarhouse.customer.sessionOrders.v1",
+      "pos-platform.customer.sessionOrders.v1",
       JSON.stringify({
         key: `table:${table6.id}`,
         mode: "DINE_IN",
@@ -988,9 +990,9 @@ test("a transfer review cannot overwrite a destination draft changed after revie
 });
 
 test("legacy mode/history storage cannot assign a table to a fresh empty provider", async () => {
-  window.sessionStorage.setItem("ahnyarhouse.customer.orderMode", "DINE_IN");
+  window.sessionStorage.setItem("pos-platform.customer.orderMode", "DINE_IN");
   window.localStorage.setItem(
-    "ahnyarhouse.customer.sessionOrders.v1",
+    "pos-platform.customer.sessionOrders.v1",
     JSON.stringify({ key: `table:${table6.id}`, mode: "DINE_IN", tableId: table6.id, orders: [] }),
   );
   const app = await mount("/idle");
@@ -1130,13 +1132,13 @@ test("conflicting unsaved cached drafts fail closed while preserving both versio
     await newer.add(draft(2));
     await newer.close();
     newer = null;
-    const before = values.get("ahnyarhouse.customer.drafts.v1");
+    const before = values.get("pos-platform.customer.drafts.v1");
     await flush(() =>
       window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: true })),
     );
     assert.equal(cached.context.orderingReady, false);
     assert.equal(cached.context.cart[0].quantity, 2);
-    assert.equal(values.get("ahnyarhouse.customer.drafts.v1"), before);
+    assert.equal(values.get("pos-platform.customer.drafts.v1"), before);
     assert.equal(cached.sent.length, 0);
     assert(cached.element.textContent.includes("Two versions"));
   } finally {

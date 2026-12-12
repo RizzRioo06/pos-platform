@@ -328,7 +328,7 @@ export function OrdersPage() {
   const reprintIntents = useMemo(() => new KitchenReprintIntents(window.localStorage), []);
   const requesterId = useAuthStore((state) => state.user?.id);
   const [paymentTarget, setPaymentTarget] = useState<TableSession | null>(null);
-  const [shopName, setShopName] = useState("Ahnyar House");
+  const [shopName, setShopName] = useState("Your shop");
   const [onlineSearch, setOnlineSearch] = useState("");
   const [dateFilter, setDateFilter] = useState<OrderDateFilter>("today");
   const [customDate, setCustomDate] = useState(getTodayInputValue);

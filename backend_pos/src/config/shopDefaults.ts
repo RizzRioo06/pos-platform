@@ -12,6 +12,7 @@ export const DEFAULT_SHOP_PROFILE = {
   wifiPassword: null,
   mapLink: null,
   facebookLink: null,
+  lineId: null,
   receiptHeader: null,
   receiptFooter: null,
   publishGuestWifi: false,

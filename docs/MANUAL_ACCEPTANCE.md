@@ -1,8 +1,8 @@
 # Manual acceptance checklist
 
 Status: the product-only local environment is available through `LOCAL_DEVELOPMENT.md`.
-The shop-profile checks below are ready; full feature acceptance awaits the remaining profile
-rollout and dedicated fictional fixtures. Do not use client data,
+The shop-profile and branding checks below are ready; full feature acceptance awaits
+dedicated fictional fixtures. Do not use client data,
 domains, Android installs, printer destinations, or databases.
 
 The user will perform UI end-to-end and physical hardware checks to keep AI usage focused.
@@ -18,13 +18,32 @@ Create a fictional table if needed for the QR preview checks.
 
 - Change a fictional shop name/contact, upload a small PNG/JPEG/WebP logo, save and reload.
 - Change a field and discard it; verify the saved value returns.
-- Edit receipt header/footer and inspect the profile preview. The new fields' full print-path
-  rollout is Phase 4; this check verifies the saved profile and preview.
+- Edit receipt header/footer and inspect the profile preview, then follow the branding checks below.
 - Enter fictional guest Wi-Fi details and leave sharing off. Confirm they are absent on
   `http://127.0.0.1:5173/customer/more` and on table QR prints.
 - Enable sharing, save, and reload the customer page/table preview. Confirm details appear.
   Turn sharing off again and confirm the admin still retains the details privately.
 - Change public price visibility, then save a profile field; confirm visibility is preserved.
+
+## Phase 4 branding checks ready now
+
+- Use two fictional profiles in turn, for example Maple Cafe and Juniper Tea. Save/reload
+  the name, logo, address, contact details, tax ID, receipt messages and optional LINE ID.
+- Reload the public homepage, menu, legal drafts, ordering and shop-information pages.
+  Check the correct name/logo/contacts and browser title; blank contacts must not link to
+  fake phone numbers or placeholder websites. Legal drafts remain visibly unfinished.
+- Create a fictional table and open/download its QR. Check escaped names, the embedded
+  uploaded logo and the configured local ordering destination. Preview the delivery QR sheet too.
+- With fictional orders, preview payment receipts and unpaid delivery slips at 58/80mm.
+  Check contact/tax/header/footer, totals, long text and English/Myanmar item-language choices.
+  Change the profile and confirm a queued Android receipt retains its original profile snapshot.
+- On compatible Bluetooth/USB/network hardware, verify the text and Unicode raster paths.
+  Bitmap shop logos are currently supported in browser receipts and QR sheets, not raw thermal
+  receipts. Check the intermediary print app separately, including Unicode/font support.
+- On the independent product APK, verify the neutral name/notification/download folder and
+  existing shop selector; check separate printer preferences and no duplicated kitchen jobs.
+- Local QR links require the LAN setup in the local guide before scanning from a phone.
+  Keep browser popups enabled for previews. Do not use client infrastructure or client records.
 
 ## Browser workflow
 

@@ -36,12 +36,12 @@ const openAndroidIntent = (intentUrl: string) => {
 const isCleanter = (settings: PrinterSettings) =>
   settings.mediumAppName.trim().toLowerCase().includes("cleanter");
 
-const isAhnyarBridge = (settings: PrinterSettings) => {
+const isPrintBridge = (settings: PrinterSettings) => {
   const appName = settings.mediumAppName.trim().toLowerCase();
   return appName.includes("ahnyar") || appName.includes("bridge");
 };
 
-const printViaAhnyarBridge = async (text: string) => {
+const printViaBridge = async (text: string) => {
   const response = await fetch("http://localhost:9100/print", {
     method: "POST",
     headers: {
@@ -53,7 +53,7 @@ const printViaAhnyarBridge = async (text: string) => {
   if (!response.ok) {
     const responseText = await response.text().catch(() => "");
     throw new Error(
-      [`Ahnyar Bridge print failed with status ${response.status}`, responseText.trim()]
+      [`Print bridge failed with status ${response.status}`, responseText.trim()]
         .filter(Boolean)
         .join(": "),
     );
@@ -262,8 +262,8 @@ const printViaCleanter = async (text: string) => {
 };
 
 export const printViaMediumApp = async (text: string, settings: PrinterSettings) => {
-  if (isAhnyarBridge(settings)) {
-    await printViaAhnyarBridge(text);
+  if (isPrintBridge(settings)) {
+    await printViaBridge(text);
     return;
   }
 
@@ -274,7 +274,7 @@ export const printViaMediumApp = async (text: string, settings: PrinterSettings)
 
   const appName = settings.mediumAppName.trim() || "printer bridge app";
   const shareData: ShareData = {
-    title: "Ahnyar House Print",
+    title: "POS Platform Print",
     text,
   };
 

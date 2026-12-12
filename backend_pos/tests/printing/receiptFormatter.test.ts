@@ -10,11 +10,11 @@ test("receipt formatter includes totals and add-ons for mixed-language orders", 
     paperSize: "80mm",
   });
 
-  assert.match(receipt, /AHNYAR HOUSE/);
+  assert.match(receipt, /Your shop/);
   assert.ok(receipt.includes(item.nameMy!));
   assert.ok(receipt.includes(item.addOns![0]!.nameMy!));
   assert.match(receipt, /TOTAL/);
-  assert.match(receipt, /9,500 Ks/);
+  assert.match(receipt, /9,500 THB/);
 });
 
 test("receipt formatter supports English and Thai fallback names", () => {

@@ -1,4 +1,4 @@
-const DELIVERY_SESSION_KEY = "ahnyarhouse.delivery.session";
+const DELIVERY_SESSION_KEY = "pos-platform.delivery.session";
 const DELIVERY_SESSION_TTL_MS = 15 * 60 * 1000;
 
 export interface DeliverySessionDetails {

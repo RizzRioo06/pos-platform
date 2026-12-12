@@ -28,6 +28,7 @@ export interface PublicShopSettings {
   websiteUrl: string | null;
   mapLink: string | null;
   facebookLink: string | null;
+  lineId: string | null;
   showPublicPrices: boolean;
   guestWifi: { ssid: string; password: string | null } | null;
 }
