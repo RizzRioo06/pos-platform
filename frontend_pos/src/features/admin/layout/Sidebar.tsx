@@ -1,3 +1,4 @@
+import { PRODUCT_IDENTITY } from "../../../config/product";
 import {
   BarChart3,
   BookOpen,
@@ -92,9 +93,9 @@ export const Sidebar = ({
             )}
           >
             <div className={cn("min-w-0", !isDesktopExpanded && "md:hidden")}>
-              <h1 className="truncate text-lg font-semibold">Ah Nyar House</h1>
+              <h1 className="truncate text-lg font-semibold">{PRODUCT_IDENTITY.name}</h1>
               <p className="mt-1 truncate text-sm text-sidebar-foreground/60">
-                {user?.role === "WAITER" ? "Waiter Portal" : "Burmese Tea Shop"}
+                {user?.role === "WAITER" ? "Waiter Portal" : "Shop Management"}
               </p>
             </div>
             <button

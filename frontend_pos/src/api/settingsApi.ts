@@ -18,35 +18,59 @@ export const updateShowcaseSettings = async (payload: ShowcaseSettings) => {
   return response.data.data;
 };
 
-export interface ShopSettings {
+export interface PublicShopSettings {
   id: string;
   name: string;
-  address?: string | null;
-  phone?: string | null;
-  taxId?: string | null;
-  wifiSsid?: string | null;
-  wifiPassword?: string | null;
-  mapLink?: string | null;
-  facebookLink?: string | null;
+  logoUrl: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  websiteUrl: string | null;
+  mapLink: string | null;
+  facebookLink: string | null;
+  showPublicPrices: boolean;
+  guestWifi: { ssid: string; password: string | null } | null;
 }
 
-export interface UpdateShopSettingsPayload {
-  name: string;
-  address?: string | null;
-  phone?: string | null;
-  taxId?: string | null;
-  wifiSsid?: string | null;
-  wifiPassword?: string | null;
-  mapLink?: string | null;
-  facebookLink?: string | null;
+export type ShopSettings = PublicShopSettings;
+export interface AdminShopSettings extends Omit<PublicShopSettings, "guestWifi"> {
+  taxId: string | null;
+  wifiSsid: string | null;
+  wifiPassword: string | null;
+  publishGuestWifi: boolean;
+  receiptHeader: string | null;
+  receiptFooter: string | null;
 }
+export type ReceiptProfile = Pick<
+  AdminShopSettings,
+  | "name"
+  | "logoUrl"
+  | "address"
+  | "phone"
+  | "email"
+  | "websiteUrl"
+  | "taxId"
+  | "receiptHeader"
+  | "receiptFooter"
+>;
+export type UpdateShopSettingsPayload = Partial<Omit<AdminShopSettings, "id" | "showPublicPrices">>;
 
 export const getShopSettings = async () => {
-  const response = await api.get<ApiResponse<ShopSettings>>("/api/v1/settings/shop");
+  const response = await api.get<ApiResponse<PublicShopSettings>>("/api/v1/settings/shop");
   return response.data.data;
 };
-
+export const getAdminShopSettings = async () => {
+  const response = await api.get<ApiResponse<AdminShopSettings>>("/api/v1/settings/shop/admin");
+  return response.data.data;
+};
+export const getReceiptProfile = async () => {
+  const response = await api.get<ApiResponse<ReceiptProfile>>("/api/v1/settings/shop/receipt");
+  return response.data.data;
+};
 export const updateShopSettings = async (payload: UpdateShopSettingsPayload) => {
-  const response = await api.patch<ApiResponse<ShopSettings>>("/api/v1/settings/shop", payload);
+  const response = await api.patch<ApiResponse<AdminShopSettings>>(
+    "/api/v1/settings/shop",
+    payload,
+  );
   return response.data.data;
 };

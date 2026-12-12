@@ -65,8 +65,7 @@ export function ShowcaseSettingsCard() {
               Price tags
             </p>
             <p id="public-price-help" className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Show prices on this shop’s public menu and featured dishes. Chiang Rai favourites use
-              the Chiang Rai shop’s setting.
+              Show prices on this shop’s public menu and featured dishes.
             </p>
           </div>
           <button

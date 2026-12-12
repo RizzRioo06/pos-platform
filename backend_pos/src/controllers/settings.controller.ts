@@ -42,6 +42,7 @@ export const handleGetShopSettings = async (
 ): Promise<void> => {
   try {
     const settings = await settingsService.getShopSettings();
+    res.setHeader("Cache-Control", "no-store");
     successResponse(res, "Shop settings fetched", settings);
   } catch (error) {
     next(error as Error);
@@ -56,7 +57,34 @@ export const handleUpdateShopSettings = async (
   try {
     const input = updateShopSettingsSchema.parse(req.body);
     const settings = await settingsService.updateShopSettings(input);
+    res.setHeader("Cache-Control", "no-store");
     successResponse(res, "Shop settings updated", settings);
+  } catch (error) {
+    next(error as Error);
+  }
+};
+
+export const handleGetAdminShopSettings = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    successResponse(res, "Shop settings fetched", await settingsService.getAdminShopSettings());
+  } catch (error) {
+    next(error as Error);
+  }
+};
+
+export const handleGetReceiptProfile = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    successResponse(res, "Receipt profile fetched", await settingsService.getReceiptProfile());
   } catch (error) {
     next(error as Error);
   }

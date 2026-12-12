@@ -1,13 +1,30 @@
 # Manual acceptance checklist
 
 Status: the product-only local environment is available through `LOCAL_DEVELOPMENT.md`.
-Full feature acceptance awaits configurable shop settings and dedicated fictional fixtures.
-Use the local startup guide for a basic loading/login check first. Do not use client data,
+The shop-profile checks below are ready; full feature acceptance awaits the remaining profile
+rollout and dedicated fictional fixtures. Do not use client data,
 domains, Android installs, printer destinations, or databases.
 
 The user will perform UI end-to-end and physical hardware checks to keep AI usage focused.
 Record pass/fail, the product commit, device/browser, and a short reproduction for failures.
 Use fictional records in any screenshots or exported files.
+
+## Shop-profile check ready now
+
+Start the API and website using the local guide and sign in as the local administrator at
+`http://localhost:5173/admin/settings`. The guide includes initial local administrator setup
+if the new database has no account yet. Keep generated credentials private.
+Create a fictional table if needed for the QR preview checks.
+
+- Change a fictional shop name/contact, upload a small PNG/JPEG/WebP logo, save and reload.
+- Change a field and discard it; verify the saved value returns.
+- Edit receipt header/footer and inspect the profile preview. The new fields' full print-path
+  rollout is Phase 4; this check verifies the saved profile and preview.
+- Enter fictional guest Wi-Fi details and leave sharing off. Confirm they are absent on
+  `http://127.0.0.1:5173/customer/more` and on table QR prints.
+- Enable sharing, save, and reload the customer page/table preview. Confirm details appear.
+  Turn sharing off again and confirm the admin still retains the details privately.
+- Change public price visibility, then save a profile field; confirm visibility is preserved.
 
 ## Browser workflow
 

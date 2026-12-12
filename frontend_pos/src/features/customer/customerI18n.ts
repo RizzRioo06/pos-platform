@@ -4,6 +4,11 @@ type TranslationParams = Record<string, string | number>;
 type TranslationValue = string | ((params: TranslationParams) => string);
 
 const customerTranslations = {
+  contactEmail: { EN: "Email", MM: "အီးမေးလ်", TH: "อีเมล" },
+  visitWebsite: { EN: "Visit website", MM: "ဝက်ဘ်ဆိုက်သို့ သွားရန်", TH: "เยี่ยมชมเว็บไซต์" },
+  guestWifi: { EN: "Guest Wi-Fi", MM: "ဧည့်သည် Wi-Fi", TH: "Wi-Fi สำหรับลูกค้า" },
+  wifiNetwork: { EN: "Network", MM: "ကွန်ရက်အမည်", TH: "ชื่อเครือข่าย" },
+  wifiPassword: { EN: "Password", MM: "စကားဝှက်", TH: "รหัสผ่าน" },
   menu: {
     EN: "Menu",
     MM: "Menu",

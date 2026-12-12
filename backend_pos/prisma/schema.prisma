@@ -111,7 +111,13 @@ model User {
 model ShopSettings {
   id           String   @id @default("shop")
   showPublicPrices Boolean @default(true)
-  name         String   @default("Ahnyar House")
+  name         String   @default("Your shop")
+  logoUrl      String?
+  email        String?
+  websiteUrl   String?
+  receiptHeader String?
+  receiptFooter String?
+  publishGuestWifi Boolean @default(false)
   address      String?
   phone        String?
   taxId        String?

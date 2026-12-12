@@ -8,10 +8,11 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
-Phase 2: validated local deployment configuration. Follow
+Phase 3: configurable shop profile with public/admin/staff response boundaries. Follow
 [local development](docs/LOCAL_DEVELOPMENT.md) for safe setup, startup, and testing.
-This is not a commercial release yet: shop labels, location settings, receipt preferences,
-demo fixtures, and temporary visitor workspaces remain in later milestones.
+This is not a commercial release yet: applying the profile to all public/printing/Android
+surfaces, configurable locations, demo fixtures and temporary visitor workspaces remain in
+later milestones. The current colours and layout conventions are retained.
 
 The repository contains the existing React/Vite frontend, Express/Prisma/PostgreSQL
 backend, Android application, migrations, and automated tests. Existing feature logic
@@ -32,7 +33,7 @@ artifacts, current asset references, and selected secret patterns in proposed fi
 reachable product history. It prints
 locations and categories, never matched values. It is not a comprehensive secret scanner.
 
-Build and automated-test evidence is recorded in the [Phase 2 report](docs/PHASE2_CONFIGURATION.md).
+Build and automated-test evidence is recorded in the [Phase 3 report](docs/PHASE3_SHOP_PROFILE.md).
 UI end-to-end and physical-printer checks use the manual acceptance checklist once fictional
 shop fixtures and configuration are ready.
 

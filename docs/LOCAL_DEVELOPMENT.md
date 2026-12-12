@@ -54,6 +54,12 @@ Rerunning that command resets the local administrator to the configured password
 Dedicated demo fixtures are a later milestone; the inherited broad seed is not the normal
 startup command. Its operational rows require explicit opt-in, and it updates seed accounts.
 
+The administrator can now edit **Settings → Shop profile**: name/logo, public contacts,
+tax and receipt-profile text, and guest Wi-Fi sharing. Ordinary public reads expose only
+the intended public profile; complete settings require the admin endpoint. Guest Wi-Fi is
+private by default and is used on customer information/table QR prints only after opt-in.
+See `PHASE3_SHOP_PROFILE.md` for the API boundaries and remaining receipt/branding rollout.
+
 ## Automated checks
 
 ```sh

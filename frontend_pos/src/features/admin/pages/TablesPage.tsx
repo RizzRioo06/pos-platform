@@ -348,8 +348,8 @@ export function TablesPage() {
     const printText = isDeliveryTable(table)
       ? "Scan to order delivery"
       : "Scan to order from this table";
-    const wifiSsid = shopSettings?.wifiSsid?.trim();
-    const wifiPassword = shopSettings?.wifiPassword?.trim();
+    const wifiSsid = shopSettings?.guestWifi?.ssid?.trim();
+    const wifiPassword = shopSettings?.guestWifi?.password?.trim();
     const wifiHtml = wifiSsid || wifiPassword
       ? `<p style="margin: 8px 0 0; color: #555; font-size: 14px; line-height: 1.4;">
           ${wifiSsid ? `Wi-Fi: ${escapeHtml(wifiSsid)}<br/>` : ""}
@@ -700,13 +700,13 @@ export function TablesPage() {
                           : getCustomerUrl(selectedTable.id, customerBaseUrl)}
                       </p>
                     </div>
-                    {(shopSettings?.wifiSsid || shopSettings?.wifiPassword) && (
+                    {(shopSettings?.guestWifi?.ssid || shopSettings?.guestWifi?.password) && (
                       <div className="mt-3 rounded-lg border border-border bg-muted/10 p-3 text-left text-xs text-muted-foreground">
-                        {shopSettings?.wifiSsid && (
-                          <p className="font-medium text-foreground">Wi-Fi: {shopSettings.wifiSsid}</p>
+                        {shopSettings?.guestWifi?.ssid && (
+                          <p className="font-medium text-foreground">Wi-Fi: {shopSettings.guestWifi?.ssid}</p>
                         )}
-                        {shopSettings?.wifiPassword && (
-                          <p>Password: {shopSettings.wifiPassword}</p>
+                        {shopSettings?.guestWifi?.password && (
+                          <p>Password: {shopSettings.guestWifi?.password}</p>
                         )}
                       </div>
                     )}

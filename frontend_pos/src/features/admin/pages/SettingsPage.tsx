@@ -1,11 +1,11 @@
-import { Eye, EyeOff, Globe, Lock, Loader, Printer, Store, User, UserPlus } from "lucide-react";
+import { Eye, EyeOff, Globe, Lock, Loader, Printer, User, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "../../../stores/authStore";
 import { useLanguage } from "../../../contexts/LanguageContext";
 import { getErrorMessage } from "../../../utils/errors";
 import { createWaiter } from "../../../api/authApi";
-import { getShopSettings, updateShopSettings } from "../../../api/settingsApi";
+import { getShopSettings } from "../../../api/settingsApi";
 import type { Order } from "../../../types/domain";
 import { printKitchenTicket } from "../../../utils/printOrder";
 import { getWebUsbSupportStatus } from "../../../utils/usbPrinter";
@@ -44,6 +44,7 @@ import {
 } from "../../../utils/nativeKitchenPrintService";
 
 import { KitchenPrintLanguageStatus } from "../components/KitchenPrintLanguageStatus";
+import { ShopProfileCard } from "../components/ShopProfileCard";
 import { ShowcaseSettingsCard } from "../components/ShowcaseSettingsCard";
 
 export function SettingsPage() {
@@ -83,16 +84,7 @@ export function SettingsPage() {
       </button>
     );
   };
-  const [shopForm, setShopForm] = useState({
-    name: "Ahnyar House",
-    address: "",
-    phone: "",
-    taxId: "",
-    wifiSsid: "",
-    wifiPassword: "",
-    mapLink: "",
-    facebookLink: "",
-  });
+  const [shopName, setShopName] = useState("Your shop");
   const [printerForm, setPrinterForm] = useState<PrinterSettings>(DEFAULT_PRINTER_SETTINGS);
   const [nativeBluetoothDevices, setNativeBluetoothDevices] = useState<NativeBluetoothDevice[]>([]);
   const [nativeSelectedPrinter, setNativeSelectedPrinter] = useState<NativeBluetoothDevice | null>(
@@ -109,7 +101,6 @@ export function SettingsPage() {
     useState<NativeKitchenPrintServiceStatus | null>(null);
   const [updatingKitchenPrintService, setUpdatingKitchenPrintService] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [savingShop, setSavingShop] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [creatingWaiter, setCreatingWaiter] = useState(false);
   const [savingPrinterSettings, setSavingPrinterSettings] = useState(false);
@@ -189,16 +180,7 @@ export function SettingsPage() {
           getShopSettings()
             .then((settings) => {
               if (isMounted) {
-                setShopForm({
-                  name: settings.name,
-                  address: settings.address ?? "",
-                  phone: settings.phone ?? "",
-                  taxId: settings.taxId ?? "",
-                  wifiSsid: settings.wifiSsid ?? "",
-                  wifiPassword: settings.wifiPassword ?? "",
-                  mapLink: settings.mapLink ?? "",
-                  facebookLink: settings.facebookLink ?? "",
-                });
+                setShopName(settings.name);
               }
             })
             .catch((error) => {
@@ -424,7 +406,7 @@ export function SettingsPage() {
           return;
         }
       }
-      await printKitchenTicket(sampleOrder, shopForm.name || "Ahnyar House");
+      await printKitchenTicket(sampleOrder, shopName || "Your shop");
       toast.success("Test print sent");
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to send test print"));
@@ -453,7 +435,7 @@ export function SettingsPage() {
       // Startup preserves the native language. A changed selection requires an explicit save.
       const status = await startNativeKitchenPrintService(
         nextSettings,
-        shopForm.name || "Ahnyar House",
+        shopName || "Your shop",
       );
       setKitchenPrintStatus(status);
       savePrinterSettings(nextSettings);
@@ -476,42 +458,6 @@ export function SettingsPage() {
       toast.error(getErrorMessage(error, "Unable to stop kitchen auto-print"));
     } finally {
       setUpdatingKitchenPrintService(false);
-    }
-  };
-
-  const handleShopSave = async () => {
-    if (!shopForm.name.trim()) {
-      toast.error("Shop name is required");
-      return;
-    }
-
-    setSavingShop(true);
-    try {
-      const settings = await updateShopSettings({
-        name: shopForm.name.trim(),
-        address: shopForm.address.trim() || null,
-        phone: shopForm.phone.trim() || null,
-        taxId: shopForm.taxId.trim() || null,
-        wifiSsid: shopForm.wifiSsid.trim() || null,
-        wifiPassword: shopForm.wifiPassword.trim() || null,
-        mapLink: shopForm.mapLink.trim() || null,
-        facebookLink: shopForm.facebookLink.trim() || null,
-      });
-      setShopForm({
-        name: settings.name,
-        address: settings.address ?? "",
-        phone: settings.phone ?? "",
-        taxId: settings.taxId ?? "",
-        wifiSsid: settings.wifiSsid ?? "",
-        wifiPassword: settings.wifiPassword ?? "",
-        mapLink: settings.mapLink ?? "",
-        facebookLink: settings.facebookLink ?? "",
-      });
-      toast.success("Shop settings saved");
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to save shop settings"));
-    } finally {
-      setSavingShop(false);
     }
   };
 
@@ -698,126 +644,7 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card shadow-sm">
-          <div className="border-b border-border px-6 py-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                <Store className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h4>Shop Profile</h4>
-                <p className="text-sm text-muted-foreground">Basic shop information</p>
-              </div>
-            </div>
-          </div>
-          <div className="space-y-4 p-6">
-            <div>
-              <label className="text-sm">Shop Name</label>
-              <input
-                type="text"
-                value={shopForm.name}
-                onChange={(event) => setShopForm((prev) => ({ ...prev, name: event.target.value }))}
-                className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-              />
-            </div>
-            <div>
-              <label className="text-sm">Address</label>
-              <input
-                type="text"
-                value={shopForm.address}
-                onChange={(event) =>
-                  setShopForm((prev) => ({ ...prev, address: event.target.value }))
-                }
-                className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-              />
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <label className="text-sm">Phone</label>
-                <input
-                  type="text"
-                  value={shopForm.phone}
-                  onChange={(event) =>
-                    setShopForm((prev) => ({ ...prev, phone: event.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-                />
-              </div>
-              <div>
-                <label className="text-sm">Tax ID</label>
-                <input
-                  type="text"
-                  value={shopForm.taxId}
-                  onChange={(event) =>
-                    setShopForm((prev) => ({ ...prev, taxId: event.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-                />
-              </div>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <label className="text-sm">Map Link</label>
-                <input
-                  type="url"
-                  value={shopForm.mapLink}
-                  onChange={(event) =>
-                    setShopForm((prev) => ({ ...prev, mapLink: event.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-                  placeholder="https://maps.google.com/..."
-                />
-              </div>
-              <div>
-                <label className="text-sm">Facebook Link</label>
-                <input
-                  type="url"
-                  value={shopForm.facebookLink}
-                  onChange={(event) =>
-                    setShopForm((prev) => ({ ...prev, facebookLink: event.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-                  placeholder="https://facebook.com/..."
-                />
-              </div>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <label className="text-sm">Wi-Fi SSID</label>
-                <input
-                  type="text"
-                  value={shopForm.wifiSsid}
-                  onChange={(event) =>
-                    setShopForm((prev) => ({ ...prev, wifiSsid: event.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-                  placeholder="AhNyar House WiFi"
-                />
-              </div>
-              <div>
-                <label className="text-sm">Wi-Fi Password</label>
-                <input
-                  type="text"
-                  value={shopForm.wifiPassword}
-                  onChange={(event) =>
-                    setShopForm((prev) => ({ ...prev, wifiPassword: event.target.value }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
-                  placeholder="Enter Wi-Fi password"
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleShopSave}
-              disabled={savingShop}
-              className="w-full rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-70"
-            >
-              {savingShop ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
-        </div>
+        <ShopProfileCard onProfileChange={setShopName} />
 
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="border-b border-border px-6 py-5">

@@ -56,6 +56,20 @@ try {
   assert.equal(menu.status, 200);
   assert.equal(menu.headers.get("access-control-allow-origin"), values.PUBLIC_BASE_URL);
   assert.ok(Array.isArray((await menu.json()).data));
+  const profile = await fetch(`${base}/api/v1/settings/shop`);
+  assert.equal(profile.status, 200);
+  const publicProfile = (await profile.json()).data;
+  for (const key of [
+    "wifiSsid",
+    "wifiPassword",
+    "taxId",
+    "receiptHeader",
+    "receiptFooter",
+    "publishGuestWifi",
+  ]) {
+    assert.equal(key in publicProfile, false);
+  }
+  assert.equal(profile.headers.get("cache-control"), "no-store");
   const qr = await fetch(`${base}/api/v1/qr/shop?baseUrl=https://attacker.example.test`);
   assert.equal(qr.status, 400);
   const protectedRoute = await fetch(`${base}/api/v1/print-jobs`);
@@ -79,7 +93,7 @@ try {
     });
   }
   console.log(
-    "PASS: local API, database read, CORS, QR restrictions, staff authorization, and customer/staff Socket.IO boundaries.",
+    "PASS: local API, database read, public-profile privacy, CORS, QR restrictions, staff authorization, and customer/staff Socket.IO boundaries.",
   );
 } finally {
   for (const socket of clients) socket.disconnect();

@@ -1,3 +1,4 @@
+import { PRODUCT_IDENTITY } from "../../../config/product";
 import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
@@ -55,6 +56,7 @@ export const LoginPage = () => {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-lg">
         <div className="mb-6 text-center">
+          <p className="mb-1 text-sm text-muted-foreground">{PRODUCT_IDENTITY.name}</p>
           <h1 className="text-xl font-semibold">Admin Login</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Sign in to manage orders, menus, and reports

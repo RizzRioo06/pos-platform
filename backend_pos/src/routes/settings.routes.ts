@@ -12,6 +12,8 @@ router.patch(
   settingsController.handleUpdateShowcaseSettings,
 );
 router.get("/shop", settingsController.handleGetShopSettings);
+router.get("/shop/admin", requireAuth, requireAdmin, settingsController.handleGetAdminShopSettings);
+router.get("/shop/receipt", requireAuth, settingsController.handleGetReceiptProfile);
 router.patch("/shop", requireAuth, requireAdmin, settingsController.handleUpdateShopSettings);
 
 export default router;

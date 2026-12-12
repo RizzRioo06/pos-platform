@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "../../../api/client";
+import { shopLogoUrl } from "../../../shared/shopProfile";
 import {
   ExternalLink,
   Globe,
@@ -105,6 +107,14 @@ export function CustomerMorePage() {
               </div>
             </div>
             <div className="divide-y divide-border px-4">
+              {shopLogoUrl(shop?.logoUrl, API_BASE_URL) && (
+                <img
+                  src={shopLogoUrl(shop?.logoUrl, API_BASE_URL)!}
+                  alt={`${shop?.name} logo`}
+                  className="mx-auto my-3 h-20 w-20 object-contain"
+                />
+              )}
+
               <InfoRow
                 label={getCustomerText(language, "currentMode")}
                 value={getModeLabel(orderMode, language)}
@@ -185,15 +195,40 @@ export function CustomerMorePage() {
               </div>
             </div>
             <div className="divide-y divide-border px-4">
-              <InfoRow
-                label={getCustomerText(language, "shopName")}
-                value={shop?.name || "Ah Nyar House"}
-              />
+              <InfoRow label={getCustomerText(language, "shopName")} value={shop?.name || "Shop"} />
               {shop?.address && (
                 <InfoRow label={getCustomerText(language, "address")} value={shop.address} />
               )}
               {shop?.phone && (
                 <InfoRow label={getCustomerText(language, "phone")} value={shop.phone} />
+              )}
+              {shop?.email && (
+                <InfoRow label={getCustomerText(language, "contactEmail")} value={shop.email} />
+              )}
+              {shop?.websiteUrl && (
+                <a
+                  href={shop.websiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block py-3 text-sm text-primary underline"
+                >
+                  {getCustomerText(language, "visitWebsite")}
+                </a>
+              )}
+              {shop?.guestWifi && (
+                <div className="py-3" aria-label="Guest Wi-Fi">
+                  <p className="text-sm font-medium">{getCustomerText(language, "guestWifi")}</p>
+                  <InfoRow
+                    label={getCustomerText(language, "wifiNetwork")}
+                    value={shop.guestWifi.ssid}
+                  />
+                  {shop.guestWifi.password && (
+                    <InfoRow
+                      label={getCustomerText(language, "wifiPassword")}
+                      value={shop.guestWifi.password}
+                    />
+                  )}
+                </div>
               )}
               {(shop?.mapLink || shop?.facebookLink) && (
                 <div className="flex flex-wrap gap-3 py-3">
