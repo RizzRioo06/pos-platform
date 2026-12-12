@@ -3,6 +3,7 @@ import { API_BASE_URL, AUTH_TOKEN_KEY } from "../api/client";
 import { deployment } from "../config/runtime";
 import { DemoContext, type RuntimeInfo } from "./context";
 import { prepareDemoStorage } from "./storage";
+import { WorkspaceControls } from "./WorkspaceControls";
 
 export function RuntimeGuard({ children }: { children: ReactNode }) {
   const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
@@ -18,14 +19,18 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
       const timeout = window.setTimeout(() => controller.abort(), 10000);
       try {
         const response = await fetch(`${API_BASE_URL}/api/v1/runtime`, {
-          credentials: "omit",
+          credentials: deployment.workspaceId ? "same-origin" : "omit",
           cache: "no-store",
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Runtime unavailable");
         const data = (await response.json()).data as RuntimeInfo;
         if (!active || request !== controller) return;
-        if (typeof data?.demoMode !== "boolean" || data.demoMode !== Boolean(deployment.demoMode)) {
+        if (
+          typeof data?.demoMode !== "boolean" ||
+          data.demoMode !== Boolean(deployment.demoMode) ||
+          (deployment.workspaceId && data.workspace?.id !== deployment.workspaceId)
+        ) {
           setError("Demo configuration mismatch. Use matching API and website configuration.");
           setRuntime(null);
           return;
@@ -49,7 +54,11 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
       } catch {
         if (!active || request !== controller) return;
         if (deployment.demoMode) {
-          setError("Demo API is unavailable. Start the seeded demo API, then retry.");
+          setError(
+            deployment.workspaceId
+              ? "Workspace expired or unavailable. Return to the launcher to create a new demo."
+              : "Demo API is unavailable. Start the seeded demo API, then retry.",
+          );
           setRuntime(null);
         } else setRuntime({ demoMode: false });
       } finally {
@@ -78,6 +87,11 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
             Retry
           </button>
         )}
+        {error && deployment.workspaceId && (
+          <a className="ml-4 underline" href="http://127.0.0.1:5180">
+            Create a new workspace
+          </a>
+        )}
       </main>
     );
   return (
@@ -85,7 +99,10 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
       <div
         style={
           runtime.demoMode
-            ? ({ "--demo-notice-height": "4rem", paddingTop: "4rem" } as CSSProperties)
+            ? ({
+                "--demo-notice-height": runtime.workspace ? "7rem" : "4rem",
+                paddingTop: runtime.workspace ? "7rem" : "4rem",
+              } as CSSProperties)
             : undefined
         }
       >
@@ -93,12 +110,24 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
           <aside
             role="note"
             aria-label="Demo environment"
-            className="fixed inset-x-0 top-0 z-[100] flex h-16 flex-col items-center justify-center border-b border-amber-300 bg-amber-100 px-3 text-center text-xs leading-4 text-amber-950"
+            style={{ height: runtime.workspace ? "7rem" : "4rem" }}
+            className="fixed inset-x-0 top-0 z-[100] flex flex-col items-center justify-center border-b border-amber-300 bg-amber-100 px-3 text-center text-xs leading-4 text-amber-950"
           >
             <strong>LOCAL DEMO · FICTIONAL TEMPORARY DATA</strong>
             <span>
               Cash and PromptPay are simulated. Changes can be reset. Use fictional details only.
             </span>
+            {runtime.workspace && (
+              <WorkspaceControls
+                workspace={runtime.workspace}
+                onUnavailable={() => {
+                  setRuntime(null);
+                  setError(
+                    "Workspace expired or unavailable. Create a new demo from the launcher.",
+                  );
+                }}
+              />
+            )}
           </aside>
         )}
         {children}

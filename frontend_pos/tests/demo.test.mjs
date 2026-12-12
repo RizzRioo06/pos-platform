@@ -19,7 +19,7 @@ const account = {
   email: "admin@pos.com",
   password: "fixture-demo-password",
 };
-function modules(mode, fetchImpl) {
+function modules(mode, fetchImpl, workspaceId = "") {
   const cache = new Map();
   function load(file) {
     if (cache.has(file)) return cache.get(file);
@@ -42,7 +42,8 @@ function modules(mode, fetchImpl) {
       require(name) {
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
-        if (name.endsWith("/config/runtime")) return { deployment: { demoMode: mode } };
+        if (name.endsWith("/config/runtime"))
+          return { deployment: { demoMode: mode, workspaceId } };
         if (name.endsWith("/api/client"))
           return {
             API_BASE_URL: "http://127.0.0.1:4002",
@@ -50,6 +51,7 @@ function modules(mode, fetchImpl) {
           };
         if (name === "./context" || name.endsWith("/demo/context")) return load("demo/context.ts");
         if (name === "./storage") return load("demo/storage.ts");
+        if (name === "./WorkspaceControls") return load("demo/WorkspaceControls.tsx");
         if (name.endsWith("/config/product")) return { PRODUCT_IDENTITY: { name: "POS Platform" } };
         if (name === "axios") return { default: { isAxiosError: () => false } };
         if (name === "lucide-react") return new Proxy({}, { get: () => () => null });
@@ -80,10 +82,10 @@ const flush = async (action) =>
   React.act(async () => {
     await action?.();
   });
-async function mount(mode, fetcher, content) {
+async function mount(mode, fetcher, content, workspaceId = "") {
   window.localStorage.clear();
   window.sessionStorage.clear();
-  const { load } = modules(mode, fetcher);
+  const { load } = modules(mode, fetcher, workspaceId);
   const element = document.createElement("div");
   document.body.append(element);
   const root = createRoot(element);
@@ -183,6 +185,61 @@ test("normal shop login has no demo accounts or simulation notice", async () => 
     );
   } finally {
     await view.close();
+  }
+});
+test("private workspace renders owner controls and credentials stay on same-origin requests", async () => {
+  const calls = [],
+    id = "a".repeat(32);
+  const view = await mount(
+    true,
+    (url, options) => {
+      calls.push(options);
+      return response({
+        demoMode: true,
+        generation: "visitor-one",
+        workspace: { id, idleExpiresAt: Date.now() + 60000, hardExpiresAt: Date.now() + 120000 },
+      });
+    },
+    null,
+    id,
+  );
+  try {
+    assert.match(view.element.textContent, /Reset my workspace/);
+    assert.match(view.element.textContent, /End workspace/);
+    assert.equal(calls[0].credentials, "same-origin");
+    assert.equal(view.element.querySelector('a[href="/login"]').textContent, "Staff login");
+  } finally {
+    await view.close();
+  }
+});
+test("private workspace refuses another workspace runtime and removes controls when unavailable", async () => {
+  const id = "a".repeat(32);
+  const view = await mount(
+    true,
+    () =>
+      response({ demoMode: true, generation: "visitor-one", workspace: { id: "b".repeat(32) } }),
+    null,
+    id,
+  );
+  try {
+    assert.match(view.element.textContent, /configuration mismatch/);
+    assert.doesNotMatch(view.element.textContent, /Application ready|Reset my workspace/);
+  } finally {
+    await view.close();
+  }
+  const offline = await mount(
+    true,
+    async () => {
+      throw new Error("Expired");
+    },
+    null,
+    id,
+  );
+  try {
+    assert.match(offline.element.textContent, /Workspace expired or unavailable/);
+    assert.ok(offline.element.querySelector('a[href="http://127.0.0.1:5180"]'));
+  } finally {
+    await offline.close();
   }
 });
 test("demo website blocks a normal backend and can recover after explicit retry", async () => {

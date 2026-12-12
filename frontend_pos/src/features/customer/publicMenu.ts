@@ -2,6 +2,10 @@ import type { CustomerMenuResponse } from "../../api/customerMenuApi";
 import type { MenuItem } from "../../types/domain";
 import { deployment } from "../../config/runtime";
 
+// The private visitor gateway needs its owner cookie. Public shop deployments remain credential-free.
+export const publicRequestCredentials = (shop: { apiUrl: string }): RequestCredentials =>
+  deployment.workspaceId && shop.apiUrl === deployment.apiUrl ? "same-origin" : "omit";
+
 export const PUBLIC_MENU_ENABLED = import.meta.env.VITE_PUBLIC_MENU_PREVIEW !== "false";
 
 export type PublicMenuLanguage = "en" | "my" | "th";
@@ -36,7 +40,7 @@ export const publicDishDescription = (item: MenuItem, language: PublicMenuLangua
 export async function loadPublicPriceVisibility(shop: PublicShop, signal: AbortSignal) {
   const response = await fetch(`${shop.apiUrl}/api/v1/settings/showcase`, {
     signal,
-    credentials: "omit",
+    credentials: publicRequestCredentials(shop),
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Website settings unavailable");
@@ -97,10 +101,10 @@ export const loadPublicMenu = async (
   shop: PublicShop,
   signal: AbortSignal,
 ): Promise<CustomerMenuResponse> => {
-  // Public browsing never sends a staff token, cookies, or cart/session information.
+  // No staff token or cart/session information; only the private visitor gateway receives its cookie.
   const response = await fetch(`${shop.apiUrl}/api/v1/menu`, {
     signal,
-    credentials: "omit",
+    credentials: publicRequestCredentials(shop),
   });
   if (!response.ok) throw new Error("Menu unavailable");
   const payload = await response.json();

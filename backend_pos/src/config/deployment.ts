@@ -142,6 +142,9 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
   const configuration = {
     NODE_ENV: mode,
     DEMO_MODE: input.DEMO_MODE === "true",
+    DEMO_WORKSPACE_ID: input.DEMO_WORKSPACE_ID || "",
+    DEMO_GATEWAY_SECRET: input.DEMO_GATEWAY_SECRET || "",
+    DEMO_LEASE_FILE: input.DEMO_LEASE_FILE || "",
     DEPLOYMENT_ID: id,
     DATABASE_URL: readDatabaseUrl(input.DATABASE_URL, mode),
     HOST: input.HOST || (prod ? "0.0.0.0" : "127.0.0.1"),
@@ -173,7 +176,12 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
   if (configuration.DEMO_MODE) assertDemoTarget(configuration, cwd);
   else if (
     new URL(configuration.DATABASE_URL).pathname === `/${DEMO_DATABASE}` ||
-    id === "pos-platform-demo"
+    id === "pos-platform-demo" ||
+    id.startsWith("visitor-") ||
+    new URL(configuration.DATABASE_URL).pathname.startsWith("/pos_ws_") ||
+    configuration.DEMO_WORKSPACE_ID ||
+    configuration.DEMO_GATEWAY_SECRET ||
+    configuration.DEMO_LEASE_FILE
   )
     invalid("DEMO_MODE", "must be enabled for the reserved demo database and deployment");
   return configuration;

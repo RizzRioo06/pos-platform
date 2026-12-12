@@ -7,8 +7,17 @@ import { env } from "./config/env";
 import { errorHandler } from "./middleware/error.middleware";
 import { successResponse } from "./utils/response";
 import { publicRuntimeInfo } from "./demo/runtime";
+import { workspaceGatewayAllowed } from "./demo/workspaceLease";
 
 const app = express();
+app.use((req, res, next) => {
+  if (!workspaceGatewayAllowed(req.headers["x-pos-workspace-gateway"])) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(410).json({ message: "Workspace session is unavailable or expired." });
+    return;
+  }
+  next();
+});
 const trustProxy = env.TRUST_PROXY === "false" ? false : Number(env.TRUST_PROXY);
 app.set("trust proxy", trustProxy);
 

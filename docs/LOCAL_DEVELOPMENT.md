@@ -1,5 +1,8 @@
 # Local development
 
+For private temporary visitors, use `VISITOR_WORKSPACES.md`. Its dedicated cluster and launcher
+are separate from the normal shop development/test setup below and the Phase 5 shared demo.
+
 Use Node 22 (the CI runtime), npm, and Docker Desktop. Commands below run from the product
 root. The ignored source checkout is a read-only reference.
 

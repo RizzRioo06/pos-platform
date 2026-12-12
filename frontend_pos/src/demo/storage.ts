@@ -5,7 +5,7 @@ export function prepareDemoStorage(
   authKey: string,
   generation: string,
 ) {
-  const marker = "pos.demo.pos-platform-demo.generation";
+  const marker = `pos.demo.${authKey}.generation`;
   const previous = local.getItem(marker);
   if (previous === generation) return false;
   for (const storage of [local, session]) {

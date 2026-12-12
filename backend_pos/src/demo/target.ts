@@ -17,6 +17,9 @@ export function assertDemoTarget(
     QR_BASE_URL?: string;
     CORS_ORIGIN?: string;
     REDIS_URL?: string;
+    DEMO_WORKSPACE_ID?: string;
+    DEMO_GATEWAY_SECRET?: string;
+    DEMO_LEASE_FILE?: string;
   },
   cwd = process.cwd(),
 ) {
@@ -31,25 +34,48 @@ export function assertDemoTarget(
   } catch {
     return refuse();
   }
+  const workspace = input.DEMO_WORKSPACE_ID || "";
+  const slot = Number(input.PORT) - 4200;
+  const database = workspace ? `pos_ws_${workspace}` : DEMO_DATABASE;
+  const publicUrl = workspace ? `http://127.0.0.1:${5200 + slot}` : "http://127.0.0.1:5175";
+  if (
+    workspace &&
+    (!/^[a-f0-9]{32}$/.test(workspace) ||
+      !Number.isInteger(slot) ||
+      slot < 0 ||
+      slot > 3 ||
+      !/^[a-f0-9]{64}$/.test(input.DEMO_GATEWAY_SECRET || "") ||
+      path.resolve(cwd, input.DEMO_LEASE_FILE || "") !==
+        path.resolve(cwd, `../.local/visitor-demo/workspaces/${workspace}/lease.json`))
+  )
+    refuse();
+  if (!workspace && (input.DEMO_GATEWAY_SECRET || input.DEMO_LEASE_FILE)) refuse();
   if (
     input.NODE_ENV !== "development" ||
-    input.DEPLOYMENT_ID !== "pos-platform-demo" ||
+    input.DEPLOYMENT_ID !== (workspace ? `visitor-${workspace}` : "pos-platform-demo") ||
     ![true, "true"].includes(input.DEMO_MODE!) ||
     input.HOST !== "127.0.0.1" ||
-    Number(input.PORT) !== 4002 ||
+    (!workspace && Number(input.PORT) !== 4002) ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     url.hostname !== "127.0.0.1" ||
-    url.port !== "55434" ||
-    url.pathname !== `/${DEMO_DATABASE}` ||
-    url.username !== "pos_demo" ||
+    url.port !== (workspace ? "55435" : "55434") ||
+    url.pathname !== `/${database}` ||
+    url.username !== (workspace ? database : "pos_demo") ||
     !url.password ||
     url.search ||
     url.hash ||
     Boolean(input.REDIS_URL) ||
-    input.PUBLIC_BASE_URL !== "http://127.0.0.1:5175" ||
+    input.PUBLIC_BASE_URL !== publicUrl ||
     input.QR_BASE_URL !== input.PUBLIC_BASE_URL ||
-    input.CORS_ORIGIN !== "http://127.0.0.1:5175,http://localhost:5175" ||
-    path.resolve(cwd, input.UPLOAD_DIR || "") !== path.resolve(cwd, "../.local/demo-uploads")
+    input.CORS_ORIGIN !== (workspace ? publicUrl : "http://127.0.0.1:5175,http://localhost:5175") ||
+    path.resolve(cwd, input.UPLOAD_DIR || "") !==
+      path.resolve(
+        cwd,
+        workspace
+          ? `../.local/visitor-demo/workspaces/${workspace}/uploads`
+          : "../.local/demo-uploads",
+      )
   )
     refuse();
+  return { database, workspace };
 }

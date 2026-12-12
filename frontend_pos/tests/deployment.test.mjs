@@ -23,6 +23,29 @@ const input = {
   VITE_CUSTOMER_BASE_URL: "http://127.0.0.1:5173",
 };
 
+test("visitor browser configuration cannot mix workspace origins or normal shop configuration", () => {
+  const id = "a".repeat(32);
+  const config = {
+    ...input,
+    VITE_DEMO_MODE: "true",
+    VITE_DEMO_WORKSPACE_ID: id,
+    VITE_DEPLOYMENT_ID: `visitor-${id}`,
+    VITE_API_BASE_URL: "http://127.0.0.1:5200",
+    VITE_CUSTOMER_BASE_URL: "http://127.0.0.1:5200",
+  };
+  assert.equal(read(config).workspaceId, id);
+  for (const patch of [
+    { VITE_DEMO_MODE: "false" },
+    { VITE_DEMO_WORKSPACE_ID: "" },
+    { VITE_DEMO_WORKSPACE_ID: "../other" },
+    { VITE_API_BASE_URL: "http://127.0.0.1:5201" },
+    { VITE_CUSTOMER_BASE_URL: "http://127.0.0.1:5204" },
+    { VITE_SOCKET_URL: "http://127.0.0.1:4002" },
+    { VITE_ADMIN_HOST: "localhost" },
+  ])
+    assert.throws(() => read({ ...config, ...patch }));
+});
+
 test("one configured deployment supplies API, socket, public and catalogue origins", () => {
   const config = read(input);
   assert.equal(config.apiUrl, input.VITE_API_BASE_URL);

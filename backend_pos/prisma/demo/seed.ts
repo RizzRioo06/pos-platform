@@ -14,7 +14,7 @@ import {
 import type { Prisma, PrismaClient } from "@prisma/client";
 import bcrypt from "bcrypt";
 import fixture from "./catalogue.json";
-import { DEMO_DATABASE, DEMO_LOCK, DEMO_OWNER, assertDemoTarget } from "../../src/demo/target";
+import { DEMO_LOCK, DEMO_OWNER, assertDemoTarget } from "../../src/demo/target";
 import { PUBLIC_DEMO_ACCOUNTS } from "../../src/demo/credentials";
 
 // Explicit list: a new application table must be reviewed before it joins demo reset.
@@ -59,7 +59,12 @@ const exists = async (name: string) => {
   }
 };
 
-async function checkUploadOwnership(root: string, required: boolean, generation?: string) {
+async function checkUploadOwnership(
+  root: string,
+  database: string,
+  required: boolean,
+  generation?: string,
+) {
   const parent = await lstat(path.dirname(root));
   if (parent.isSymbolicLink()) throw new Error("Demo upload parent must not be a symbolic link.");
   const info = await exists(root);
@@ -76,7 +81,7 @@ async function checkUploadOwnership(root: string, required: boolean, generation?
   if (!markerInfo?.isFile() || markerInfo.isSymbolicLink())
     throw new Error("Refusing to replace uploads without the demo ownership marker.");
   const marker = JSON.parse(await readFile(markerPath, "utf8"));
-  if (marker.owner !== DEMO_OWNER || marker.database !== DEMO_DATABASE)
+  if (marker.owner !== DEMO_OWNER || marker.database !== database)
     throw new Error("Demo upload ownership marker does not match.");
   if (generation && marker.generation !== generation)
     throw new Error(
@@ -470,9 +475,11 @@ export async function seedDemo(
   reset = false,
   confirmation?: string,
 ) {
-  assertDemoTarget(configuration);
-  if (reset && confirmation !== DEMO_DATABASE)
-    throw new Error("Reset requires --confirm=pos_platform_demo. Stop the demo API first.");
+  const { database } = assertDemoTarget(configuration);
+  if (reset && confirmation !== database)
+    throw new Error(
+      "Reset requires the exact demo database confirmation. Stop the demo API first.",
+    );
   const root = path.resolve(configuration.UPLOAD_DIR!);
   await mkdir(path.dirname(root), { recursive: true });
   let stage: string | null = null,
@@ -493,7 +500,7 @@ export async function seedDemo(
         if (state && state.owner !== DEMO_OWNER)
           throw new Error("Demo ownership marker does not match.");
         if (state && !reset) {
-          await checkUploadOwnership(root, true, state.generation);
+          await checkUploadOwnership(root, database, true, state.generation);
           return { alreadySeeded: true, generation: state.generation };
         }
         if (reset && !state)
@@ -501,12 +508,12 @@ export async function seedDemo(
             "Reset requires an existing demo ownership marker. Use demo:seed for first setup.",
           );
         if (!state) await assertEmptyDatabase(tx);
-        const hadRoot = await checkUploadOwnership(root, Boolean(state));
+        const hadRoot = await checkUploadOwnership(root, database, Boolean(state));
         const generation = randomUUID();
         stage = await mkdtemp(path.join(path.dirname(root), ".demo-seed-stage-"));
         await writeFile(
           path.join(stage, OWNER_FILE),
-          JSON.stringify({ owner: DEMO_OWNER, database: DEMO_DATABASE, generation }),
+          JSON.stringify({ owner: DEMO_OWNER, database, generation }),
           { mode: 0o600 },
         );
         await mkdir(path.join(stage, "menu/demo"), { recursive: true });

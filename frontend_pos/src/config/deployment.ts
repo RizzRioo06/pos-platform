@@ -86,6 +86,30 @@ export const readFrontendDeployment = (input: Input) => {
   const demoSetting = text(input, "VITE_DEMO_MODE") || "false";
   if (!["true", "false"].includes(demoSetting)) invalid("VITE_DEMO_MODE", "must be true or false");
   const demoMode = demoSetting === "true";
+  const workspaceId = text(input, "VITE_DEMO_WORKSPACE_ID");
+  if (workspaceId) {
+    const port = Number(new URL(publicUrl).port);
+    if (
+      !/^[a-f0-9]{32}$/.test(workspaceId) ||
+      !demoMode ||
+      mode !== "local" ||
+      id !== `visitor-${workspaceId}` ||
+      !Number.isInteger(port) ||
+      port < 5200 ||
+      port > 5203 ||
+      publicUrl !== `http://127.0.0.1:${port}` ||
+      apiUrl !== publicUrl ||
+      socketUrl !== publicUrl ||
+      catalogue.length !== 1 ||
+      catalogue[0]!.apiUrl !== publicUrl ||
+      adminHost
+    )
+      invalid("VITE_DEMO_WORKSPACE_ID", "requires its private local workspace origin");
+  } else if (
+    id.startsWith("visitor-") ||
+    (Number(new URL(apiUrl).port) >= 5200 && Number(new URL(apiUrl).port) <= 5203)
+  )
+    invalid("VITE_DEMO_WORKSPACE_ID", "is required for reserved visitor deployments");
   if (
     !demoMode &&
     (id === "pos-platform-demo" ||
@@ -95,6 +119,7 @@ export const readFrontendDeployment = (input: Input) => {
     invalid("VITE_DEMO_MODE", "must be enabled for the reserved demo deployment and URLs");
   if (
     demoMode &&
+    !workspaceId &&
     (mode !== "local" ||
       id !== "pos-platform-demo" ||
       apiUrl !== "http://127.0.0.1:4002" ||
@@ -113,6 +138,7 @@ export const readFrontendDeployment = (input: Input) => {
     catalogue,
     defaultShop,
     demoMode,
+    workspaceId,
     publicIndexing:
       !demoMode && mode === "production" && text(input, "VITE_PUBLIC_INDEXING") === "true",
   };

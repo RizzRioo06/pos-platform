@@ -10,6 +10,7 @@ import { PUBLIC_MENU_ENABLED } from "../features/customer/publicMenu";
 import { getDefaultAdminPath } from "../routes/adminAccess";
 import { setUnauthorizedHandler } from "../api/client";
 import { useAuthStore } from "../stores/authStore";
+import { deployment } from "../config/runtime";
 
 const AdminLayout = lazy(() =>
   import("../features/admin/layout/AdminLayout.tsx").then((module) => ({
@@ -167,7 +168,8 @@ const isAdminHost =
   envForceAdmin ||
   storageForceAdmin;
 const getDefaultLandingPath = () => (isAdminHost ? "/admin" : "/");
-const getUnauthorizedRedirectPath = () => (isAdminHost ? "/login" : "/waiter");
+const getUnauthorizedRedirectPath = () =>
+  isAdminHost || deployment.workspaceId ? "/login" : "/waiter";
 
 const AdminHomeRedirect = () => {
   const user = useAuthStore((state) => state.user);
@@ -228,7 +230,7 @@ const AppRoutes = () => {
           <Route path="/customer/order/success/:id" element={<CustomerOrderSuccessPage />} />
           <Route path="/customer/orders" element={<CustomerOrdersPage />} />
           <Route path="/customer/more" element={<CustomerMorePage />} />
-          {isAdminHost ? (
+          {isAdminHost || deployment.workspaceId ? (
             <>
               <Route path="/login" element={<LoginPage />} />
               <Route element={<RequireAuth />}>

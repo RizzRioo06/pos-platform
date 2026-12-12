@@ -32,6 +32,36 @@ const dialog = await import("@radix-ui/react-dialog");
 after(() => dom.window.close());
 const FEATURED_IDS = Array.from({ length: 10 }, (_, index) => `featured-${index}`);
 
+test("private visitor menu, price and profile reads carry only same-origin owner cookies", async () => {
+  const calls = [];
+  const { api: publicMenu, profiles } = modules(
+    async (url, options) => {
+      calls.push({ url, options });
+      const data = url.endsWith("/settings/showcase")
+        ? { showPublicPrices: true }
+        : url.endsWith("/settings/shop")
+          ? { name: "Private Demo Cafe" }
+          : [];
+      return { ok: true, json: async () => ({ success: true, data }) };
+    },
+    { VITE_DEMO_WORKSPACE_ID: "a".repeat(32) },
+  );
+  const shop = publicMenu.PUBLIC_SHOPS[0],
+    signal = new AbortController().signal;
+  await publicMenu.loadPublicMenu(shop, signal);
+  await publicMenu.loadPublicPriceVisibility(shop, signal);
+  await profiles.loadPublicShop(shop, signal);
+  assert.equal(calls.length, 3);
+  for (const call of calls) {
+    assert.equal(call.options.credentials, "same-origin");
+    assert.equal(call.options.headers, undefined);
+  }
+  assert.equal(
+    publicMenu.publicRequestCredentials({ apiUrl: "https://other.example.test" }),
+    "omit",
+  );
+});
+
 function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
   const cache = new Map();
   function load(relative) {
@@ -75,6 +105,7 @@ function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
           return {
             deployment: {
               id: "ui-test",
+              workspaceId: env.VITE_DEMO_WORKSPACE_ID || "",
               apiUrl: "https://api.example.test",
               socketUrl: "https://api.example.test",
               publicUrl: "https://shop.example.test",

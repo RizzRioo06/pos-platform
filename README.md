@@ -8,14 +8,14 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
-Phase 5: a dedicated local demo with reviewed menu photos, fictional operational fixtures,
-public demo accounts, simulated-payment labels and a guarded seed/reset workflow.
-Follow [the local demo guide](docs/DEMO_LOCAL.md) to start it. The normal shop-development
-workflow remains in [local development](docs/LOCAL_DEVELOPMENT.md).
+Phase 6: private local visitor workspaces with separate databases, roles, uploads and app
+processes; owner reset/end, idle/hard expiry and guarded cleanup/recovery. Start the launcher
+using [the visitor guide](docs/VISITOR_WORKSPACES.md).
 
-This is not a hosted commercial demo yet. Private visitor workspaces, reset controls in the
-browser, expiry/cleanup and provider selection remain the next milestone. Existing theme
-styles and feature access are retained.
+The independent Phase 5 shared demo remains available through [the demo guide](docs/DEMO_LOCAL.md).
+Normal shop development remains in [local development](docs/LOCAL_DEVELOPMENT.md). Existing theme
+styles and feature access are retained. Public hosting/provider adapters are still pending;
+see [hosting research](docs/HOSTING_OPTIONS.md). No external service has been deployed.
 
 The repository contains the existing React/Vite frontend, Express/Prisma/PostgreSQL
 backend, Android application, migrations, and automated tests. Existing feature logic
@@ -36,7 +36,7 @@ artifacts, current asset references, and selected secret patterns in proposed fi
 reachable product history. It prints
 locations and categories, never matched values. It is not a comprehensive secret scanner.
 
-Build and automated-test evidence is recorded in the [Phase 5 report](docs/PHASE5_DEMO_FOUNDATION.md).
+Build and automated-test evidence is recorded in the [Phase 6 report](docs/PHASE6_VISITOR_LIFECYCLE.md).
 The demo and branding checks in [manual acceptance](docs/MANUAL_ACCEPTANCE.md) are ready.
 Full workflow and physical-printer acceptance still require fictional records and compatible hardware.
 

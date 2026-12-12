@@ -2,6 +2,7 @@ import type { Server as HttpServer } from "http";
 import { Server, type Socket } from "socket.io";
 import { env } from "./config/env";
 import { verifyToken } from "./utils/jwt";
+import { workspaceGatewayAllowed } from "./demo/workspaceLease";
 
 let io: Server | null = null;
 
@@ -100,6 +101,8 @@ const authenticateStaffSocket = (socket: Socket, next: (error?: Error) => void) 
 
 export const initSocket = (httpServer: HttpServer) => {
   io = new Server(httpServer, {
+    allowRequest: (req, done) =>
+      done(null, workspaceGatewayAllowed(req.headers["x-pos-workspace-gateway"])),
     cors: {
       origin: getCorsOrigin(),
       credentials: true,

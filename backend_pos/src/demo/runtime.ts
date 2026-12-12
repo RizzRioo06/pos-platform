@@ -2,13 +2,15 @@ import { Client } from "pg";
 import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../config/env";
-import { DEMO_DATABASE, DEMO_LOCK, DEMO_OWNER, assertDemoTarget } from "./target";
+import { DEMO_LOCK, DEMO_OWNER, assertDemoTarget } from "./target";
+import { workspaceActive, readWorkspaceLease } from "./workspaceLease";
 import { getDemoGeneration, setDemoGeneration } from "./generation";
 import { PUBLIC_DEMO_ACCOUNTS } from "./credentials";
 
 export async function startDemoRuntime() {
   if (!env.DEMO_MODE) return async () => {};
-  assertDemoTarget(env);
+  const { database } = assertDemoTarget(env);
+  if (!workspaceActive()) throw new Error("Visitor workspace lease is unavailable or expired.");
   const client = new Client({ connectionString: env.DATABASE_URL });
   client.on("error", () => {
     console.error("Demo database connection lost; stopping to protect reset boundaries.");
@@ -36,7 +38,7 @@ export async function startDemoRuntime() {
     const marker = JSON.parse(await readFile(markerPath, "utf8"));
     if (
       marker.owner !== DEMO_OWNER ||
-      marker.database !== DEMO_DATABASE ||
+      marker.database !== database ||
       marker.generation !== state.rows[0].generation
     )
       throw new Error(
@@ -61,5 +63,6 @@ export function publicRuntimeInfo() {
     notice:
       "Local demo: temporary fictional data. Cash and PromptPay confirmations are simulated. Use fictional details only.",
     accounts: PUBLIC_DEMO_ACCOUNTS,
+    ...(env.DEMO_WORKSPACE_ID ? { workspace: readWorkspaceLease() } : {}),
   };
 }

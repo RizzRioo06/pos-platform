@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { shopLogoUrl } from "../../shared/shopProfile";
-import { getPublicShop, ORDERING_SHOP, PUBLIC_SHOPS, type PublicShop } from "./publicMenu";
+import {
+  getPublicShop,
+  ORDERING_SHOP,
+  PUBLIC_SHOPS,
+  publicRequestCredentials,
+  type PublicShop,
+} from "./publicMenu";
 
 const link = (value: unknown) => {
   if (typeof value !== "string" || !value) return "";
@@ -17,7 +23,7 @@ const link = (value: unknown) => {
 export async function loadPublicShop(shop: PublicShop, signal: AbortSignal): Promise<PublicShop> {
   const response = await fetch(`${shop.apiUrl}/api/v1/settings/shop`, {
     signal,
-    credentials: "omit",
+    credentials: publicRequestCredentials(shop),
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Shop profile unavailable");

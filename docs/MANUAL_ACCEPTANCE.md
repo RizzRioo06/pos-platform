@@ -91,9 +91,28 @@ Create a fictional table if needed for the QR preview checks.
 - On the independent product Android app, check enrollment, profile switching, background
   printing, permissions, PDF downloads, and printer preferences isolated by profile.
 
-## Visitor workspaces (after implementation)
+## Phase 6 private visitor workspaces ready locally
 
-- Open two private workspaces and confirm changes, settings, orders, uploads, and print
-  jobs never appear in the other workspace.
-- Reset one workspace; verify complete fixture restoration and that the other is unaffected.
-- Check expiry notice, invalidated old URLs/tokens, and eventual data/file cleanup.
+Start the launcher using `VISITOR_WORKSPACES.md`. The default capacity is two. These are local
+browser sessions; use the separate Phase 5 demo APK for native hardware tests.
+
+- Create two workspaces from separate launcher tabs/browser profiles. Check each opens its
+  private origin, shows the demo notice, expiry estimate, Staff login and Customer view links.
+- Sign in with both roles shown on the login page. Exercise the existing workflows above.
+- Change A's shop name/menu/inventory, place an order and upload a fictional logo. Confirm B
+  keeps its original settings, reports, uploads, orders and print queue; check live updates.
+- Open A's plain URL without its cookie in another browser. Confirm it cannot access the app,
+  menus, uploads or APIs. Its one-use entry link must not work a second time. Do not share it.
+- Reset A from its banner after confirmation. Check fresh fixtures, cleared login/cart state,
+  lost custom uploads and no old print jobs; B must remain signed in with its own changes.
+- End A and create another workspace; verify capacity is freed. Trying a third while both
+  slots are in use must show a retry message rather than sharing an existing workspace.
+- Leave a workspace without pointer/key interaction until idle expiry; runtime polling and
+  live socket messages must not keep it alive. Reload and verify no orders, uploads, reports
+  or print actions remain accessible. Repeat with a short locally configured hard deadline;
+  continued interaction/reset must not extend it. Stop/restart the manager when changing limits.
+- Stop the manager with Ctrl-C, restart and confirm previous workspace URLs are unavailable.
+  Do not delete journal files or alter ownership markers during manual UI tests.
+- Check mobile banner spacing, reset confirmation/error messages, 58/80mm previews and PDF
+  labels/fonts. Compatible browser hardware paths remain manual and opt-in. Loopback/private
+  URLs need the owner browser session; they are not public phone-scanning destinations.
