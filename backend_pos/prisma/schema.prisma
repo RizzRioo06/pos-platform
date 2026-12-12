@@ -1,0 +1,580 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  WAITER
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderStatus {
+  // Workflow state: active, fulfilled, or cancelled.
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderItemStatus {
+  ACTIVE
+  CANCELLED
+}
+
+enum PaymentStatus {
+  // Money state: unpaid, paid, or refunded; independent from OrderStatus.
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  PROMPTPAY
+}
+
+enum InventoryTransactionType {
+  RESTOCK
+  USED
+  WASTE
+}
+
+enum ExpenseType {
+  INVENTORY
+  OTHER
+}
+
+enum DishAdjustmentReason {
+  STAFF_CONSUMPTION
+}
+
+enum PrintJobStatus {
+  PENDING
+  QUEUED
+  DISPATCHED
+  RECEIVED
+  PRINTING
+  PRINTED
+  FAILED
+  RETRYING
+  CANCELLED
+}
+
+enum PrintJobType {
+  KITCHEN
+  RECEIPT
+  DELIVERY_SLIP
+  REPRINT
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model User {
+  id                  String   @id @default(uuid()) @db.Uuid
+  name                String
+  email               String   @unique
+  password            String
+  role                Role     @default(ADMIN)
+  failedLoginAttempts Int      @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model ShopSettings {
+  id           String   @id @default("shop")
+  showPublicPrices Boolean @default(true)
+  name         String   @default("Ahnyar House")
+  address      String?
+  phone        String?
+  taxId        String?
+    wifiSsid     String?
+    wifiPassword String?
+    mapLink      String?
+    facebookLink String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Table {
+  id               String                @id @default(uuid()) @db.Uuid
+  name             String
+  isActive         Boolean               @default(true)
+  availabilityMode TableAvailabilityMode @default(AUTO)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  orders           Order[]
+}
+
+enum TableAvailabilityMode {
+  AUTO
+  MANUAL_OPEN
+  MANUAL_CLOSED
+}
+
+model Category {
+  id          String     @id @default(uuid()) @db.Uuid
+  nameEn      String
+  nameMy      String
+  nameTh      String
+  description String?
+  isActive    Boolean    @default(true)
+  orderIndex  Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  menuItems   MenuItem[]
+
+  @@index([isActive, orderIndex, createdAt])
+}
+
+model MenuItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  categoryId       String   @db.Uuid
+  nameEn           String
+  nameMy           String
+  nameTh           String
+  descriptionEn    String?
+  descriptionMy    String?
+  descriptionTh    String?
+  price            Decimal  @db.Decimal(10, 2)
+  boxFeeEnabled    Boolean  @default(false)
+  boxFee           Decimal  @default(5) @db.Decimal(10, 2)
+  imageUrl         String?
+  isAvailable      Boolean  @default(true)
+  isActive         Boolean  @default(true)
+  allowAddOns      Boolean  @default(false)
+  allowModifiers   Boolean  @default(false)
+  hasStockTracking Boolean  @default(false)
+  stock            Int?
+  initialStock     Int?
+  isDailyItem      Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  category             Category                @relation(fields: [categoryId], references: [id])
+  addOns               MenuItemAddOn[]
+  modifierGroups       MenuItemModifierGroup[]
+  dailySpecials        DailySpecial[]
+  orderItems           OrderItem[]
+  linkedModifierOption ModifierOption?
+  recipeItems          RecipeItem[]
+  dishAdjustments      DishAdjustment[]
+
+  @@index([categoryId])
+  @@index([isActive, categoryId, createdAt])
+}
+
+model Ingredient {
+  id            Int    @id @default(autoincrement())
+  name          String
+  name_mm       String @default("")
+  current_stock Float  @default(0)
+  minimum_stock Float  @default(0)
+  unit          String
+  is_active     Boolean @default(true)
+
+  transactions InventoryTransaction[]
+  expenses     Expense[]
+  batches      InventoryBatch[]
+  recipeItems  RecipeItem[]
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("ingredients")
+}
+
+model RecipeItem {
+  id Int @id @default(autoincrement())
+
+  menu_id       String @db.Uuid
+  ingredient_id Int
+  quantity      Float
+
+  menu       MenuItem   @relation(fields: [menu_id], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredient_id], references: [id])
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@unique([menu_id, ingredient_id])
+  @@index([menu_id])
+  @@index([ingredient_id])
+  @@map("recipe_items")
+}
+
+model InventoryTransaction {
+  id Int @id @default(autoincrement())
+
+  ingredient_id Int
+  ingredient    Ingredient @relation(fields: [ingredient_id], references: [id])
+
+  type     InventoryTransactionType
+  quantity Float
+
+  previous_stock Float
+  new_stock      Float
+
+  notes String?
+
+  created_by Int?
+
+  created_at DateTime @default(now())
+
+  batchUsages InventoryBatchUsage[]
+  expense     Expense?
+
+  @@map("inventory_transactions")
+}
+
+model InventoryBatch {
+  id Int @id @default(autoincrement())
+
+  ingredient_id Int
+  ingredient    Ingredient @relation(fields: [ingredient_id], references: [id])
+
+  original_quantity  Float
+  remaining_quantity Float
+
+  unit_cost  Float
+  total_cost Float
+
+  purchased_at DateTime
+
+  created_at DateTime @default(now())
+
+  usages InventoryBatchUsage[]
+  expense Expense?
+
+  @@index([ingredient_id])
+  @@index([purchased_at])
+  @@map("inventory_batches")
+}
+
+model InventoryBatchUsage {
+  id Int @id @default(autoincrement())
+
+  inventory_batch_id Int
+  inventoryBatch     InventoryBatch @relation(fields: [inventory_batch_id], references: [id])
+
+  inventory_transaction_id Int
+  inventoryTransaction     InventoryTransaction @relation(fields: [inventory_transaction_id], references: [id])
+
+  quantity Float
+
+  unit_cost  Float
+  total_cost Float
+
+  created_at DateTime @default(now())
+
+  @@index([inventory_batch_id])
+  @@index([inventory_transaction_id])
+  @@map("inventory_batch_usages")
+}
+
+model Expense {
+  id Int @id @default(autoincrement())
+
+  title  String
+  amount Float
+
+  type ExpenseType @default(OTHER)
+
+  ingredient_id Int?
+  ingredient    Ingredient? @relation(fields: [ingredient_id], references: [id])
+
+  inventory_transaction_id Int?                  @unique
+  inventory_transaction    InventoryTransaction? @relation(fields: [inventory_transaction_id], references: [id])
+  inventory_batch_id       Int?                  @unique
+  inventory_batch          InventoryBatch?       @relation(fields: [inventory_batch_id], references: [id])
+
+  notes String?
+
+  expense_date DateTime
+
+  created_by Int?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("expenses")
+}
+
+model DishAdjustment {
+  id         String               @id @default(uuid()) @db.Uuid
+  menuItemId String               @db.Uuid
+  quantity   Int
+  reason     DishAdjustmentReason
+  createdAt  DateTime             @default(now())
+
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@index([menuItemId])
+  @@index([reason])
+  @@index([createdAt])
+}
+
+model AddOn {
+  id        String   @id @default(uuid()) @db.Uuid
+  nameEn    String
+  nameMy    String
+  nameTh    String
+  price     Decimal  @db.Decimal(10, 2)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  menuItems  MenuItemAddOn[]
+  orderItems OrderItemAddOn[]
+}
+
+model MenuItemAddOn {
+  menuItemId String @db.Uuid
+  addOnId    String @db.Uuid
+
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  addOn    AddOn    @relation(fields: [addOnId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, addOnId])
+  @@index([addOnId])
+}
+
+model ModifierGroup {
+  id         String   @id @default(uuid()) @db.Uuid
+  nameEn     String
+  nameMy     String
+  nameTh     String
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  options   ModifierOption[]
+  menuItems MenuItemModifierGroup[]
+}
+
+model ModifierOption {
+  id               String   @id @default(uuid()) @db.Uuid
+  modifierGroupId  String   @db.Uuid
+  nameEn           String
+  nameMy           String
+  nameTh           String
+  extraPrice       Decimal  @default(0) @db.Decimal(10, 2)
+  orderIndex       Int      @default(0)
+  isActive         Boolean  @default(true)
+  linkedMenuItemId String?  @unique @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  modifierGroup  ModifierGroup       @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+  linkedMenuItem MenuItem?           @relation(fields: [linkedMenuItemId], references: [id], onDelete: SetNull)
+  orderItems     OrderItemModifier[]
+  defaultForMenuAssignments MenuItemModifierGroup[] @relation("MenuItemDefaultModifier")
+
+  @@index([modifierGroupId])
+}
+
+model MenuItemModifierGroup {
+  menuItemId      String @db.Uuid
+  modifierGroupId String @db.Uuid
+  minSelection    Int    @default(0)
+  maxSelection    Int    @default(1)
+  defaultModifierOptionId String? @db.Uuid
+
+  menuItem      MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  modifierGroup ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+  defaultModifierOption ModifierOption? @relation("MenuItemDefaultModifier", fields: [defaultModifierOptionId], references: [id], onDelete: SetNull)
+
+  @@id([menuItemId, modifierGroupId])
+  @@index([modifierGroupId])
+  @@index([defaultModifierOptionId])
+}
+
+model DailySpecial {
+  id         String    @id @default(uuid()) @db.Uuid
+  dayOfWeek  DayOfWeek
+  menuItemId String    @db.Uuid
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@unique([dayOfWeek, menuItemId])
+  @@index([dayOfWeek, createdAt])
+}
+
+model Order {
+  id             String         @id @default(uuid()) @db.Uuid
+  orderNumber    String         @unique
+  orderType      OrderType
+  status         OrderStatus    @default(OPEN)
+  paymentStatus  PaymentStatus  @default(UNPAID)
+  paymentMethod  PaymentMethod?
+  paidAt         DateTime?
+  receivedAmount Decimal?       @db.Decimal(10, 2)
+  changeAmount   Decimal?       @db.Decimal(10, 2)
+  paymentNote    String?
+  orderNote      String?        @db.VarChar(500)
+
+  customerName    String?
+  tableId         String? @db.Uuid
+  tableNumber     String?
+  deliveryAddress String?
+  deliverySessionId   String?
+  deliverySessionCode String?
+
+  deliveryFee Decimal @default(0) @db.Decimal(10, 2)
+  subtotal    Decimal @db.Decimal(10, 2)
+  grandTotal  Decimal @db.Decimal(10, 2)
+
+  items OrderItem[]
+  printJobs PrintJob[]
+  idempotencyKey OrderIdempotencyKey?
+  table Table?      @relation(fields: [tableId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tableId])
+  @@index([deliverySessionId])
+  @@index([orderType])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model OrderIdempotencyKey {
+  id          String            @id @default(uuid()) @db.Uuid
+  key         String            @unique
+  requestHash String
+  status      IdempotencyStatus @default(IN_PROGRESS)
+  orderId     String?           @unique @db.Uuid
+  order       Order?            @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model PrintJob {
+  id              String         @id @default(uuid()) @db.Uuid
+  orderId         String         @db.Uuid
+  printerId       String
+  branchId        String         @default("default")
+  printType       PrintJobType
+  payload         Json
+  status          PrintJobStatus @default(PENDING)
+  priority        Int            @default(0)
+  attemptCount    Int            @default(0)
+  maxAttempts     Int            @default(3)
+  idempotencyKey  String         @unique
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  queuedAt        DateTime?
+  dispatchedAt    DateTime?
+  receivedAt      DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  failedAt        DateTime?
+  lastError       String?
+  errorCode       String?
+  androidDeviceId String?
+  claimedBy       String?
+  claimedAt       DateTime?
+  leaseExpiresAt  DateTime?
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, priority, createdAt])
+  @@index([printerId, status, createdAt])
+  @@index([branchId, printerId, status])
+  @@index([branchId, printerId, status, leaseExpiresAt, priority, createdAt], map: "PrintJob_claim_idx")
+  @@index([orderId])
+}
+
+model OrderItem {
+  id         String @id @default(uuid()) @db.Uuid
+  orderId    String @db.Uuid
+  menuItemId String? @db.Uuid
+  manualName String?
+  manualReason String?
+  manualPrintToKitchen Boolean @default(false)
+  quantity   Int
+  status     OrderItemStatus @default(ACTIVE)
+
+  unitPrice     Decimal @db.Decimal(10, 2)
+  addOnTotal    Decimal @default(0) @db.Decimal(10, 2)
+  modifierTotal Decimal @default(0) @db.Decimal(10, 2)
+  boxFeeTotal   Decimal @default(0) @db.Decimal(10, 2)
+  lineTotal     Decimal @db.Decimal(10, 2)
+  customerNote  String? @db.VarChar(500)
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem MenuItem? @relation(fields: [menuItemId], references: [id])
+
+  addOns    OrderItemAddOn[]
+  modifiers OrderItemModifier[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([menuItemId])
+  @@index([status])
+}
+
+model OrderItemAddOn {
+  id          String  @id @default(uuid()) @db.Uuid
+  orderItemId String  @db.Uuid
+  addOnId     String  @db.Uuid
+  price       Decimal @db.Decimal(10, 2)
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  addOn     AddOn     @relation(fields: [addOnId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([orderItemId])
+  @@index([addOnId])
+}
+
+model OrderItemModifier {
+  id               String  @id @default(uuid()) @db.Uuid
+  orderItemId      String  @db.Uuid
+  modifierOptionId String  @db.Uuid
+  extraPrice       Decimal @db.Decimal(10, 2)
+
+  orderItem      OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierOption ModifierOption @relation(fields: [modifierOptionId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([orderItemId])
+  @@index([modifierOptionId])
+}

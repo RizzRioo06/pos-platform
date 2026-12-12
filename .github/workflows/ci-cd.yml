@@ -1,0 +1,203 @@
+name: CI Build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend tests and audit
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pos_reprint_test
+          POSTGRES_USER: pos_platform_test
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U pos_platform_test -d pos_reprint_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://pos_platform_test:test_password@localhost:5434/pos_reprint_test?schema=public
+      REDIS_URL: redis://localhost:6380
+      JWT_SECRET: test_jwt_secret
+      CORS_ORIGIN: http://localhost:5173
+      QR_BASE_URL: http://localhost:5173
+      SHOP_TIME_ZONE: Asia/Bangkok
+      MENU_CACHE_RESTAURANT_ID: test-restaurant
+      MENU_CACHE_BRANCH_ID: test-branch
+      PRINT_BRANCH_ID: test-branch
+      KITCHEN_PRINTER_ID: test-kitchen
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend_pos/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend_pos
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: backend_pos
+        run: npm run prisma:generate
+
+      - name: Apply migrations to test database
+        working-directory: backend_pos
+        run: npm run prisma:deploy
+
+      - name: Run backend tests
+        working-directory: backend_pos
+        run: REDIS_URL= npm test
+
+      - name: Build backend
+        working-directory: backend_pos
+        run: npm run build
+
+      - name: Audit backend dependencies
+        working-directory: backend_pos
+        run: npm audit --audit-level=high
+
+  frontend-tests:
+    name: Frontend typecheck, build, and audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend_pos/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend_pos
+        run: npm ci
+
+      - name: Run frontend typecheck
+        working-directory: frontend_pos
+        run: npm run test:frontend
+
+      - name: Build frontend
+        working-directory: frontend_pos
+        run: npm run build
+
+      - name: Audit frontend dependencies
+        working-directory: frontend_pos
+        run: npm audit --audit-level=high
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run TruffleHog
+        uses: trufflesecurity/trufflehog@v3.82.13
+        with:
+          path: ./
+          extra_args: --only-verified
+
+  docker-build-and-scan:
+    name: Docker build and image scan
+    needs:
+      - backend-tests
+      - frontend-tests
+      - secret-scan
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend Docker image
+        working-directory: frontend_pos
+        run: |
+          docker buildx build --platform linux/amd64 \
+            -f Dockerfile \
+            --cache-from type=gha,scope=frontend \
+            --cache-to type=gha,mode=max,scope=frontend \
+            --build-arg VITE_API_BASE_URL=https://api.example.invalid \
+            --build-arg VITE_SOCKET_URL=https://api.example.invalid \
+            --build-arg VITE_CUSTOMER_BASE_URL=https://example.invalid \
+            --load \
+            -t pos-platform-frontend:ci .
+
+      - name: Build backend Docker image
+        working-directory: backend_pos
+        run: |
+          docker buildx build --platform linux/amd64 \
+            -f Dockerfile \
+            --cache-from type=gha,scope=backend \
+            --cache-to type=gha,mode=max,scope=backend \
+            --load \
+            -t pos-platform-backend:ci .
+
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: pos-platform-frontend:ci
+          severity: CRITICAL,HIGH
+          vuln-type: os,library
+          exit-code: "1"
+          ignore-unfixed: true
+
+      - name: Scan backend image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: pos-platform-backend:ci
+          severity: CRITICAL,HIGH
+          vuln-type: os,library
+          exit-code: "1"
+          ignore-unfixed: true
+
+      - name: Export Docker image artifacts
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          docker save pos-platform-frontend:ci -o frontend_pos/pos-platform-frontend.tar
+          docker save pos-platform-backend:ci -o backend_pos/pos-platform-backend.tar
+
+      - name: Upload Docker tar artifacts
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-images
+          path: |
+            frontend_pos/pos-platform-frontend.tar
+            backend_pos/pos-platform-backend.tar
+          retention-days: 1
+          compression-level: 0

@@ -1,0 +1,94 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pos_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-pos_platform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pos_platform} -d ${POSTGRES_DB:-pos_platform}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+
+  backend:
+    image: pos-platform-backend:latest
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      JWT_REMEMBER_EXPIRES_IN: ${JWT_REMEMBER_EXPIRES_IN:-365d}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN in .env}
+      QR_BASE_URL: ${QR_BASE_URL:?set QR_BASE_URL in .env}
+      SHOP_TIME_ZONE: ${SHOP_TIME_ZONE:-Asia/Bangkok}
+      REDIS_URL: ${REDIS_URL:-}
+      MENU_CACHE_TTL_SECONDS: ${MENU_CACHE_TTL_SECONDS:-600}
+      MENU_CACHE_RESTAURANT_ID: ${MENU_CACHE_RESTAURANT_ID:-default}
+      MENU_CACHE_BRANCH_ID: ${MENU_CACHE_BRANCH_ID:-default}
+      PRINT_BRANCH_ID: ${PRINT_BRANCH_ID:-default}
+      KITCHEN_PRINTER_ID: ${KITCHEN_PRINTER_ID:-kitchen}
+      PRINT_JOB_MAX_ATTEMPTS: ${PRINT_JOB_MAX_ATTEMPTS:-3}
+      PRINT_JOB_BATCH_SIZE: ${PRINT_JOB_BATCH_SIZE:-20}
+    volumes:
+      - uploads_data:/app/public/uploads
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  frontend:
+    image: pos-platform-frontend:latest
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    ports:
+      - "127.0.0.1:3000:80"
+
+volumes:
+  postgres_data:
+  uploads_data:
+    # Keep uploads attached even if aaPanel changes the Compose project name.
+    name: pos_platform_uploads_data
+  redis_data:

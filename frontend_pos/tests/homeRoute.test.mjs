@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+import React, { act, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as jsx from "react/jsx-runtime";
+import * as router from "react-router-dom";
+import { JSDOM } from "jsdom";
+
+function load(file, dependencies, globals = {}) {
+  const exports = {};
+  const code = ts.transpileModule(
+    readFileSync(new URL(file, import.meta.url), "utf8").replaceAll("import.meta.env", "__env"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  ).outputText;
+  vm.runInNewContext(code, {
+    exports,
+    URLSearchParams,
+    __env: {},
+    window: { location: { hostname: "test" } },
+    require: dependencies,
+    ...globals,
+  });
+  return exports;
+}
+
+test("the public root shows the homepage; table QR and admin roots keep their destinations", async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "https://restaurant.test/" });
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    act: globalThis.IS_REACT_ACT_ENVIRONMENT,
+  };
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { HomeRoute } = load("../src/routes/HomeRoute.tsx", (name) => {
+    if (name === "react") return React;
+    if (name === "react/jsx-runtime") return jsx;
+    if (name === "react-router-dom") return router;
+    if (name.includes("RestaurantHomePage"))
+      return { RestaurantHomePage: () => React.createElement("h1", null, "Restaurant homepage") };
+    throw new Error(`Unexpected dependency: ${name}`);
+  });
+  const Destination = ({ label }) => {
+    const location = router.useLocation();
+    return React.createElement("p", null, `${label}${location.search}`);
+  };
+  const cases = [
+    ["/", false, "Restaurant homepage"],
+    ["/?campaign=facebook", false, "Restaurant homepage"],
+    ["/?tableId=table-6&orderMode=DINE_IN", false, "QR ordering?tableId=table-6&orderMode=DINE_IN"],
+    ["/waiter?tableId=table-6", false, "QR ordering?tableId=table-6"],
+    ["/delivery", false, "Delivery ordering"],
+    ["/", true, "Admin entry"],
+    ["/?tableId=table-6", true, "Admin entry"],
+  ];
+  try {
+    for (const [url, admin, expected] of cases) {
+      const root = createRoot(document.getElementById("root"));
+      try {
+        await act(async () =>
+          root.render(
+            React.createElement(
+              router.MemoryRouter,
+              { initialEntries: [url] },
+              React.createElement(
+                Suspense,
+                { fallback: "Loading" },
+                React.createElement(
+                  router.Routes,
+                  null,
+                  React.createElement(router.Route, {
+                    path: "/",
+                    element: React.createElement(HomeRoute, { isAdminHost: admin }),
+                  }),
+                  React.createElement(router.Route, {
+                    path: "/waiter",
+                    element: React.createElement(Destination, { label: "QR ordering" }),
+                  }),
+                  React.createElement(router.Route, {
+                    path: "/delivery",
+                    element: React.createElement(Destination, { label: "Delivery ordering" }),
+                  }),
+                  React.createElement(router.Route, {
+                    path: "/admin",
+                    element: React.createElement(Destination, { label: "Admin entry" }),
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+        assert.equal(document.getElementById("root").textContent, expected, url);
+      } finally {
+        await act(async () => root.unmount());
+      }
+    }
+  } finally {
+    globalThis.window = previous.window;
+    globalThis.document = previous.document;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = previous.act;
+    dom.window.close();
+  }
+});
+
+test("the English showcase ignores staff language preferences and keeps shop contacts without ordering links", () => {
+  for (const language of ["EN", "MM", "TH"]) {
+    const { RestaurantHomePage } = load(
+      "../src/features/customer/pages/RestaurantHomePage.tsx",
+      function dependencies(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsx;
+        if (name === "react-router-dom") return router;
+        if (name === "lucide-react") return new Proxy({}, { get: () => () => null });
+        if (name.includes("LanguageContext"))
+          return { useLanguage: () => ({ language, setLanguage() {} }) };
+        if (name.endsWith(".css")) return {};
+        if (name.endsWith("/PublicLegalLinks"))
+          return load("../src/features/customer/components/PublicLegalLinks.tsx", dependencies);
+        if (name.endsWith("/publicMetadata"))
+          return load("../src/features/customer/publicMetadata.ts", () => React);
+        if (name.endsWith("/ShopLocator"))
+          return load("../src/features/customer/components/ShopLocator.tsx", dependencies);
+        if (name.endsWith("/ContactIcon"))
+          return load("../src/features/customer/components/ContactIcon.tsx", (dependency) => {
+            if (dependency === "react") return React;
+            if (dependency === "react/jsx-runtime") return jsx;
+            return new Proxy({}, { get: () => () => null });
+          });
+        if (name.includes("settingsApi"))
+          return { getShopSettings: () => assert.fail("SSR must not fetch shop settings") };
+        if (name.includes("customerMenuApi"))
+          return { getCustomerMenu: () => assert.fail("SSR must not fetch menu data") };
+        if (name.includes("customerTypes")) return {};
+        if (name.endsWith("/utils/format")) return {};
+        if (name.endsWith("/usePublicPrices")) return { usePublicPrices: () => false };
+        if (name.endsWith("/useShowcaseCarousel"))
+          return load("../src/features/customer/useShowcaseCarousel.ts", () => React);
+        if (name.endsWith("/PublicMenuLanguagePicker"))
+          return load("../src/features/customer/components/PublicMenuLanguagePicker.tsx", dependencies);
+        if (name.endsWith("/publicMenu"))
+          return load("../src/features/customer/publicMenu.ts", () => ({
+            API_BASE_URL: "https://api.test",
+          }));
+        if (name.endsWith("/showcase"))
+          return load("../src/features/customer/showcase.ts", () => ({}));
+        if (name.endsWith("/showcaseCopy"))
+          return load("../src/features/customer/showcaseCopy.ts", () => ({}));
+        throw new Error(`Unexpected dependency: ${name}`);
+      },
+    );
+    const html = renderToStaticMarkup(
+      React.createElement(router.MemoryRouter, null, React.createElement(RestaurantHomePage)),
+    );
+    assert.doesNotMatch(html, /href="\/(?:waiter|delivery|customer\/cart)/);
+    assert.match(html, /href="\/menu\?shop=mfu"/);
+    assert.match(html, /Chiang Mai/);
+    assert.match(html, /Chiang Rai/);
+    assert.doesNotMatch(html, />MFU<|MFU FAVOURITES|our MFU shop/);
+    assert.match(html, /href="tel:0000000001"/);
+    assert.match(html, /https:\/\/line.me\/R\/ti\/p\/%40demo_shop_a/);
+    assert.equal((html.match(/<iframe /g) ?? []).length, 1);
+    assert.match(html, /demo-mfu/);
+    assert.match(html, /class="home-location-select"/);
+    assert.match(html, /href="tel:0000000002"/);
+    assert.match(html, /https:\/\/example.invalid\/social\/demo-social-cm/);
+    assert.match(html, /demo-social-mfu/);
+    assert.match(html, /demo-map-mfu/);
+    assert.match(html, /demo-map-cm/);
+    assert.match(html, /id="home-title"/);
+    assert.match(html, /id="shops"/);
+    assert.match(html, /id="contact"/);
+    assert.doesNotMatch(html, /href="undefined"|href="#line"/);
+    assert.match(html, /lang="en"/);
+    assert.match(html, /class="home-menu-language"/);
+    assert.match(html, /<option value="en" lang="en" selected="">English<\/option>/);
+    assert.match(html, /href="#top"/);
+  }
+});

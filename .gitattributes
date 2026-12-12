@@ -1,0 +1,3 @@
+# Enforce LF for Prisma files to avoid CRLF warnings
+backend_pos/prisma/** text eol=lf
+backend_pos/docker-entrypoint.sh text eol=lf

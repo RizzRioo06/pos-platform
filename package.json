@@ -1,0 +1,17 @@
+{
+  "name": "pos-platform",
+  "private": true,
+  "scripts": {
+    "build": "npm run build --prefix backend_pos && npm run build --prefix frontend_pos",
+    "test": "npm run test --prefix backend_pos && npm run test --prefix frontend_pos",
+    "test:backend": "npm run test --prefix backend_pos",
+    "test:frontend": "npm run test:frontend --prefix frontend_pos",
+    "test:api": "npm run test:api --prefix backend_pos",
+    "test:unit": "npm run test:unit --prefix backend_pos",
+    "test:concurrency": "npm run test:concurrency --prefix backend_pos",
+    "test:integration": "npm run test:integration --prefix backend_pos",
+    "test:coverage": "npm run test:coverage --prefix backend_pos",
+    "lint": "npm run lint --prefix frontend_pos",
+    "format:check": "npm run format:check --prefix backend_pos && npm run format:check --prefix frontend_pos"
+  }
+}

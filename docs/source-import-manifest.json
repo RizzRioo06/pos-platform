@@ -1,0 +1,3238 @@
+{
+  "source_repository": "https://github.com/Ethan-mfu/ahnyarhouse_pos.git",
+  "source_commit": "733cd8749b5ba7cd35300954160d71e8389c9f91",
+  "history_policy": "Fresh product history; source Git objects and refs are not imported.",
+  "files": [
+    {
+      "path": ".env.example",
+      "source_sha256": "0b6aa97caa0cc2fb82910b414d1a10acd026f4788263ff3bde6a8c429634c726",
+      "status": "sanitized",
+      "product_sha256": "128273d4c22dce780661e43dff41679c18c7f7b4bebf515de5a7ae9b2ac722de",
+      "reason": "Document explicit seed account credentials and disable demo operational data by default."
+    },
+    {
+      "path": ".env.test.example",
+      "source_sha256": "db230d68a26ffbaff02672a8c5d401d09b983dda64ebe7aea0fab51de961b44f",
+      "status": "copied",
+      "product_sha256": "db230d68a26ffbaff02672a8c5d401d09b983dda64ebe7aea0fab51de961b44f"
+    },
+    {
+      "path": ".gitattributes",
+      "source_sha256": "888d66a2f166acea842815db31c14fbe57a8d0e9e9cd7c2c6527131d4fdd28a4",
+      "status": "copied",
+      "product_sha256": "888d66a2f166acea842815db31c14fbe57a8d0e9e9cd7c2c6527131d4fdd28a4"
+    },
+    {
+      "path": ".github/workflows/backend-ci.yml",
+      "source_sha256": "a080a7168510805c9055b1ac11c55da74c0962657ff10c15b412bc1be767e41a",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "e224025d4a608ae092ecd798374e8fa93dc5eae55b398f8a4e849b0cf393f122"
+    },
+    {
+      "path": ".github/workflows/ci-cd.yml",
+      "source_sha256": "ef981cbdb3553e3340709fdaa22af3de460c6fbd977468b9731a90c6a5204c95",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "5ec6bfd5457f264eade63c1218dc1eb408047ef08a56edf582e696b8e080090f"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "source_sha256": "5d6afba1e90cc9ebdee58d686dce19c09fbb5b0f4a6717813eda9eb16f48320c",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "509481d92eb630aef1ed7486807db5784101c9af5fc11d65a0ae086cb605351f"
+    },
+    {
+      "path": ".github/workflows/frontend-ci.yml",
+      "source_sha256": "29989b5f96dd99ce52622c349f7073e02f6fc3a9b213a925858c14bb017a7618",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "adeac54a3dccfa4f719eae54e8ec80533b39bbc1a565b529e748a4e585d98334"
+    },
+    {
+      "path": ".gitignore",
+      "source_sha256": "b08fffc968ed2027073ff7640402ef20918eb58e2dea0d902dd79362abbfcd5d",
+      "status": "sanitized",
+      "reason": "Added source-checkout, private configuration, signing-material, and runtime-upload exclusions.",
+      "product_sha256": "eb5b6feef1a12004325399ead967c751829e0805be377a6d2f1e859d1cae6319"
+    },
+    {
+      "path": ".prettierignore",
+      "source_sha256": "52dc5dac3ab33d9a04703338baec29ad82a13059b1e86bdc3b0f08545c4599b7",
+      "status": "copied",
+      "product_sha256": "52dc5dac3ab33d9a04703338baec29ad82a13059b1e86bdc3b0f08545c4599b7"
+    },
+    {
+      "path": ".prettierrc",
+      "source_sha256": "ac5868af5fec64d1f0285340fd1b9f3536e387a9bd626d9e87ff6fb1098905b1",
+      "status": "copied",
+      "product_sha256": "ac5868af5fec64d1f0285340fd1b9f3536e387a9bd626d9e87ff6fb1098905b1"
+    },
+    {
+      "path": "BUILD_AND_DEPLOY_COMMANDS.md",
+      "source_sha256": "c47acc69bfabf113b8d83a229bdf04c9f5d1344ffc38f08b6b7668954c274159",
+      "status": "excluded",
+      "reason": "Source-specific setup, deployment, or portfolio documentation."
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "source_sha256": "d6b3869aa1b13458f4787b46b7301958e43be678ff4d98c1b44688b9c02eaf22",
+      "status": "excluded",
+      "reason": "Replaced by product contribution guidance."
+    },
+    {
+      "path": "LICENSE",
+      "source_sha256": "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685",
+      "status": "copied",
+      "product_sha256": "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685"
+    },
+    {
+      "path": "README.md",
+      "source_sha256": "3b515c2432fe94902ca8523a9655729e692a670e5efc5852c0108678d798fc4f",
+      "status": "excluded",
+      "reason": "Replaced by product README."
+    },
+    {
+      "path": "README_IMAGES/admin-dashboard.png",
+      "source_sha256": "bbef42a64fef266c3c235ae8fd44381829f1648036d01f89613fc4793cef0aea",
+      "status": "excluded",
+      "reason": "Client screenshots and portfolio assets."
+    },
+    {
+      "path": "README_IMAGES/menu-management.png",
+      "source_sha256": "5cea017513368bc15c025ff129a0dff305e79a64b183bbe1fb0d8a9a180d865c",
+      "status": "excluded",
+      "reason": "Client screenshots and portfolio assets."
+    },
+    {
+      "path": "README_IMAGES/orders.png",
+      "source_sha256": "0c43b28a375ae09fd9d39034e1342bf9cb85d92ad4017fc7e1bc7f39db97119a",
+      "status": "excluded",
+      "reason": "Client screenshots and portfolio assets."
+    },
+    {
+      "path": "README_IMAGES/placeholder.txt",
+      "source_sha256": "457d970015dc2ad80fb6efbded7a232c652905ceb8e5511e1a11fce112ba73b4",
+      "status": "excluded",
+      "reason": "Client screenshots and portfolio assets."
+    },
+    {
+      "path": "RUNNING.md",
+      "source_sha256": "5e70e0f662c7fd8b8b9787176ea6b9499c07bb742ca6b8e5a7dea80394323d2f",
+      "status": "excluded",
+      "reason": "Source-specific setup, deployment, or portfolio documentation."
+    },
+    {
+      "path": "SEEDED_DATA_REFERENCE.json",
+      "source_sha256": "40dc2f77542636f4a1d328d5cf6f1ecee0329ff94f32c834352060908df96013",
+      "status": "excluded",
+      "reason": "Seed account credential reference and client-oriented records."
+    },
+    {
+      "path": "backend_pos/.dockerignore",
+      "source_sha256": "6f76a4334292d5f3b4c8f85dfc96a453d285861b023f5535e4364cb3c8ef9834",
+      "status": "copied",
+      "product_sha256": "6f76a4334292d5f3b4c8f85dfc96a453d285861b023f5535e4364cb3c8ef9834"
+    },
+    {
+      "path": "backend_pos/.gitignore",
+      "source_sha256": "c62464d151723f307c6f8c05da437a6ee2f63ccad5f4cc32c2b56ce71aa5f9ed",
+      "status": "copied",
+      "product_sha256": "c62464d151723f307c6f8c05da437a6ee2f63ccad5f4cc32c2b56ce71aa5f9ed"
+    },
+    {
+      "path": "backend_pos/Dockerfile",
+      "source_sha256": "3004328fec1989f010da1c1c604b4411e10a1fd22af1306413b1b71f2b8532fc",
+      "status": "copied",
+      "product_sha256": "3004328fec1989f010da1c1c604b4411e10a1fd22af1306413b1b71f2b8532fc"
+    },
+    {
+      "path": "backend_pos/docker-entrypoint.sh",
+      "source_sha256": "6b118ca1c12221af8ee6eae78a13600a152f5477d65988c475f511afb24c40de",
+      "status": "copied",
+      "product_sha256": "6b118ca1c12221af8ee6eae78a13600a152f5477d65988c475f511afb24c40de"
+    },
+    {
+      "path": "backend_pos/package-lock.json",
+      "source_sha256": "e96328b9e1133bdf7f460feb838007abf480eb828f846baf2a0535b8aa50f414",
+      "status": "copied",
+      "product_sha256": "e96328b9e1133bdf7f460feb838007abf480eb828f846baf2a0535b8aa50f414"
+    },
+    {
+      "path": "backend_pos/package.json",
+      "source_sha256": "f07e1e444588723d85647f909a7f8badeb1cd0ca5fd1e0baed2ddf047ddfc339",
+      "status": "copied",
+      "product_sha256": "f07e1e444588723d85647f909a7f8badeb1cd0ca5fd1e0baed2ddf047ddfc339"
+    },
+    {
+      "path": "backend_pos/prisma.config.ts",
+      "source_sha256": "f755e602549bbfaf150dbbdff1f9990468d4704cbdf88f2bf5c1d2b65d71ddc8",
+      "status": "copied",
+      "product_sha256": "f755e602549bbfaf150dbbdff1f9990468d4704cbdf88f2bf5c1d2b65d71ddc8"
+    },
+    {
+      "path": "backend_pos/prisma/cleanOperationalData.ts",
+      "source_sha256": "bca15b31a7e329c16b94252329c7a17ea0b83155d39a1f2b3d5cec84f88cbcf1",
+      "status": "copied",
+      "product_sha256": "bca15b31a7e329c16b94252329c7a17ea0b83155d39a1f2b3d5cec84f88cbcf1"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260508082252_ahnyarhouse_pos/migration.sql",
+      "source_sha256": "1d053ef0d8ac076c95e8cc9ed40320e60c6428d2e9f664a20020a0eec153f18c",
+      "status": "copied",
+      "product_sha256": "1d053ef0d8ac076c95e8cc9ed40320e60c6428d2e9f664a20020a0eec153f18c"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260512100711_inventory_expence_and_waste_manage_ment/migration.sql",
+      "source_sha256": "e8c411d48f8da55c71363dbcb26fc3f5ebff54a63013ad1b5718a44817f3bc77",
+      "status": "copied",
+      "product_sha256": "e8c411d48f8da55c71363dbcb26fc3f5ebff54a63013ad1b5718a44817f3bc77"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260512100730_add_menu_configuration_flags/migration.sql",
+      "source_sha256": "202f5b2647e5c9e9aed843a1d12c4b6ebb2304cf1d7166b8bbe7393ea5fc2aef",
+      "status": "copied",
+      "product_sha256": "202f5b2647e5c9e9aed843a1d12c4b6ebb2304cf1d7166b8bbe7393ea5fc2aef"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260512103940_add_addon_module/migration.sql",
+      "source_sha256": "e5d4ed80c102c767552f8eb48ff0ecc411a152af97a89a00ca4f2d08945924cd",
+      "status": "copied",
+      "product_sha256": "e5d4ed80c102c767552f8eb48ff0ecc411a152af97a89a00ca4f2d08945924cd"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260512153313_add_mapping/migration.sql",
+      "source_sha256": "9536c8a63c4ac0c27c2a488a5a88a5b430f273581dca169514d752369ba5c466",
+      "status": "copied",
+      "product_sha256": "9536c8a63c4ac0c27c2a488a5a88a5b430f273581dca169514d752369ba5c466"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260512153319_add_modifier_module/migration.sql",
+      "source_sha256": "e07bb812555145ef394618cdcdd5021cd50f6ab4c600ac9ebac6bc537a7790ae",
+      "status": "copied",
+      "product_sha256": "e07bb812555145ef394618cdcdd5021cd50f6ab4c600ac9ebac6bc537a7790ae"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260512155836_add_daily_special_module/migration.sql",
+      "source_sha256": "6fd36fa80cd0ad2038d7baf522d44433c943762a92083d7005f8d74d6e816c21",
+      "status": "copied",
+      "product_sha256": "6fd36fa80cd0ad2038d7baf522d44433c943762a92083d7005f8d74d6e816c21"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260512175745_put_myanmar_name_in_inventory/migration.sql",
+      "source_sha256": "d77566807fff0e1112cae3144afacfd07ceb7d6e456be3b56c5acd90dc440e16",
+      "status": "copied",
+      "product_sha256": "d77566807fff0e1112cae3144afacfd07ceb7d6e456be3b56c5acd90dc440e16"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260514115419_dashboard/migration.sql",
+      "source_sha256": "4986f0a3d10125fcdf3c0a395df619bb4bd315d3a6d771ea081aef9ea3514568",
+      "status": "copied",
+      "product_sha256": "4986f0a3d10125fcdf3c0a395df619bb4bd315d3a6d771ea081aef9ea3514568"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260514182255_add_order_module/migration.sql",
+      "source_sha256": "b091aabd5de2e5503953b2423a37719f6566dc9514c0eb8235628323cebd3e6f",
+      "status": "copied",
+      "product_sha256": "b091aabd5de2e5503953b2423a37719f6566dc9514c0eb8235628323cebd3e6f"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260516181151_add_payment_module/migration.sql",
+      "source_sha256": "b372cda84965530f273c22d6c697dcb8cf282ce087bb0392eca7d3e32b58bd1a",
+      "status": "copied",
+      "product_sha256": "b372cda84965530f273c22d6c697dcb8cf282ce087bb0392eca7d3e32b58bd1a"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260516184338_add_stock_and_notes/migration.sql",
+      "source_sha256": "42719050a60b227aa1a7b99299ddac79d31d167e208684c73f9c4efca97fed75",
+      "status": "copied",
+      "product_sha256": "42719050a60b227aa1a7b99299ddac79d31d167e208684c73f9c4efca97fed75"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260527123655_allow_multiple_daily_specials_per_day/migration.sql",
+      "source_sha256": "d479e2152308bd5190141f8c15bfa3f2b20a3048add2a48e25e275f8b55e19da",
+      "status": "copied",
+      "product_sha256": "d479e2152308bd5190141f8c15bfa3f2b20a3048add2a48e25e275f8b55e19da"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260527132657_add_daily_item_fields/migration.sql",
+      "source_sha256": "6f89959de95459ea4514d287959ab84099e6375658752320c4ee6ac117efd2cb",
+      "status": "copied",
+      "product_sha256": "6f89959de95459ea4514d287959ab84099e6375658752320c4ee6ac117efd2cb"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260527134535_merging_the_inventory_and_expense_table_connection/migration.sql",
+      "source_sha256": "a3d7f26d66e7d3c3990cef1e9e4d710a5f29c510fb2124b0004c51f08fe858ff",
+      "status": "copied",
+      "product_sha256": "a3d7f26d66e7d3c3990cef1e9e4d710a5f29c510fb2124b0004c51f08fe858ff"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260528143000_add_order_table_id/migration.sql",
+      "source_sha256": "ff797e3464c2d72864888ab27aac51515cece1dcc4699632038333626d3ff867",
+      "status": "copied",
+      "product_sha256": "ff797e3464c2d72864888ab27aac51515cece1dcc4699632038333626d3ff867"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260528153248_create_recipe_item_table_for_v2/migration.sql",
+      "source_sha256": "8529fb4f2fdbae9d9ad9478efafc7390ca9470a4e280cdbe40677901e0b4c104",
+      "status": "copied",
+      "product_sha256": "8529fb4f2fdbae9d9ad9478efafc7390ca9470a4e280cdbe40677901e0b4c104"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260529180000_add_shop_settings/migration.sql",
+      "source_sha256": "bccf5ad4c8571b8ae6806a5ddbf5ea7e0fe776ba80363dc78735f156cf89463c",
+      "status": "copied",
+      "product_sha256": "bccf5ad4c8571b8ae6806a5ddbf5ea7e0fe776ba80363dc78735f156cf89463c"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260531143000_add_delivery_session/migration.sql",
+      "source_sha256": "84397a0ad1a5ad438466fff169a5ad36bd16ced282dcf63bf03feb5482b49c93",
+      "status": "copied",
+      "product_sha256": "84397a0ad1a5ad438466fff169a5ad36bd16ced282dcf63bf03feb5482b49c93"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260602090335_add_fifo_function/migration.sql",
+      "source_sha256": "c45371cf167a7c564df8c914e4a7440f105dae0bc993b9ffa4c21ed7fa1b3af3",
+      "status": "copied",
+      "product_sha256": "c45371cf167a7c564df8c914e4a7440f105dae0bc993b9ffa4c21ed7fa1b3af3"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260625090000_add_table_availability_mode/migration.sql",
+      "source_sha256": "6449fa9cd63c12b0c8ef24fa6fa5337e94af7a2619b2843388a3c386de960e0d",
+      "status": "copied",
+      "product_sha256": "6449fa9cd63c12b0c8ef24fa6fa5337e94af7a2619b2843388a3c386de960e0d"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260628103609_add_login_lockout_fields/migration.sql",
+      "source_sha256": "4d3a97373da11e1b04c9a4dcd59ae780d11a394cdffd6cbf9a2c9919ffcea9cf",
+      "status": "copied",
+      "product_sha256": "4d3a97373da11e1b04c9a4dcd59ae780d11a394cdffd6cbf9a2c9919ffcea9cf"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260629000000_add_box_fee_fields/migration.sql",
+      "source_sha256": "72cb5c08b9004eec293a80f990e4ec15b4674dc80abd44d8eb80cbce02a35724",
+      "status": "copied",
+      "product_sha256": "72cb5c08b9004eec293a80f990e4ec15b4674dc80abd44d8eb80cbce02a35724"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260703120000_add_modifier_option_order/migration.sql",
+      "source_sha256": "756a4f9c8d6eed25469dd1523c0e7cb5c580998325665cc543c6f5005a3c0e11",
+      "status": "copied",
+      "product_sha256": "756a4f9c8d6eed25469dd1523c0e7cb5c580998325665cc543c6f5005a3c0e11"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260703121500_add_shop_settings_wifi_fields/migration.sql",
+      "source_sha256": "240f9f602fcbdcd6936a16f638fadf086532a0bce24381effd6770d66947c495",
+      "status": "copied",
+      "product_sha256": "240f9f602fcbdcd6936a16f638fadf086532a0bce24381effd6770d66947c495"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260704110000_add_order_note/migration.sql",
+      "source_sha256": "4c009ad570d27284e65d1bb5566f5fa6c907753f65c58a0bf10afba8f1b243bc",
+      "status": "copied",
+      "product_sha256": "4c009ad570d27284e65d1bb5566f5fa6c907753f65c58a0bf10afba8f1b243bc"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260705110000_add_menu_item_categories/migration.sql",
+      "source_sha256": "893ddfa114392bb2fb5c4dc97f6e295d7f65186db12a707eaa4299e7b3de6a44",
+      "status": "copied",
+      "product_sha256": "893ddfa114392bb2fb5c4dc97f6e295d7f65186db12a707eaa4299e7b3de6a44"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260706082441_update_modifier/migration.sql",
+      "source_sha256": "e8745dbe13ba587ee9283d1c30a607c5deebef52246b1f42f64638f2d0ca30c0",
+      "status": "copied",
+      "product_sha256": "e8745dbe13ba587ee9283d1c30a607c5deebef52246b1f42f64638f2d0ca30c0"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260707000000_add_dish_adjustment/migration.sql",
+      "source_sha256": "c8e48cafe106f9e2607f3f3a133bf49312e967bb095764d2e212a150479600a3",
+      "status": "copied",
+      "product_sha256": "c8e48cafe106f9e2607f3f3a133bf49312e967bb095764d2e212a150479600a3"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260708000100_add_order_item_status/migration.sql",
+      "source_sha256": "115c9063f34befc5cd29e59c516c24b54658c263e94ca5f64a43f0a753e6ffe4",
+      "status": "copied",
+      "product_sha256": "115c9063f34befc5cd29e59c516c24b54658c263e94ca5f64a43f0a753e6ffe4"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260708103000_add_category_order_index/migration.sql",
+      "source_sha256": "14f8339ec779a5a74f0961a59f06305f22a59206b83367ba680a37a92fc4e7b0",
+      "status": "copied",
+      "product_sha256": "14f8339ec779a5a74f0961a59f06305f22a59206b83367ba680a37a92fc4e7b0"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260708151811_remove_menu_item_category_table/migration.sql",
+      "source_sha256": "bf95925dc8a903205135ad4cb7db50cfa694f4d2aa6e0b81f861dbe42fc5d196",
+      "status": "copied",
+      "product_sha256": "bf95925dc8a903205135ad4cb7db50cfa694f4d2aa6e0b81f861dbe42fc5d196"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260709064904_update_order_item_menu_fk/migration.sql",
+      "source_sha256": "898480f126c6e3ba60e00c01a2aa345180dadb1dd796988364d61b9bea2e1245",
+      "status": "copied",
+      "product_sha256": "898480f126c6e3ba60e00c01a2aa345180dadb1dd796988364d61b9bea2e1245"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260709120000_add_manual_order_items/migration.sql",
+      "source_sha256": "4862c47a408dacdfae4c3b291e96c65ed66febd4f6ccbf53716d40fcb0364d71",
+      "status": "copied",
+      "product_sha256": "4862c47a408dacdfae4c3b291e96c65ed66febd4f6ccbf53716d40fcb0364d71"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260709133000_add_manual_order_item_kitchen_flag/migration.sql",
+      "source_sha256": "8a5bae9365b1c85848fd35e4a5bb64211a5f81ab4d21b38de88260852fbacb7e",
+      "status": "copied",
+      "product_sha256": "8a5bae9365b1c85848fd35e4a5bb64211a5f81ab4d21b38de88260852fbacb7e"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260712120000_add_shop_settings_links/migration.sql",
+      "source_sha256": "07d14fb7e09a2721b3e57bd686aec4318934240482a85ef9527efc407c74001d",
+      "status": "copied",
+      "product_sha256": "07d14fb7e09a2721b3e57bd686aec4318934240482a85ef9527efc407c74001d"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260712170000_link_inventory_expenses_to_restocks/migration.sql",
+      "source_sha256": "741fab9651bd3c2f4771fe8c3173b23f3b7142bfa0ed28d8f4323dac655f8f03",
+      "status": "copied",
+      "product_sha256": "741fab9651bd3c2f4771fe8c3173b23f3b7142bfa0ed28d8f4323dac655f8f03"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260713000000_add_customer_menu_indexes/migration.sql",
+      "source_sha256": "ef502e7ef898600cb9454968aa013bc339af29beb9cbf77ff83a819a039a2b35",
+      "status": "copied",
+      "product_sha256": "ef502e7ef898600cb9454968aa013bc339af29beb9cbf77ff83a819a039a2b35"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260713090000_archive_inventory_ingredients/migration.sql",
+      "source_sha256": "978c7340f72df9fcefbc9d0c80520204c6daa2082f03cc41b960ba6e733c6066",
+      "status": "copied",
+      "product_sha256": "978c7340f72df9fcefbc9d0c80520204c6daa2082f03cc41b960ba6e733c6066"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260714000000_add_print_jobs/migration.sql",
+      "source_sha256": "c382ebbeb10c60db0bb81b26241d4151b576c5b0060a685d2e2a12c833129271",
+      "status": "copied",
+      "product_sha256": "c382ebbeb10c60db0bb81b26241d4151b576c5b0060a685d2e2a12c833129271"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260715000000_unique_daily_special_item/migration.sql",
+      "source_sha256": "4e0b956f7aec554f1b802a7ec2449ef3b3600b5b7b27417585f34651c8175e8d",
+      "status": "copied",
+      "product_sha256": "4e0b956f7aec554f1b802a7ec2449ef3b3600b5b7b27417585f34651c8175e8d"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260715085308/migration.sql",
+      "source_sha256": "4d53fe06b189d195c3eb2fbb354ae25d8c0b91f27f7c96338d6ce6ed79d7e77c",
+      "status": "copied",
+      "product_sha256": "4d53fe06b189d195c3eb2fbb354ae25d8c0b91f27f7c96338d6ce6ed79d7e77c"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260724020000_print_claims_order_idempotency/migration.sql",
+      "source_sha256": "e576afdcdaa2b1551b4781d82d31b692e0ad2c7dab26921f545d486cae32308c",
+      "status": "copied",
+      "product_sha256": "e576afdcdaa2b1551b4781d82d31b692e0ad2c7dab26921f545d486cae32308c"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260724090000_ensure_order_idempotency_key/migration.sql",
+      "source_sha256": "b2d54f2fb131853441918512176d00c9aab32c08421f634dbbe7380e83eab502",
+      "status": "copied",
+      "product_sha256": "b2d54f2fb131853441918512176d00c9aab32c08421f634dbbe7380e83eab502"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20260729120000_allow_same_special_item_on_multiple_days/migration.sql",
+      "source_sha256": "449fc90240da3193158894996fa9ec6d691344647fac14898ea9f25dea5c31e3",
+      "status": "copied",
+      "product_sha256": "449fc90240da3193158894996fa9ec6d691344647fac14898ea9f25dea5c31e3"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/20261209120000_public_showcase_prices/migration.sql",
+      "source_sha256": "d14b53eee66c3b57895d1e39fa766b56b312c675479072b77fff0ab39fe566e0",
+      "status": "copied",
+      "product_sha256": "d14b53eee66c3b57895d1e39fa766b56b312c675479072b77fff0ab39fe566e0"
+    },
+    {
+      "path": "backend_pos/prisma/migrations/migration_lock.toml",
+      "source_sha256": "99836963713b4f5b269ad49af0ed3d7b0b2e336115c2f92dc9ac683d139d0900",
+      "status": "copied",
+      "product_sha256": "99836963713b4f5b269ad49af0ed3d7b0b2e336115c2f92dc9ac683d139d0900"
+    },
+    {
+      "path": "backend_pos/prisma/schema.prisma",
+      "source_sha256": "a27f5d69bfbb8dee7be8ee15db6f694c3d587fdda5e10b7409aac7faee13c2e5",
+      "status": "copied",
+      "product_sha256": "a27f5d69bfbb8dee7be8ee15db6f694c3d587fdda5e10b7409aac7faee13c2e5"
+    },
+    {
+      "path": "backend_pos/prisma/seed.ts",
+      "source_sha256": "c8a84107cd44fedce9e3dd2d84c9762665fb19050526b5eb5e059b90ecdc4594",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "4a0dedf3a3ec2b24738e3dc88b3adbed74ba813295b621b94885d442aba6c9e7"
+    },
+    {
+      "path": "backend_pos/prisma/seedMenuItems.ts",
+      "source_sha256": "2a34297a4649ac684629a95e3df3a34bb90ad610f54eacdf4c82891aa1b0dce2",
+      "status": "copied",
+      "product_sha256": "2a34297a4649ac684629a95e3df3a34bb90ad610f54eacdf4c82891aa1b0dce2"
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1778778391344-man-smoking-cigarette-front-building-with-crown-his-head_910054-35327.jpg",
+      "source_sha256": "7f67e33797b339a3e007b6c0d73f9962ea5d933e2e1df7221a71c2c7a53fe418",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1779702061896-1.jpg",
+      "source_sha256": "50e678502b063e13e9fca46bf9e0d6b75c9e8e48719e5964c8f1abcf44751568",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1782376055671-delivery-qr-1-.png",
+      "source_sha256": "5b6ec4e07eb86142d8bfe6a605eb3333432178738c4bba06cf2f349a1a6c5924",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1782376644475-delivery-qr-1-.png",
+      "source_sha256": "5b6ec4e07eb86142d8bfe6a605eb3333432178738c4bba06cf2f349a1a6c5924",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1782376662889-delivery-qr-1-.png",
+      "source_sha256": "5b6ec4e07eb86142d8bfe6a605eb3333432178738c4bba06cf2f349a1a6c5924",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1782580956104-IMG_0618.jpg",
+      "source_sha256": "7863a177a7084d2d70414f3f538041096472b089f88af176d11da9098067dad3",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1782581419645-Screenshot-2023-10-18-at-9-26-44-PM.png",
+      "source_sha256": "fae6c61e83b146bab88d94442fdce0c2632bca6688e940aea02f45aa520abce5",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1782640818618-IMG_8299.jpg",
+      "source_sha256": "f7cf4b8b46b3f6bc99c8461319c0dc6b882dc527d32125641ddae2eaaf4971e9",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1783245137166--.jpg",
+      "source_sha256": "d064f07bc9d37c0260cac344c674509a76f8bed135fab7e62af30bb53405adc3",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/public/uploads/images/1783246178097--.jpg",
+      "source_sha256": "3824a85244c4a23d3fc3389818725166c1cd84263c8112a0524589114be9b268",
+      "status": "excluded",
+      "reason": "Client uploads; new deployments start with empty storage."
+    },
+    {
+      "path": "backend_pos/scripts/admin/resetAdmin.ts",
+      "source_sha256": "96630fe5ced96b4a10dcb0d2a62d12eb00fc4c8b0b7b64971aa3a77ac6b08ec8",
+      "status": "copied",
+      "product_sha256": "96630fe5ced96b4a10dcb0d2a62d12eb00fc4c8b0b7b64971aa3a77ac6b08ec8"
+    },
+    {
+      "path": "backend_pos/scripts/backup-db.ps1",
+      "source_sha256": "619f4f7471f684c0017b9fe8f972e0cfb51794b4b75a160b6012988835fadc41",
+      "status": "copied",
+      "product_sha256": "619f4f7471f684c0017b9fe8f972e0cfb51794b4b75a160b6012988835fadc41"
+    },
+    {
+      "path": "backend_pos/scripts/printing/generateReceiptPreviews.ts",
+      "source_sha256": "1912f67f7968bcd0f93c08a3aea841cf16063591cb0b259ac7ebacef81a718f6",
+      "status": "copied",
+      "product_sha256": "1912f67f7968bcd0f93c08a3aea841cf16063591cb0b259ac7ebacef81a718f6"
+    },
+    {
+      "path": "backend_pos/scripts/printing/receiptFormatter.ts",
+      "source_sha256": "f553285ea3ea76e74642cd81db4dda27661255dc88ed03a5f4122b81227609c2",
+      "status": "copied",
+      "product_sha256": "f553285ea3ea76e74642cd81db4dda27661255dc88ed03a5f4122b81227609c2"
+    },
+    {
+      "path": "backend_pos/scripts/printing/simulatePrinter.ts",
+      "source_sha256": "8ccd9716eb66841b4621d0d0ef1a4f93e3c6894a8f945b07341d514254243dbc",
+      "status": "copied",
+      "product_sha256": "8ccd9716eb66841b4621d0d0ef1a4f93e3c6894a8f945b07341d514254243dbc"
+    },
+    {
+      "path": "backend_pos/scripts/restore-test.ps1",
+      "source_sha256": "3687f237b93d93c7ef466ef462ae5ff35baf3fc8dce7ad52599303320007abc1",
+      "status": "copied",
+      "product_sha256": "3687f237b93d93c7ef466ef462ae5ff35baf3fc8dce7ad52599303320007abc1"
+    },
+    {
+      "path": "backend_pos/scripts/testing/assertSafeTestEnv.ts",
+      "source_sha256": "12378ddef3e1606c49d8182e43ea45befa42098c8eaa39794fb39b677e33912c",
+      "status": "copied",
+      "product_sha256": "12378ddef3e1606c49d8182e43ea45befa42098c8eaa39794fb39b677e33912c"
+    },
+    {
+      "path": "backend_pos/src/app.ts",
+      "source_sha256": "4c25c215cb82648b83d409696ec80a9d3a95a6ff1b61a66009a8e29f87dd577c",
+      "status": "copied",
+      "product_sha256": "4c25c215cb82648b83d409696ec80a9d3a95a6ff1b61a66009a8e29f87dd577c"
+    },
+    {
+      "path": "backend_pos/src/config/env.ts",
+      "source_sha256": "1a4b44afb1027a6dcd8913750c6dcbc6e3ef0bef8dbc310030cc932c23aaa131",
+      "status": "copied",
+      "product_sha256": "1a4b44afb1027a6dcd8913750c6dcbc6e3ef0bef8dbc310030cc932c23aaa131"
+    },
+    {
+      "path": "backend_pos/src/config/prisma.ts",
+      "source_sha256": "932bf7c10b8ea77ceb3e1ac0868e1bde5d507541f14d59b51a97058f4fa34716",
+      "status": "copied",
+      "product_sha256": "932bf7c10b8ea77ceb3e1ac0868e1bde5d507541f14d59b51a97058f4fa34716"
+    },
+    {
+      "path": "backend_pos/src/controllers/addon.controller.ts",
+      "source_sha256": "ef5d8c06a481ff3e1fbbd8c6df79988402d086357b0de2ae738b6da0af590b38",
+      "status": "copied",
+      "product_sha256": "ef5d8c06a481ff3e1fbbd8c6df79988402d086357b0de2ae738b6da0af590b38"
+    },
+    {
+      "path": "backend_pos/src/controllers/auth.controller.ts",
+      "source_sha256": "e4f7373140d3f32ece980d8a76fc05f8a89b0f55bc628fea1edbb986c7dd1072",
+      "status": "copied",
+      "product_sha256": "e4f7373140d3f32ece980d8a76fc05f8a89b0f55bc628fea1edbb986c7dd1072"
+    },
+    {
+      "path": "backend_pos/src/controllers/category.controller.ts",
+      "source_sha256": "939fd9a326543b02f485c54029ee034830cb0e6aa72f01734ec3b0b95153a7d5",
+      "status": "copied",
+      "product_sha256": "939fd9a326543b02f485c54029ee034830cb0e6aa72f01734ec3b0b95153a7d5"
+    },
+    {
+      "path": "backend_pos/src/controllers/customer.controller.ts",
+      "source_sha256": "6b309ca7ba3f2e6ab7d050e4e4152af823239a02d793e945055c34bbc97e9c39",
+      "status": "copied",
+      "product_sha256": "6b309ca7ba3f2e6ab7d050e4e4152af823239a02d793e945055c34bbc97e9c39"
+    },
+    {
+      "path": "backend_pos/src/controllers/dailyMenu.controller.ts",
+      "source_sha256": "c02084db848460587ad6f93598b9cb7e93a14b52b4ce3127375b1095b0910be4",
+      "status": "copied",
+      "product_sha256": "c02084db848460587ad6f93598b9cb7e93a14b52b4ce3127375b1095b0910be4"
+    },
+    {
+      "path": "backend_pos/src/controllers/dailySpecial.controller.ts",
+      "source_sha256": "a28a08142cafc5c1c17b9cb0c1c8b26a494ae2f725c06e9dbe8a293f683bc23c",
+      "status": "copied",
+      "product_sha256": "a28a08142cafc5c1c17b9cb0c1c8b26a494ae2f725c06e9dbe8a293f683bc23c"
+    },
+    {
+      "path": "backend_pos/src/controllers/dashboard.controller.ts",
+      "source_sha256": "ee29d0faa5a573b5345dd40b33d291b3f849962f27fbeff8495f927ce7f616a5",
+      "status": "copied",
+      "product_sha256": "ee29d0faa5a573b5345dd40b33d291b3f849962f27fbeff8495f927ce7f616a5"
+    },
+    {
+      "path": "backend_pos/src/controllers/dishAdjustment.controller.ts",
+      "source_sha256": "43e75da81aa9121b2189965e6503da264ccac254c619cefe33ef49bae887ad3c",
+      "status": "copied",
+      "product_sha256": "43e75da81aa9121b2189965e6503da264ccac254c619cefe33ef49bae887ad3c"
+    },
+    {
+      "path": "backend_pos/src/controllers/expense.controller.ts",
+      "source_sha256": "2e40a45a736584d45b9e505aee90a4cf5da04208a8aa31e13196151b4006f619",
+      "status": "copied",
+      "product_sha256": "2e40a45a736584d45b9e505aee90a4cf5da04208a8aa31e13196151b4006f619"
+    },
+    {
+      "path": "backend_pos/src/controllers/inventory.controller.ts",
+      "source_sha256": "f279cb31633295c4899709b147af6d2430dac82638b22a87143166a0081ea0fc",
+      "status": "copied",
+      "product_sha256": "f279cb31633295c4899709b147af6d2430dac82638b22a87143166a0081ea0fc"
+    },
+    {
+      "path": "backend_pos/src/controllers/menu.controller.ts",
+      "source_sha256": "e5f8fdd0d6ecd7ec34a58e8f56548a902f958b6052ee280f307ef9816f21aad5",
+      "status": "copied",
+      "product_sha256": "e5f8fdd0d6ecd7ec34a58e8f56548a902f958b6052ee280f307ef9816f21aad5"
+    },
+    {
+      "path": "backend_pos/src/controllers/modifier.controller.ts",
+      "source_sha256": "7d2f274d6ebdce3673979c8bc78210603b5f1e373b6767e04d0b33c86ddb9d01",
+      "status": "copied",
+      "product_sha256": "7d2f274d6ebdce3673979c8bc78210603b5f1e373b6767e04d0b33c86ddb9d01"
+    },
+    {
+      "path": "backend_pos/src/controllers/order.controller.ts",
+      "source_sha256": "b8960718f35bb6baacd3db837d9bb1a76e3d57faa7012d5bef549326882fe504",
+      "status": "copied",
+      "product_sha256": "b8960718f35bb6baacd3db837d9bb1a76e3d57faa7012d5bef549326882fe504"
+    },
+    {
+      "path": "backend_pos/src/controllers/payment.controller.ts",
+      "source_sha256": "a92cdd073b7dc67416fd3d3a842ff20137697bddc02fa71491a75eb21d127c99",
+      "status": "copied",
+      "product_sha256": "a92cdd073b7dc67416fd3d3a842ff20137697bddc02fa71491a75eb21d127c99"
+    },
+    {
+      "path": "backend_pos/src/controllers/printJob.controller.ts",
+      "source_sha256": "8753c8ad7c7ac3eb6f94dc64766ae987cee6feaaeab8a4a2ba3589ff450c3a7d",
+      "status": "copied",
+      "product_sha256": "8753c8ad7c7ac3eb6f94dc64766ae987cee6feaaeab8a4a2ba3589ff450c3a7d"
+    },
+    {
+      "path": "backend_pos/src/controllers/printer.controller.ts",
+      "source_sha256": "fbe8880531bba701df4bb363b1b5fdf0cfa9aea748ed1f4906c860a0639ee072",
+      "status": "copied",
+      "product_sha256": "fbe8880531bba701df4bb363b1b5fdf0cfa9aea748ed1f4906c860a0639ee072"
+    },
+    {
+      "path": "backend_pos/src/controllers/qr.controller.ts",
+      "source_sha256": "e29fca8eda19aecd010df00ca9f80938c9053be141e0c88d637f9e020838fdfc",
+      "status": "copied",
+      "product_sha256": "e29fca8eda19aecd010df00ca9f80938c9053be141e0c88d637f9e020838fdfc"
+    },
+    {
+      "path": "backend_pos/src/controllers/recipe.controller.ts",
+      "source_sha256": "e70178d29cd51f5aabf6f55411bbeaac88a6b52ecf2e2fc6692b5997a7f376e1",
+      "status": "copied",
+      "product_sha256": "e70178d29cd51f5aabf6f55411bbeaac88a6b52ecf2e2fc6692b5997a7f376e1"
+    },
+    {
+      "path": "backend_pos/src/controllers/report.controller.ts",
+      "source_sha256": "474ef9914c3dd600a24d992f2cc46909aa3fb8170d9839eb2c4db6270f349dfb",
+      "status": "copied",
+      "product_sha256": "474ef9914c3dd600a24d992f2cc46909aa3fb8170d9839eb2c4db6270f349dfb"
+    },
+    {
+      "path": "backend_pos/src/controllers/settings.controller.ts",
+      "source_sha256": "a9108eb4105d70bdcd834612290101f27bd408a01f238f667313a8c03f1f09ad",
+      "status": "copied",
+      "product_sha256": "a9108eb4105d70bdcd834612290101f27bd408a01f238f667313a8c03f1f09ad"
+    },
+    {
+      "path": "backend_pos/src/controllers/table.controller.ts",
+      "source_sha256": "9fd1beaeb2d9d1c10b46abeda9ec1f4bd2d6f7cc9ab4fb016874c59020e7c295",
+      "status": "copied",
+      "product_sha256": "9fd1beaeb2d9d1c10b46abeda9ec1f4bd2d6f7cc9ab4fb016874c59020e7c295"
+    },
+    {
+      "path": "backend_pos/src/controllers/upload.controller.ts",
+      "source_sha256": "2dee5845f1ab9fbe0f017a93af10f84a695eb9f3c97b5ec9da3a2c30bd77bb32",
+      "status": "copied",
+      "product_sha256": "2dee5845f1ab9fbe0f017a93af10f84a695eb9f3c97b5ec9da3a2c30bd77bb32"
+    },
+    {
+      "path": "backend_pos/src/middleware/auth.middleware.ts",
+      "source_sha256": "d8d34c07bd5fdb648736f754a1de8cf61c0380f7d21e71c425f89e97793092bc",
+      "status": "copied",
+      "product_sha256": "d8d34c07bd5fdb648736f754a1de8cf61c0380f7d21e71c425f89e97793092bc"
+    },
+    {
+      "path": "backend_pos/src/middleware/error.middleware.ts",
+      "source_sha256": "98cc7d62d4171d85468d3554c0d309231e50c30056e88a0fc1b246f8d5b91b1c",
+      "status": "copied",
+      "product_sha256": "98cc7d62d4171d85468d3554c0d309231e50c30056e88a0fc1b246f8d5b91b1c"
+    },
+    {
+      "path": "backend_pos/src/middleware/upload.middleware.ts",
+      "source_sha256": "e9d6bf05ad87d5fd6f13e73bfc07f986f00e06816f2924fee5cfd9ee5560c9ef",
+      "status": "copied",
+      "product_sha256": "e9d6bf05ad87d5fd6f13e73bfc07f986f00e06816f2924fee5cfd9ee5560c9ef"
+    },
+    {
+      "path": "backend_pos/src/middleware/validate.middleware.ts",
+      "source_sha256": "dc45e5061fa87e9b3b18e817b79e4e795c1292f042482a8fdf03ddd32c9cff56",
+      "status": "copied",
+      "product_sha256": "dc45e5061fa87e9b3b18e817b79e4e795c1292f042482a8fdf03ddd32c9cff56"
+    },
+    {
+      "path": "backend_pos/src/routes/addon.routes.ts",
+      "source_sha256": "204b161b883ee5fdd359a554c89528fbe053484a8ad695b412c740cf3668283e",
+      "status": "copied",
+      "product_sha256": "204b161b883ee5fdd359a554c89528fbe053484a8ad695b412c740cf3668283e"
+    },
+    {
+      "path": "backend_pos/src/routes/auth.routes.ts",
+      "source_sha256": "ae5c9110bccf0d39a96348b9f474a3ee6237e56ac3ae7778f5c822eb6507a859",
+      "status": "copied",
+      "product_sha256": "ae5c9110bccf0d39a96348b9f474a3ee6237e56ac3ae7778f5c822eb6507a859"
+    },
+    {
+      "path": "backend_pos/src/routes/category.routes.ts",
+      "source_sha256": "205d6d6035287e72b229df889be8f41ca00cf11c4f3f6d6b4d01bc69009178a3",
+      "status": "copied",
+      "product_sha256": "205d6d6035287e72b229df889be8f41ca00cf11c4f3f6d6b4d01bc69009178a3"
+    },
+    {
+      "path": "backend_pos/src/routes/customer.routes.ts",
+      "source_sha256": "6c0345f7618cdcb8a0440b8e59522c9039b515fa292f6befb3a3f14d58effaea",
+      "status": "copied",
+      "product_sha256": "6c0345f7618cdcb8a0440b8e59522c9039b515fa292f6befb3a3f14d58effaea"
+    },
+    {
+      "path": "backend_pos/src/routes/dailyMenu.routes.ts",
+      "source_sha256": "55bb0bcf64aa6aa5fc4c3c351dcce574a03a84b5218a7efc7c8b3d6bb00363f9",
+      "status": "copied",
+      "product_sha256": "55bb0bcf64aa6aa5fc4c3c351dcce574a03a84b5218a7efc7c8b3d6bb00363f9"
+    },
+    {
+      "path": "backend_pos/src/routes/dailySpecial.routes.ts",
+      "source_sha256": "3a4d61d527185e677f353cdcb2a3ac47e782d67ccaff84632b3815fa1ac587db",
+      "status": "copied",
+      "product_sha256": "3a4d61d527185e677f353cdcb2a3ac47e782d67ccaff84632b3815fa1ac587db"
+    },
+    {
+      "path": "backend_pos/src/routes/dashboard.routes.ts",
+      "source_sha256": "e7af25a14bcc8487cc4e29bc04c3f7e75d91a92ef4a5c75505f07a2be85a094d",
+      "status": "copied",
+      "product_sha256": "e7af25a14bcc8487cc4e29bc04c3f7e75d91a92ef4a5c75505f07a2be85a094d"
+    },
+    {
+      "path": "backend_pos/src/routes/dishAdjustment.routes.ts",
+      "source_sha256": "30def628e4f99177e249e9f277933813f613b79130afdef58d94d0813f2022ef",
+      "status": "copied",
+      "product_sha256": "30def628e4f99177e249e9f277933813f613b79130afdef58d94d0813f2022ef"
+    },
+    {
+      "path": "backend_pos/src/routes/expense.routes.ts",
+      "source_sha256": "3220454c42bcb0a2d359f3db75eb86b56dc8a463bb47482a6a45398e4ee60079",
+      "status": "copied",
+      "product_sha256": "3220454c42bcb0a2d359f3db75eb86b56dc8a463bb47482a6a45398e4ee60079"
+    },
+    {
+      "path": "backend_pos/src/routes/index.ts",
+      "source_sha256": "c13a545a6bca71d00730db390fc4bddb51ad0f705748af66fab1cca4fe79c8fd",
+      "status": "copied",
+      "product_sha256": "c13a545a6bca71d00730db390fc4bddb51ad0f705748af66fab1cca4fe79c8fd"
+    },
+    {
+      "path": "backend_pos/src/routes/inventory.routes.ts",
+      "source_sha256": "e93f79a6f8034ccf33970f62fa37c87423ef0f827c0a2f45a90f244b2297198b",
+      "status": "copied",
+      "product_sha256": "e93f79a6f8034ccf33970f62fa37c87423ef0f827c0a2f45a90f244b2297198b"
+    },
+    {
+      "path": "backend_pos/src/routes/menu.routes.ts",
+      "source_sha256": "36e4c6b54733cd6dc5fb36b4a8b74215e73af9eb94b970cff43023796a6917fb",
+      "status": "copied",
+      "product_sha256": "36e4c6b54733cd6dc5fb36b4a8b74215e73af9eb94b970cff43023796a6917fb"
+    },
+    {
+      "path": "backend_pos/src/routes/modifier.routes.ts",
+      "source_sha256": "1a434b553ac38970957a9a9a910c2a370872246856c177acf2f029f56e20a0e7",
+      "status": "copied",
+      "product_sha256": "1a434b553ac38970957a9a9a910c2a370872246856c177acf2f029f56e20a0e7"
+    },
+    {
+      "path": "backend_pos/src/routes/order.routes.ts",
+      "source_sha256": "e8544a5848eebdd7c02e4814a19fdb3557192d2c2f816c44576d3d467528532a",
+      "status": "copied",
+      "product_sha256": "e8544a5848eebdd7c02e4814a19fdb3557192d2c2f816c44576d3d467528532a"
+    },
+    {
+      "path": "backend_pos/src/routes/payment.routes.ts",
+      "source_sha256": "a5a21b291b74fb2a900cde1287f96a81950f99ec4691c79863a5a0dccde25347",
+      "status": "copied",
+      "product_sha256": "a5a21b291b74fb2a900cde1287f96a81950f99ec4691c79863a5a0dccde25347"
+    },
+    {
+      "path": "backend_pos/src/routes/printJob.routes.ts",
+      "source_sha256": "64f07d26caf71f4012aafe6114d56d4c94b34a0ca24ae76daa5804cecfe1e126",
+      "status": "copied",
+      "product_sha256": "64f07d26caf71f4012aafe6114d56d4c94b34a0ca24ae76daa5804cecfe1e126"
+    },
+    {
+      "path": "backend_pos/src/routes/printer.routes.ts",
+      "source_sha256": "c7d9d157860f26651bac0ad74c3f42e436731b6050163350634b8605caae081d",
+      "status": "copied",
+      "product_sha256": "c7d9d157860f26651bac0ad74c3f42e436731b6050163350634b8605caae081d"
+    },
+    {
+      "path": "backend_pos/src/routes/qr.routes.ts",
+      "source_sha256": "379d7af0c06788ee64012f4b71d2800db5da8b46a5838ee6b42fedfae6acc937",
+      "status": "copied",
+      "product_sha256": "379d7af0c06788ee64012f4b71d2800db5da8b46a5838ee6b42fedfae6acc937"
+    },
+    {
+      "path": "backend_pos/src/routes/recipe.routes.ts",
+      "source_sha256": "1c01b33914a6a6b757d49076fc32065343fed459f85c6f2df5bfc2a7e6d3fd3e",
+      "status": "copied",
+      "product_sha256": "1c01b33914a6a6b757d49076fc32065343fed459f85c6f2df5bfc2a7e6d3fd3e"
+    },
+    {
+      "path": "backend_pos/src/routes/report.routes.ts",
+      "source_sha256": "85daf345d95a78c52d3b51c204e3c247cf853333f89ff4ec85d743ffa376315f",
+      "status": "copied",
+      "product_sha256": "85daf345d95a78c52d3b51c204e3c247cf853333f89ff4ec85d743ffa376315f"
+    },
+    {
+      "path": "backend_pos/src/routes/settings.routes.ts",
+      "source_sha256": "1d6e612466e903baa424c66961e13884efaf42c9d107b28600d1f13424c09e9f",
+      "status": "copied",
+      "product_sha256": "1d6e612466e903baa424c66961e13884efaf42c9d107b28600d1f13424c09e9f"
+    },
+    {
+      "path": "backend_pos/src/routes/table.routes.ts",
+      "source_sha256": "2aa5938d003ebd6e406207255363331399d3d4500010c83128c12b608d59c33a",
+      "status": "copied",
+      "product_sha256": "2aa5938d003ebd6e406207255363331399d3d4500010c83128c12b608d59c33a"
+    },
+    {
+      "path": "backend_pos/src/routes/upload.routes.ts",
+      "source_sha256": "78a6855eb86988b5e1fcd53cbe349ca3104304f0a3659eeb1b86c3580712a994",
+      "status": "copied",
+      "product_sha256": "78a6855eb86988b5e1fcd53cbe349ca3104304f0a3659eeb1b86c3580712a994"
+    },
+    {
+      "path": "backend_pos/src/server.ts",
+      "source_sha256": "0a3c9a2a4fe4fbef99d0c4b8b22a9837a5a37b7c730ebf6d6924eec13326b0c8",
+      "status": "copied",
+      "product_sha256": "0a3c9a2a4fe4fbef99d0c4b8b22a9837a5a37b7c730ebf6d6924eec13326b0c8"
+    },
+    {
+      "path": "backend_pos/src/services/addon.service.ts",
+      "source_sha256": "f59860bb1d805c9c6d9e3cc4c13a24ea019eab973ea501cbba9890abdfaaf674",
+      "status": "copied",
+      "product_sha256": "f59860bb1d805c9c6d9e3cc4c13a24ea019eab973ea501cbba9890abdfaaf674"
+    },
+    {
+      "path": "backend_pos/src/services/auditLog.service.ts",
+      "source_sha256": "c473bcbb69f45302707e2618469a6334c52bf0b70b5fb9ab3bbad7e45a07b26a",
+      "status": "copied",
+      "product_sha256": "c473bcbb69f45302707e2618469a6334c52bf0b70b5fb9ab3bbad7e45a07b26a"
+    },
+    {
+      "path": "backend_pos/src/services/auth.service.ts",
+      "source_sha256": "07f0179179419d3bb5d6fd5e3da7eb0d3555d089e0c91966b08d19b09d655226",
+      "status": "copied",
+      "product_sha256": "07f0179179419d3bb5d6fd5e3da7eb0d3555d089e0c91966b08d19b09d655226"
+    },
+    {
+      "path": "backend_pos/src/services/category.service.ts",
+      "source_sha256": "36aee3e6b1e739663c76f83e4f48597704917271fd22554ed7782a2d9d398a6c",
+      "status": "copied",
+      "product_sha256": "36aee3e6b1e739663c76f83e4f48597704917271fd22554ed7782a2d9d398a6c"
+    },
+    {
+      "path": "backend_pos/src/services/customerMenu.service.ts",
+      "source_sha256": "5919a7591a57fb504421f2fefe452c3f6a25ddc60bd0a407a1240ec5ba21f30b",
+      "status": "copied",
+      "product_sha256": "5919a7591a57fb504421f2fefe452c3f6a25ddc60bd0a407a1240ec5ba21f30b"
+    },
+    {
+      "path": "backend_pos/src/services/customerMenuCache.service.ts",
+      "source_sha256": "4b1ca32563f3fad7362f0a9965332a09f81a9e2c89d0b6779ca92df9c3192860",
+      "status": "copied",
+      "product_sha256": "4b1ca32563f3fad7362f0a9965332a09f81a9e2c89d0b6779ca92df9c3192860"
+    },
+    {
+      "path": "backend_pos/src/services/dailyMenu.service.ts",
+      "source_sha256": "cc97a7a2261851703eeafc27bb78ac6dd8fd02c5635a80309c93d6e9a24b56bc",
+      "status": "copied",
+      "product_sha256": "cc97a7a2261851703eeafc27bb78ac6dd8fd02c5635a80309c93d6e9a24b56bc"
+    },
+    {
+      "path": "backend_pos/src/services/dailySpecial.service.ts",
+      "source_sha256": "07c48214f8706f37811af16aad720673ddd8b9a991548484658e11d167743fd4",
+      "status": "copied",
+      "product_sha256": "07c48214f8706f37811af16aad720673ddd8b9a991548484658e11d167743fd4"
+    },
+    {
+      "path": "backend_pos/src/services/dashboard.service.ts",
+      "source_sha256": "a14c068e18c40eb7d3abedf12c13402e3890426b58fb1f0877dd3d5d20f2de06",
+      "status": "copied",
+      "product_sha256": "a14c068e18c40eb7d3abedf12c13402e3890426b58fb1f0877dd3d5d20f2de06"
+    },
+    {
+      "path": "backend_pos/src/services/dashboardCache.service.ts",
+      "source_sha256": "af0b61295d5480ff6dab4eb498c88bf499396a43d97afe3d71d8fd8790be4aa8",
+      "status": "copied",
+      "product_sha256": "af0b61295d5480ff6dab4eb498c88bf499396a43d97afe3d71d8fd8790be4aa8"
+    },
+    {
+      "path": "backend_pos/src/services/dishAdjustment.service.ts",
+      "source_sha256": "32143d3d5df64ab7434009110066267e3edbf7c4bff1402aeaafb3cd89972fe1",
+      "status": "copied",
+      "product_sha256": "32143d3d5df64ab7434009110066267e3edbf7c4bff1402aeaafb3cd89972fe1"
+    },
+    {
+      "path": "backend_pos/src/services/expense.service.ts",
+      "source_sha256": "c4293809128c5185fe9c50b1d4c990559fceb3a80090ae456ecd4acc63a15958",
+      "status": "copied",
+      "product_sha256": "c4293809128c5185fe9c50b1d4c990559fceb3a80090ae456ecd4acc63a15958"
+    },
+    {
+      "path": "backend_pos/src/services/inventory.service.ts",
+      "source_sha256": "db82c51b17c3c0644d719c3533f43805a55493a641e2ce6dc9d922340df3568c",
+      "status": "copied",
+      "product_sha256": "db82c51b17c3c0644d719c3533f43805a55493a641e2ce6dc9d922340df3568c"
+    },
+    {
+      "path": "backend_pos/src/services/inventoryBatch.service.ts",
+      "source_sha256": "7af95555eae7780496663663556b7be4e88b4fdc9e444130a6dc00fd554efc7c",
+      "status": "copied",
+      "product_sha256": "7af95555eae7780496663663556b7be4e88b4fdc9e444130a6dc00fd554efc7c"
+    },
+    {
+      "path": "backend_pos/src/services/kitchenReprint.service.ts",
+      "source_sha256": "3c498c2a0c78051b662a2e25f6b6c6b31466fee7e099cf925ac2864a87610229",
+      "status": "copied",
+      "product_sha256": "3c498c2a0c78051b662a2e25f6b6c6b31466fee7e099cf925ac2864a87610229"
+    },
+    {
+      "path": "backend_pos/src/services/menu.service.ts",
+      "source_sha256": "c43a6bfcaa9530b876aa5bbe781f2de33051e95fb7a2b7b8100d47eac2f3bbee",
+      "status": "copied",
+      "product_sha256": "c43a6bfcaa9530b876aa5bbe781f2de33051e95fb7a2b7b8100d47eac2f3bbee"
+    },
+    {
+      "path": "backend_pos/src/services/modifier.service.ts",
+      "source_sha256": "a128e1df93884ddf282beb2970df007a63cacd2edcc073a0cdd7fa021a17444e",
+      "status": "copied",
+      "product_sha256": "a128e1df93884ddf282beb2970df007a63cacd2edcc073a0cdd7fa021a17444e"
+    },
+    {
+      "path": "backend_pos/src/services/order.service.ts",
+      "source_sha256": "c588dff18d2297fa835bd68ccca4056e0929716db40afd8ceb2cfc11ce01700a",
+      "status": "copied",
+      "product_sha256": "c588dff18d2297fa835bd68ccca4056e0929716db40afd8ceb2cfc11ce01700a"
+    },
+    {
+      "path": "backend_pos/src/services/orderCalculation.service.ts",
+      "source_sha256": "d27f01b1de97df18ea683b45eecc1733dbe0ab4743121e4fa24667430564590b",
+      "status": "copied",
+      "product_sha256": "d27f01b1de97df18ea683b45eecc1733dbe0ab4743121e4fa24667430564590b"
+    },
+    {
+      "path": "backend_pos/src/services/orderNumber.service.ts",
+      "source_sha256": "583da232a7ef93c619b226fa567a33c9990c2737c78a7d0dd02d681b9c510607",
+      "status": "copied",
+      "product_sha256": "583da232a7ef93c619b226fa567a33c9990c2737c78a7d0dd02d681b9c510607"
+    },
+    {
+      "path": "backend_pos/src/services/orderValidation.service.ts",
+      "source_sha256": "08b95a9cca9b84ca4698a1b8d0248eaf894be99114029160e6d37c00fc9a80af",
+      "status": "copied",
+      "product_sha256": "08b95a9cca9b84ca4698a1b8d0248eaf894be99114029160e6d37c00fc9a80af"
+    },
+    {
+      "path": "backend_pos/src/services/payment.service.ts",
+      "source_sha256": "4ac5cfb212b97fc7c3088f8558f2119924f58208cd180731f4cff8590dd3b613",
+      "status": "copied",
+      "product_sha256": "4ac5cfb212b97fc7c3088f8558f2119924f58208cd180731f4cff8590dd3b613"
+    },
+    {
+      "path": "backend_pos/src/services/printJob.service.ts",
+      "source_sha256": "c4f283b0b676f16c2379c2a15e468ca1ea539b85ccb2cda0eeea8ebbf52597c1",
+      "status": "copied",
+      "product_sha256": "c4f283b0b676f16c2379c2a15e468ca1ea539b85ccb2cda0eeea8ebbf52597c1"
+    },
+    {
+      "path": "backend_pos/src/services/printJobState.ts",
+      "source_sha256": "1eeee30fe675400c0217eb48079d70e1b78f43720c4332ada96b44ce3abcdcc4",
+      "status": "copied",
+      "product_sha256": "1eeee30fe675400c0217eb48079d70e1b78f43720c4332ada96b44ce3abcdcc4"
+    },
+    {
+      "path": "backend_pos/src/services/printer.service.ts",
+      "source_sha256": "17a2331910c8d734b12b50f9282ced47a6e3835e3b39f2716016f59a545de71c",
+      "status": "copied",
+      "product_sha256": "17a2331910c8d734b12b50f9282ced47a6e3835e3b39f2716016f59a545de71c"
+    },
+    {
+      "path": "backend_pos/src/services/qr.service.ts",
+      "source_sha256": "5e63094fc0d34ad767e8ae9a02345f700adf7a0190bc2064122c9e2ec619fc11",
+      "status": "copied",
+      "product_sha256": "5e63094fc0d34ad767e8ae9a02345f700adf7a0190bc2064122c9e2ec619fc11"
+    },
+    {
+      "path": "backend_pos/src/services/recipe.service.ts",
+      "source_sha256": "b88bc6c2d654d5d10ba1ad9e1154d6562ebd2bea2bfb9119368975d4fce190c2",
+      "status": "copied",
+      "product_sha256": "b88bc6c2d654d5d10ba1ad9e1154d6562ebd2bea2bfb9119368975d4fce190c2"
+    },
+    {
+      "path": "backend_pos/src/services/report.service.ts",
+      "source_sha256": "b2a6626d1604c67b188539b104f798e101d25b4643abe6f8e56ca8ff6709e1d8",
+      "status": "copied",
+      "product_sha256": "b2a6626d1604c67b188539b104f798e101d25b4643abe6f8e56ca8ff6709e1d8"
+    },
+    {
+      "path": "backend_pos/src/services/settings.service.ts",
+      "source_sha256": "036ff4f9a8eb7c9e6ee6605523e1a092f949f8f8d159a5afe428113b8ab410f4",
+      "status": "copied",
+      "product_sha256": "036ff4f9a8eb7c9e6ee6605523e1a092f949f8f8d159a5afe428113b8ab410f4"
+    },
+    {
+      "path": "backend_pos/src/services/table.service.ts",
+      "source_sha256": "a6a47d275e8340683dc999502196fd8ce2f90df28b68717e765c8fbc97520e69",
+      "status": "copied",
+      "product_sha256": "a6a47d275e8340683dc999502196fd8ce2f90df28b68717e765c8fbc97520e69"
+    },
+    {
+      "path": "backend_pos/src/socket.ts",
+      "source_sha256": "47f587456b53299ad4c74f70dde5ebff8c57728777c1ce997fbf4af95cf65d71",
+      "status": "copied",
+      "product_sha256": "47f587456b53299ad4c74f70dde5ebff8c57728777c1ce997fbf4af95cf65d71"
+    },
+    {
+      "path": "backend_pos/src/types/express.d.ts",
+      "source_sha256": "c14f64e21330d6015af78ef0ea99b69c9a9441247c074843803652617a73e6c6",
+      "status": "copied",
+      "product_sha256": "c14f64e21330d6015af78ef0ea99b69c9a9441247c074843803652617a73e6c6"
+    },
+    {
+      "path": "backend_pos/src/utils/errors.ts",
+      "source_sha256": "8698b57edb93ab84c1fb08f8d03fd4a79713b98ff7f29b6ac407c66741f11cf2",
+      "status": "copied",
+      "product_sha256": "8698b57edb93ab84c1fb08f8d03fd4a79713b98ff7f29b6ac407c66741f11cf2"
+    },
+    {
+      "path": "backend_pos/src/utils/file.ts",
+      "source_sha256": "636019fa3b5ac0830dc734efcf348cfd7e12c2c9306e1e68d1de2273a8667d5f",
+      "status": "copied",
+      "product_sha256": "636019fa3b5ac0830dc734efcf348cfd7e12c2c9306e1e68d1de2273a8667d5f"
+    },
+    {
+      "path": "backend_pos/src/utils/jwt.ts",
+      "source_sha256": "344822cc8832f92709c44ba7bdeb2c8db4b4a537602c330434a1689f94097076",
+      "status": "copied",
+      "product_sha256": "344822cc8832f92709c44ba7bdeb2c8db4b4a537602c330434a1689f94097076"
+    },
+    {
+      "path": "backend_pos/src/utils/password.ts",
+      "source_sha256": "ad55448384048fed80eab2cc16d261583867adf142c06ccbd267ad13df3d890b",
+      "status": "copied",
+      "product_sha256": "ad55448384048fed80eab2cc16d261583867adf142c06ccbd267ad13df3d890b"
+    },
+    {
+      "path": "backend_pos/src/utils/response.ts",
+      "source_sha256": "cb653b28de19bf06b9e34e34d73f6b08b92240c2df466bb27221623d2f09b565",
+      "status": "copied",
+      "product_sha256": "cb653b28de19bf06b9e34e34d73f6b08b92240c2df466bb27221623d2f09b565"
+    },
+    {
+      "path": "backend_pos/src/utils/tableAvailability.ts",
+      "source_sha256": "e208d1b7896ecde10949a9c17b689b32edfe9f981a81fdce6cbc5623fdd626b4",
+      "status": "copied",
+      "product_sha256": "e208d1b7896ecde10949a9c17b689b32edfe9f981a81fdce6cbc5623fdd626b4"
+    },
+    {
+      "path": "backend_pos/src/validators/addon.validator.ts",
+      "source_sha256": "1b55662140a7fabcf24a020d890ff579d767e8a758e96d93bbb4527d329edafb",
+      "status": "copied",
+      "product_sha256": "1b55662140a7fabcf24a020d890ff579d767e8a758e96d93bbb4527d329edafb"
+    },
+    {
+      "path": "backend_pos/src/validators/auth.validator.ts",
+      "source_sha256": "55bee47a730635008112556707c057c07830799c6282c3de34962c3d91736a7a",
+      "status": "copied",
+      "product_sha256": "55bee47a730635008112556707c057c07830799c6282c3de34962c3d91736a7a"
+    },
+    {
+      "path": "backend_pos/src/validators/category.validator.ts",
+      "source_sha256": "d7c2b8134eaf2ea552c7abe9bcf2d4972926bb004747f7376f111b1f0a326095",
+      "status": "copied",
+      "product_sha256": "d7c2b8134eaf2ea552c7abe9bcf2d4972926bb004747f7376f111b1f0a326095"
+    },
+    {
+      "path": "backend_pos/src/validators/dailyMenu.validator.ts",
+      "source_sha256": "19417f94db97afb1bd6a7d7e236be74785fcfd8c18b731c1e9eb2ff621025ae5",
+      "status": "copied",
+      "product_sha256": "19417f94db97afb1bd6a7d7e236be74785fcfd8c18b731c1e9eb2ff621025ae5"
+    },
+    {
+      "path": "backend_pos/src/validators/dailySpecial.validator.ts",
+      "source_sha256": "8459657e22d796baef973f2d022aa664fb847dab39b085730593f68f937e5b5b",
+      "status": "copied",
+      "product_sha256": "8459657e22d796baef973f2d022aa664fb847dab39b085730593f68f937e5b5b"
+    },
+    {
+      "path": "backend_pos/src/validators/menu.validator.ts",
+      "source_sha256": "deef0c2f5e7842e80b12e3a6a4e0b9f35468535db52adebe96b301d02c339e3c",
+      "status": "copied",
+      "product_sha256": "deef0c2f5e7842e80b12e3a6a4e0b9f35468535db52adebe96b301d02c339e3c"
+    },
+    {
+      "path": "backend_pos/src/validators/modifier.validator.ts",
+      "source_sha256": "a10fc9658cb485a1926f13bd50d26d2ee1c1d3a3958767780effa4c38b24952d",
+      "status": "copied",
+      "product_sha256": "a10fc9658cb485a1926f13bd50d26d2ee1c1d3a3958767780effa4c38b24952d"
+    },
+    {
+      "path": "backend_pos/src/validators/order.validator.ts",
+      "source_sha256": "eb8e0140d70f92177682b038886fd1e5cdc059016b31dc4081096d59981995d7",
+      "status": "copied",
+      "product_sha256": "eb8e0140d70f92177682b038886fd1e5cdc059016b31dc4081096d59981995d7"
+    },
+    {
+      "path": "backend_pos/src/validators/payment.validator.ts",
+      "source_sha256": "87566a5b452c4a6b4d3c989eb5a24ec2cb4145fad85ad724f1ed52a699a1b218",
+      "status": "copied",
+      "product_sha256": "87566a5b452c4a6b4d3c989eb5a24ec2cb4145fad85ad724f1ed52a699a1b218"
+    },
+    {
+      "path": "backend_pos/src/validators/printJob.validator.ts",
+      "source_sha256": "7ccda98442eb303744b5dd322350f1f42cdf3d54916348f3ceccfe38be44e19c",
+      "status": "copied",
+      "product_sha256": "7ccda98442eb303744b5dd322350f1f42cdf3d54916348f3ceccfe38be44e19c"
+    },
+    {
+      "path": "backend_pos/src/validators/printer.validator.ts",
+      "source_sha256": "9c85d0219b20324f56d4ec9cecf07106507e719dd8361ebf37b70b9de7e8e6d1",
+      "status": "copied",
+      "product_sha256": "9c85d0219b20324f56d4ec9cecf07106507e719dd8361ebf37b70b9de7e8e6d1"
+    },
+    {
+      "path": "backend_pos/src/validators/settings.validator.ts",
+      "source_sha256": "2ab380f5bd3d73a8448244c19e0ac9947507ee5443ea9a6556899a2ff2adaf0a",
+      "status": "copied",
+      "product_sha256": "2ab380f5bd3d73a8448244c19e0ac9947507ee5443ea9a6556899a2ff2adaf0a"
+    },
+    {
+      "path": "backend_pos/test-api.js",
+      "source_sha256": "fc9c91bf12962610676b6572aca2625812cf96ace64833aa971815f8b3fb365a",
+      "status": "excluded",
+      "reason": "Ad hoc database inspection script logs user and order records."
+    },
+    {
+      "path": "backend_pos/tests/api/atomicPayment.test.ts",
+      "source_sha256": "1a6a4822171a1e0dc3a3752bd15c526129063a69522b7be525d1dc2ff54eabdb",
+      "status": "copied",
+      "product_sha256": "1a6a4822171a1e0dc3a3752bd15c526129063a69522b7be525d1dc2ff54eabdb"
+    },
+    {
+      "path": "backend_pos/tests/api/concurrencySafety.test.ts",
+      "source_sha256": "66d816033a83d15bd0ec512dba29ad00dceb50cc1158fe2052ae2446967dd75e",
+      "status": "copied",
+      "product_sha256": "66d816033a83d15bd0ec512dba29ad00dceb50cc1158fe2052ae2446967dd75e"
+    },
+    {
+      "path": "backend_pos/tests/api/customerTableAssociation.test.ts",
+      "source_sha256": "87db1afaea2ad19f8fd7a09de2d30515ee27c1cb87d77cf7d33629b5dc0e617a",
+      "status": "copied",
+      "product_sha256": "87db1afaea2ad19f8fd7a09de2d30515ee27c1cb87d77cf7d33629b5dc0e617a"
+    },
+    {
+      "path": "backend_pos/tests/api/dashboardService.test.ts",
+      "source_sha256": "00091d401065d54359db44b7b12698839ff13e17a21e76e5d8e245072be6ca35",
+      "status": "copied",
+      "product_sha256": "00091d401065d54359db44b7b12698839ff13e17a21e76e5d8e245072be6ca35"
+    },
+    {
+      "path": "backend_pos/tests/api/healthAndAuth.test.ts",
+      "source_sha256": "f786b90e3c8ca8070c101a535dba1ce48453a68a588709ed647480f4675029d1",
+      "status": "copied",
+      "product_sha256": "f786b90e3c8ca8070c101a535dba1ce48453a68a588709ed647480f4675029d1"
+    },
+    {
+      "path": "backend_pos/tests/api/kitchenReprint.test.ts",
+      "source_sha256": "820247d5ca48c0d3b0290f4223c83066ee7239d567802deae678f1ed10ecaa4d",
+      "status": "copied",
+      "product_sha256": "820247d5ca48c0d3b0290f4223c83066ee7239d567802deae678f1ed10ecaa4d"
+    },
+    {
+      "path": "backend_pos/tests/api/kitchenReprintCompatibility.test.ts",
+      "source_sha256": "d789b93fe922a97afccae965ada14867cf6e661cf678be21573fa0057fbfd7ee",
+      "status": "copied",
+      "product_sha256": "d789b93fe922a97afccae965ada14867cf6e661cf678be21573fa0057fbfd7ee"
+    },
+    {
+      "path": "backend_pos/tests/api/reportService.test.ts",
+      "source_sha256": "e58c7c7e750f87f825da3df48facf92e2abb688bc4b8a975a54869d2758b760d",
+      "status": "copied",
+      "product_sha256": "e58c7c7e750f87f825da3df48facf92e2abb688bc4b8a975a54869d2758b760d"
+    },
+    {
+      "path": "backend_pos/tests/api/securityAuthorization.test.ts",
+      "source_sha256": "dd6767936b5d043b80256e7dfe8552edfd550835e00bb383427455be22a3380e",
+      "status": "copied",
+      "product_sha256": "dd6767936b5d043b80256e7dfe8552edfd550835e00bb383427455be22a3380e"
+    },
+    {
+      "path": "backend_pos/tests/helpers/httpTestServer.ts",
+      "source_sha256": "d0726b273576edcf736ead499f9d5d9daac7c197d0bdac9ce6a5f8edb31478a2",
+      "status": "copied",
+      "product_sha256": "d0726b273576edcf736ead499f9d5d9daac7c197d0bdac9ce6a5f8edb31478a2"
+    },
+    {
+      "path": "backend_pos/tests/helpers/testDatabase.ts",
+      "source_sha256": "ba00d11b03a04ce69034589d997d09cbcbbd0c73b9381d6e9be0c46ff60b2a1a",
+      "status": "copied",
+      "product_sha256": "ba00d11b03a04ce69034589d997d09cbcbbd0c73b9381d6e9be0c46ff60b2a1a"
+    },
+    {
+      "path": "backend_pos/tests/printing/printJobState.test.ts",
+      "source_sha256": "8854e170a9b5b70e3722b7f74dc287d4fd71518f074e6bf26cd83b911dc94428",
+      "status": "copied",
+      "product_sha256": "8854e170a9b5b70e3722b7f74dc287d4fd71518f074e6bf26cd83b911dc94428"
+    },
+    {
+      "path": "backend_pos/tests/printing/receiptFormatter.test.ts",
+      "source_sha256": "3b685c6be057f299227a8bb86ef82d4dec4b26685ba6d5f6dabb483b122eee6e",
+      "status": "copied",
+      "product_sha256": "3b685c6be057f299227a8bb86ef82d4dec4b26685ba6d5f6dabb483b122eee6e"
+    },
+    {
+      "path": "backend_pos/tests/validation/coreValidation.test.ts",
+      "source_sha256": "d5dd41377bc51af81f60ad8cfda880904da81c6794fa62d603ac05cc161dc707",
+      "status": "copied",
+      "product_sha256": "d5dd41377bc51af81f60ad8cfda880904da81c6794fa62d603ac05cc161dc707"
+    },
+    {
+      "path": "backend_pos/tests/validation/manualOrderRoute.test.ts",
+      "source_sha256": "f8c1c81a8a0b65b536b056c79e21ff5d6e16f625e93213fd9c0301538efc738e",
+      "status": "copied",
+      "product_sha256": "f8c1c81a8a0b65b536b056c79e21ff5d6e16f625e93213fd9c0301538efc738e"
+    },
+    {
+      "path": "backend_pos/tests/validation/orderValidation.test.ts",
+      "source_sha256": "a26a3a38dd842571e836f1ae8f3632f59a87043a98b903fd2c99323da120f4b0",
+      "status": "copied",
+      "product_sha256": "a26a3a38dd842571e836f1ae8f3632f59a87043a98b903fd2c99323da120f4b0"
+    },
+    {
+      "path": "backend_pos/tests/validation/paymentRealtime.test.ts",
+      "source_sha256": "e2472f5fc5dd679f8ce0158fb7a266c545c4d85d2ca14c9467171373bec905be",
+      "status": "copied",
+      "product_sha256": "e2472f5fc5dd679f8ce0158fb7a266c545c4d85d2ca14c9467171373bec905be"
+    },
+    {
+      "path": "backend_pos/tests/validation/showcaseSettings.test.ts",
+      "source_sha256": "ad91b6a4987b0f638caa05c662567186e96974e501ff14d446863a4a284b640d",
+      "status": "copied",
+      "product_sha256": "ad91b6a4987b0f638caa05c662567186e96974e501ff14d446863a4a284b640d"
+    },
+    {
+      "path": "backend_pos/tests/validation/socketSecurity.test.ts",
+      "source_sha256": "b1185fe88189a2a4377b724e6fd5d49584c48d9fddd196caf22cbdebb1d7a23e",
+      "status": "copied",
+      "product_sha256": "b1185fe88189a2a4377b724e6fd5d49584c48d9fddd196caf22cbdebb1d7a23e"
+    },
+    {
+      "path": "backend_pos/tsconfig.json",
+      "source_sha256": "e52ac7f1e40cefef82f6087fde3919d844414cfca932eb6d13e4d9e40ba1c346",
+      "status": "copied",
+      "product_sha256": "e52ac7f1e40cefef82f6087fde3919d844414cfca932eb6d13e4d9e40ba1c346"
+    },
+    {
+      "path": "docker-compose.yml",
+      "source_sha256": "07907d1ee521159bb49ba4f791343510b0bc6a7b9b03a0152bb76df4d896d4a6",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "2927eee94be9bce90076d802d9c9065825a0cd8c4f73dced181cf3347a825a5f"
+    },
+    {
+      "path": "docs/AUDIT_STATUS.md",
+      "source_sha256": "100bce471e82cdca5723a23da58a761d8305860c1b3220d3975bb0715a03be59",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/KITCHEN_PRINTER_FAILURE_FIX.md",
+      "source_sha256": "4e59a5878f7912dd80066b7ddb2644957513840ae7da655af7dc61bacf8b4968",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/PRINTER_SETTINGS_PLAN.md",
+      "source_sha256": "d9f004f01653e53e7b6d5903e1c52aab3e7df738158c2d0ce23e7065bca92d25",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/PRINTING_SUBSYSTEM_AUDIT.md",
+      "source_sha256": "06e2bea5fe967f8b8dd88b0397b759208f3515da1d3bb34b1d411b66338bbaab",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/PRINTING_WORKFLOW_CASE.md",
+      "source_sha256": "4b3c0827632096820af0ecdcd3cd544fb639ae039240dbf1f1e0bec2f9e22fdf",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/PUBLIC_SITE_INDEXING.md",
+      "source_sha256": "1290a969691f85f6cb4011eafa39d4e12d188ae458c965afd954a07a5a8ea7ee",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/QUICK_REFERENCE.md",
+      "source_sha256": "f50acdf2d135adcddaa86a25fa4818a651851bbc60d6bd77bff220d08b81f828",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/SECURITY_AUDIT_REPORT.md",
+      "source_sha256": "e5e6a09c1ffea41d5f38be406f8d5f97593b4bc291dc8db514976eabac418220",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/SECURITY_TESTING_CI.md",
+      "source_sha256": "d66565f218421f556a74927c925875ffc3439ae022c5ead4db06eb2473194b9e",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/SERVER_DBEAVER_GUIDE.md",
+      "source_sha256": "d40f1c10c409a5835e62c032c6f269914a73c263e2d063c6320e4a826d0cfa0d",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/SERVER_OPERATIONS_GUIDE.md",
+      "source_sha256": "ec6af6274469794075219db386e99d0badd15cce8dba0f8307254e338f0bafc5",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/SERVER_PRISMA_STUDIO_GUIDE.md",
+      "source_sha256": "d30cd3012ff1e09f6d300fef7a209e66e9780be5344a37e1040e3ddd35bd1f55",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/SERVER_SECURITY_AND_SSH_GUIDE.md",
+      "source_sha256": "d1b00297a0aa835cfe1f08a00ef766b7077643c4d719dc834f10fc9785d55ba2",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/TESTING_STRATEGY.md",
+      "source_sha256": "9e1c858961c0cbb58839d1eaa55095e2282d6bb39de61c4d8bc1a3c9ab3bc035",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/TODO.md",
+      "source_sha256": "24ffd0b0e25c0aa0bd77f72627d6fb2b741a4c32df11a1ac1e590a0ae7a73730",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/TWO_RESTAURANT_DEPLOYMENT.md",
+      "source_sha256": "20ead1adeca61127d56c054a7bbd8a78ff5498450817d48275c81a36b982c580",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/api.md",
+      "source_sha256": "acc0d5c303a169ab843723f77c214cf4d98f7bdde40ece7df44206ce37966026",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/claude.md",
+      "source_sha256": "15598ab90bc0255a91b5d1d51cea2dc6d3ce39a7b49e140efa0c4ac445ddf721",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-17-pos-incident.md",
+      "source_sha256": "21e2693736355afb965aaae0dba7d8923cb22ca2db6bac0fc155fda94464f13a",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-17-read-only.sql",
+      "source_sha256": "eb564642c287cc473acfc337b635ae574198e353b7a1857b1e0a8e318c2e8c5c",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-18-production-assets.json",
+      "source_sha256": "79e6e40fdc7bb7e3839f1b188d2e6cb5719c736f40e5aac8a3c2cb84132ed25a",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-18-reprint-fix-preparation.md",
+      "source_sha256": "66da2dad66ff65f6198a94afb32b90136c522a903e861937a038b204e8aa903d",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-18-reprint-follow-up.md",
+      "source_sha256": "2674129c32ea1c28c3fc41fdd2b0e678f608588417bc6f978d8d489396b96e3a",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-18-reprint-provenance.sql",
+      "source_sha256": "8c37cc87337492737da50839f93e826ca4691015d706d074e267e085bf336ab4",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-18-reprint-reproduction.mjs",
+      "source_sha256": "e8f53af9024154ac43799ac89161244a0991b2bef292631a134e18f0d65bda72",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-18-wrong-table-ordering.md",
+      "source_sha256": "56608b5e0e204b9e4a0d6130ef1fea830e0e815e7ce58f62d59c4f699dc178f9",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-19-reliability-checkpoint.md",
+      "source_sha256": "816bc1f55bef6543af3a673cc39d591159260162fdd94cab77f10f6f61288c75",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-19-table-reliability-fixes.md",
+      "source_sha256": "bc123ca998a298cfe118f9f435392be4e987bd428c6d729e9bebafe9f634fffc",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-20-burmese-kitchen-printing.md",
+      "source_sha256": "1de7e11755470ec3f7144f49939ec0138aa12651fc96f385bebd2a1a38083f74",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-20-kitchen-language-branch-audit.md",
+      "source_sha256": "37be68723947e98f4ae93582d4fbf919aa3dc2dfab2385e4cf0a415a7bec51a5",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-20-kitchen-reprint-error.md",
+      "source_sha256": "6e630b4caf139768f428218da89203272c74a9b3af662723628f00af37c6edbf",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-20-legacy-reprint-reproduction.mjs",
+      "source_sha256": "1f9bbc223b1d7ca4e62d8c00769d3e9cbcd891159406ac35882ab6d6cede5c0f",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-20-legacy-reproduction-result.json",
+      "source_sha256": "57fad367df9897c7d0185ae4ff4fe7fbe5b91ad919a4f88f3e0b9a64050e3a54",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "docs/investigations/2026-10-20-production-assets.json",
+      "source_sha256": "611d64c41aeefecb526f76e978290b13a8caa6cb49fe8f6fe38f5df557d14a04",
+      "status": "excluded",
+      "reason": "Source operational documentation, investigations, and client-specific context; product documentation is written separately."
+    },
+    {
+      "path": "frontend_pos/.dockerignore",
+      "source_sha256": "b39bfca99923c473fed61eb8ca2d11dd786e5de771b2d62e2692cb2f587f7b93",
+      "status": "copied",
+      "product_sha256": "b39bfca99923c473fed61eb8ca2d11dd786e5de771b2d62e2692cb2f587f7b93"
+    },
+    {
+      "path": "frontend_pos/.env.example",
+      "source_sha256": "aabf3fb4481832d7a8745a89e45e683442e2a6f731c63a01f6df1e8230db8490",
+      "status": "copied",
+      "product_sha256": "aabf3fb4481832d7a8745a89e45e683442e2a6f731c63a01f6df1e8230db8490"
+    },
+    {
+      "path": "frontend_pos/.gitignore",
+      "source_sha256": "da7d56287b09b1ce4c5d9aa792af2aaba43fd799e95e3d8a6d1996b308f072a6",
+      "status": "copied",
+      "product_sha256": "da7d56287b09b1ce4c5d9aa792af2aaba43fd799e95e3d8a6d1996b308f072a6"
+    },
+    {
+      "path": "frontend_pos/Dockerfile",
+      "source_sha256": "7bc0a04b3041d1597ede732e0b46d085ae2ee83c453f906f5e6492d6083cf230",
+      "status": "copied",
+      "product_sha256": "7bc0a04b3041d1597ede732e0b46d085ae2ee83c453f906f5e6492d6083cf230"
+    },
+    {
+      "path": "frontend_pos/Dockerfile.debug",
+      "source_sha256": "e2e16893e20d96e9347e269754523c6027e19e10674f6db0ba9886b01247cb99",
+      "status": "copied",
+      "product_sha256": "e2e16893e20d96e9347e269754523c6027e19e10674f6db0ba9886b01247cb99"
+    },
+    {
+      "path": "frontend_pos/README.md",
+      "source_sha256": "ef5e6556b684a1c321d2f0ffe17a62e50e53efab292b9d25e30193a24c3153c0",
+      "status": "excluded",
+      "reason": "Source-specific setup, deployment, or portfolio documentation."
+    },
+    {
+      "path": "frontend_pos/android/.gitignore",
+      "source_sha256": "065e4a92a240fe11a0ea230491ad9dabef143f5fd5a3e6884ad6f0395666a971",
+      "status": "copied",
+      "product_sha256": "065e4a92a240fe11a0ea230491ad9dabef143f5fd5a3e6884ad6f0395666a971"
+    },
+    {
+      "path": "frontend_pos/android/app/.gitignore",
+      "source_sha256": "99c54e51ee601a60fbde8016b2cbf717483bc2e92773be86c9247d02a7fa6ea4",
+      "status": "copied",
+      "product_sha256": "99c54e51ee601a60fbde8016b2cbf717483bc2e92773be86c9247d02a7fa6ea4"
+    },
+    {
+      "path": "frontend_pos/android/app/build.gradle",
+      "source_sha256": "412c34d8c5a903304076969fdbed0b40e2d1e4128161f38a92d6879ce950d337",
+      "status": "copied",
+      "product_sha256": "412c34d8c5a903304076969fdbed0b40e2d1e4128161f38a92d6879ce950d337"
+    },
+    {
+      "path": "frontend_pos/android/app/capacitor.build.gradle",
+      "source_sha256": "7051cadfdbc532197d2cfd4f8a11684d81367f23cf7952e5a208f7b6aa0833e0",
+      "status": "copied",
+      "product_sha256": "7051cadfdbc532197d2cfd4f8a11684d81367f23cf7952e5a208f7b6aa0833e0"
+    },
+    {
+      "path": "frontend_pos/android/app/proguard-rules.pro",
+      "source_sha256": "1cf8c57e8f79c250b0af9c1a5a4edad71a5c348a79ab70243b6bae086c150ad2",
+      "status": "copied",
+      "product_sha256": "1cf8c57e8f79c250b0af9c1a5a4edad71a5c348a79ab70243b6bae086c150ad2"
+    },
+    {
+      "path": "frontend_pos/android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java",
+      "source_sha256": "ff50b4c110a7434312f9af54171f9e8523b015836f707c9b387b76d4c38a97f8",
+      "status": "copied",
+      "product_sha256": "ff50b4c110a7434312f9af54171f9e8523b015836f707c9b387b76d4c38a97f8"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/AndroidManifest.xml",
+      "source_sha256": "ff91f4786beeb1a4d5260b21ee0cb138b71605db1fb435a530063a73a7b7a3ba",
+      "status": "copied",
+      "product_sha256": "ff91f4786beeb1a4d5260b21ee0cb138b71605db1fb435a530063a73a7b7a3ba"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/assets/fonts/NotoSansMyanmar-Regular.ttf",
+      "source_sha256": "c459ea600bc8b3b304e60cfa509087808dd46eef3a001cc6c0819e68accb356a",
+      "status": "copied",
+      "product_sha256": "c459ea600bc8b3b304e60cfa509087808dd46eef3a001cc6c0819e68accb356a"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/assets/fonts/OFL.txt",
+      "source_sha256": "246a75859267af7da466823969d2e2b407ed8455ee5f74f4c8d63d8783be9b57",
+      "status": "copied",
+      "product_sha256": "246a75859267af7da466823969d2e2b407ed8455ee5f74f4c8d63d8783be9b57"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/EscPosTicketBuilder.java",
+      "source_sha256": "b37ad4917201d01eb86d232f03deaa81567129efcee31981beec3d91d2c6d8bd",
+      "status": "copied",
+      "product_sha256": "b37ad4917201d01eb86d232f03deaa81567129efcee31981beec3d91d2c6d8bd"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/HybridKitchenTicketBuilder.java",
+      "source_sha256": "be9b891e938b62e7b0e7c9583de0d41820ecd39886357a3efb6298ab6038c80c",
+      "status": "copied",
+      "product_sha256": "be9b891e938b62e7b0e7c9583de0d41820ecd39886357a3efb6298ab6038c80c"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/KitchenAutoPrintRestartReceiver.java",
+      "source_sha256": "f193978df77db061ff2164ec8d00f2c9e76e207d42ea6781afcb599965a2191d",
+      "status": "copied",
+      "product_sha256": "f193978df77db061ff2164ec8d00f2c9e76e207d42ea6781afcb599965a2191d"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/KitchenAutoPrintService.java",
+      "source_sha256": "802b4d5e95950c3b66fcb9190b6cc87b59e2e42991d2c73662cb612c4bef9977",
+      "status": "copied",
+      "product_sha256": "802b4d5e95950c3b66fcb9190b6cc87b59e2e42991d2c73662cb612c4bef9977"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/KitchenPrintConfiguration.java",
+      "source_sha256": "adf8c311eaa8bb3b438d18836653979aa0d52674a7cfc4feefe90cddf3f62bcf",
+      "status": "copied",
+      "product_sha256": "adf8c311eaa8bb3b438d18836653979aa0d52674a7cfc4feefe90cddf3f62bcf"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/KitchenPrintJobStore.java",
+      "source_sha256": "747cab539eddf57f4751da3bc3bd67c1413ab4d544001f3620a72d35215ab867",
+      "status": "copied",
+      "product_sha256": "747cab539eddf57f4751da3bc3bd67c1413ab4d544001f3620a72d35215ab867"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/KitchenPrintLanguage.java",
+      "source_sha256": "9ec9e59bcfbe9f569d374a27022f154b97c469a2d8d932cc6cb8a180f9380b63",
+      "status": "copied",
+      "product_sha256": "9ec9e59bcfbe9f569d374a27022f154b97c469a2d8d932cc6cb8a180f9380b63"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/KitchenPrintPrefs.java",
+      "source_sha256": "5a0ad9bf5a9d923315857a5be6d8ee09c2edb246a907d3acd959bad803d0cb35",
+      "status": "copied",
+      "product_sha256": "5a0ad9bf5a9d923315857a5be6d8ee09c2edb246a907d3acd959bad803d0cb35"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/MainActivity.java",
+      "source_sha256": "6f836ada5827260988b02b3c7e252f9722a2d4be81eb809bf25a1c4464237374",
+      "status": "copied",
+      "product_sha256": "6f836ada5827260988b02b3c7e252f9722a2d4be81eb809bf25a1c4464237374"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativeBluetoothPrinterPlugin.java",
+      "source_sha256": "a37954bf465cc64c217b4cf8163c5bca449463c6dc7e1339559fa20ebc2e7bd2",
+      "status": "copied",
+      "product_sha256": "a37954bf465cc64c217b4cf8163c5bca449463c6dc7e1339559fa20ebc2e7bd2"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativeDocumentPrinterPlugin.java",
+      "source_sha256": "b9bfc431ebf108b8925a2eaf35abb83bce51390205252920b53434582c57afe8",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "5ee7e88da81b2ec2386f6f0dcee167fecfe3109c27c679eaeb66c1770dce77ae"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativeFileDownloadPlugin.java",
+      "source_sha256": "709ce398fd55f415b59018d14d26cf4012bdf46da56da72b230ebea9204c599c",
+      "status": "copied",
+      "product_sha256": "709ce398fd55f415b59018d14d26cf4012bdf46da56da72b230ebea9204c599c"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativeKitchenPrintServicePlugin.java",
+      "source_sha256": "5e4348a9f690b8e779b17816f7d4654e5bc957777a31c18b0cacc6c4a6f0a8da",
+      "status": "copied",
+      "product_sha256": "5e4348a9f690b8e779b17816f7d4654e5bc957777a31c18b0cacc6c4a6f0a8da"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativeNetworkPrinterPlugin.java",
+      "source_sha256": "93a9b61d69c47d14e2002873e0f23cd345d23dc32b15f6fdf8ccfda216b647f5",
+      "status": "copied",
+      "product_sha256": "93a9b61d69c47d14e2002873e0f23cd345d23dc32b15f6fdf8ccfda216b647f5"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativePrinterWriter.java",
+      "source_sha256": "20bbe63d50c24b1bdadbc751d8e48666d3db032ad01d603e871079fe6000bae6",
+      "status": "copied",
+      "product_sha256": "20bbe63d50c24b1bdadbc751d8e48666d3db032ad01d603e871079fe6000bae6"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativeRestaurantSelectorPlugin.java",
+      "source_sha256": "1a2700e6beca54ff491ad574aa849071baff319c2f64850cb265de2641156692",
+      "status": "copied",
+      "product_sha256": "1a2700e6beca54ff491ad574aa849071baff319c2f64850cb265de2641156692"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/NativeUsbPrinterPlugin.java",
+      "source_sha256": "1ebf8bf4552e329c1d206f1fd0de30e19dca3b04a2f4eefcc2a5787b3162ca0a",
+      "status": "copied",
+      "product_sha256": "1ebf8bf4552e329c1d206f1fd0de30e19dca3b04a2f4eefcc2a5787b3162ca0a"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/RestaurantTarget.java",
+      "source_sha256": "5bdef36b33eb4aa4cd54322f6b4c1305143db6a548bb64d86482e28f8eeecae0",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "70ba4a4b9a3ce4930441a93db9d444f9a1375413d819614a6b6319b74df2d137"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/BluetoothPrintFallback.java",
+      "source_sha256": "71a47e271650f05bb43b1f504d38a0e1020dc9b093c554a333c51e14846dba6b",
+      "status": "copied",
+      "product_sha256": "71a47e271650f05bb43b1f504d38a0e1020dc9b093c554a333c51e14846dba6b"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/FakePrinterAdapter.java",
+      "source_sha256": "b1839f877aafab9ddb283399613bc74ae7197be38557114225bbc5364f2e3efa",
+      "status": "copied",
+      "product_sha256": "b1839f877aafab9ddb283399613bc74ae7197be38557114225bbc5364f2e3efa"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/PrintPayload.java",
+      "source_sha256": "cfaf66683ac4aa035f82e908132f7cccd993452292bbae8f7d409de9e6c5c416",
+      "status": "copied",
+      "product_sha256": "cfaf66683ac4aa035f82e908132f7cccd993452292bbae8f7d409de9e6c5c416"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/PrintQueueManager.java",
+      "source_sha256": "897ddec4db9e7b126605ee6bb252d42ed327a479fdc099b3c288b6b53fdbb24d",
+      "status": "copied",
+      "product_sha256": "897ddec4db9e7b126605ee6bb252d42ed327a479fdc099b3c288b6b53fdbb24d"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/PrintResult.java",
+      "source_sha256": "cc24a0cdab69efd572409b5c4cba448f8e078f7df64226bf10e7a901c9c7c649",
+      "status": "copied",
+      "product_sha256": "cc24a0cdab69efd572409b5c4cba448f8e078f7df64226bf10e7a901c9c7c649"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/PrintStateMachine.java",
+      "source_sha256": "8479f4988936a12bb332e9cad63f82fdfddcda74d941cab71f1a61274db62409",
+      "status": "copied",
+      "product_sha256": "8479f4988936a12bb332e9cad63f82fdfddcda74d941cab71f1a61274db62409"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/PrinterAccess.java",
+      "source_sha256": "92416fbc278afd2a046e0a61ee4e2d47b2f32dd154bfe1982f1cc6b71a21dc03",
+      "status": "copied",
+      "product_sha256": "92416fbc278afd2a046e0a61ee4e2d47b2f32dd154bfe1982f1cc6b71a21dc03"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/PrinterAdapter.java",
+      "source_sha256": "859c2494af1ca882baecb1c1b2ba30683ae99718a467e11f93509b83230836e4",
+      "status": "copied",
+      "product_sha256": "859c2494af1ca882baecb1c1b2ba30683ae99718a467e11f93509b83230836e4"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/PrinterWriteException.java",
+      "source_sha256": "f85cf0425bb3219da1f19245140d5e3f3d08476e64646e8dff9cb85c1208fb01",
+      "status": "copied",
+      "product_sha256": "f85cf0425bb3219da1f19245140d5e3f3d08476e64646e8dff9cb85c1208fb01"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/java/com/ahnyarhouse/pos/printing/UsbTransfer.java",
+      "source_sha256": "e8abb038225f46948cb4d70843e9d035e70b1775b024e33a8f7df30c9416471a",
+      "status": "copied",
+      "product_sha256": "e8abb038225f46948cb4d70843e9d035e70b1775b024e33a8f7df30c9416471a"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/ahnyarhouse_appicon.png",
+      "source_sha256": "85833b459711eba799765672065ddd5730e3ba63b1e060784e066a13370a1319",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-land-hdpi/splash.png",
+      "source_sha256": "08cc34ad7713fe7ed58bceaa37b2387b670c53cd60264b4bd6442db3098e75dc",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-land-mdpi/splash.png",
+      "source_sha256": "5cf98b4451bd99b20df26f9e608a46946118be6b0ae90762f9ca1786a30c76ff",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-land-xhdpi/splash.png",
+      "source_sha256": "22f87e1e3bc89aa01a7dbc39c9a4db058cd0bf4ad3fe9f55712bf69eb997f4bf",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-land-xxhdpi/splash.png",
+      "source_sha256": "42aa26392546fcdee1b8d3ac6d4b41bfcceb41dc6a4f3a3c30c24a8a8f4db862",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-land-xxxhdpi/splash.png",
+      "source_sha256": "60393ce8636fd263e4e1fea3fd4ab2de948c6295e898fda9b50ac4e5283be809",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-port-hdpi/splash.png",
+      "source_sha256": "c5015f4ba3628392b538386c5e210f0b94f352a3160adab934fd0311972137ca",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-port-mdpi/splash.png",
+      "source_sha256": "07fa579e1c83e04ba7f9cbcbfcf41b68e15fe3638f2c44a04e58b809103e6b69",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-port-xhdpi/splash.png",
+      "source_sha256": "b73049cb37fe76d6c11b87a796766bf6af0c85483b31eb6a921657b0d764a4b9",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-port-xxhdpi/splash.png",
+      "source_sha256": "0c7f1212f25b7b90e9a6e1d320013e4ff3d3e03e634cbb07b7b7981cac51627f",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-port-xxxhdpi/splash.png",
+      "source_sha256": "3db071a03b2f8ffe0dfd4170fc59842d53cd15bba5e88af59401d58efabf7827",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml",
+      "source_sha256": "a8514094f754b099d3e55ce1d6e0b2de79db418b2eeacb0fc2a6bb0bfadef221",
+      "status": "copied",
+      "product_sha256": "a8514094f754b099d3e55ce1d6e0b2de79db418b2eeacb0fc2a6bb0bfadef221"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable/ic_launcher_background.xml",
+      "source_sha256": "718ba51adf166bb55c3e9936bb8199a0148457f7f0191aaa2f37a94f3159d6ec",
+      "status": "copied",
+      "product_sha256": "718ba51adf166bb55c3e9936bb8199a0148457f7f0191aaa2f37a94f3159d6ec"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/drawable/splash.png",
+      "source_sha256": "5cf98b4451bd99b20df26f9e608a46946118be6b0ae90762f9ca1786a30c76ff",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/layout/activity_main.xml",
+      "source_sha256": "5d770feb791313b947020cbfc57e5c733c556dac5e9e49261a1190e527073253",
+      "status": "copied",
+      "product_sha256": "5d770feb791313b947020cbfc57e5c733c556dac5e9e49261a1190e527073253"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "source_sha256": "9c3a7e0a6515c6e1a7ae834a9ae430311ebc3241f7b2e5e7f0460aa690709a7c",
+      "status": "copied",
+      "product_sha256": "9c3a7e0a6515c6e1a7ae834a9ae430311ebc3241f7b2e5e7f0460aa690709a7c"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "source_sha256": "9c3a7e0a6515c6e1a7ae834a9ae430311ebc3241f7b2e5e7f0460aa690709a7c",
+      "status": "copied",
+      "product_sha256": "9c3a7e0a6515c6e1a7ae834a9ae430311ebc3241f7b2e5e7f0460aa690709a7c"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "source_sha256": "7ee4e23fae63c8eb4c9f372df47c6dff70a6480e31ac5ce4fc2f32636d2ac0d2",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
+      "source_sha256": "7ee4e23fae63c8eb4c9f372df47c6dff70a6480e31ac5ce4fc2f32636d2ac0d2",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+      "source_sha256": "7ee4e23fae63c8eb4c9f372df47c6dff70a6480e31ac5ce4fc2f32636d2ac0d2",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "source_sha256": "e6022bafd80d8d558e153bdf08ae0bd2ad69823abc1fe2ad83b0fd44d5cd7f5f",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
+      "source_sha256": "e6022bafd80d8d558e153bdf08ae0bd2ad69823abc1fe2ad83b0fd44d5cd7f5f",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+      "source_sha256": "e6022bafd80d8d558e153bdf08ae0bd2ad69823abc1fe2ad83b0fd44d5cd7f5f",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "source_sha256": "7ee2add31820cb39f0aa8cda637498b5d27add45fff0afeba5845f296829c345",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
+      "source_sha256": "7ee2add31820cb39f0aa8cda637498b5d27add45fff0afeba5845f296829c345",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+      "source_sha256": "7ee2add31820cb39f0aa8cda637498b5d27add45fff0afeba5845f296829c345",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "source_sha256": "97f9678d3f4fa2d3d6b05bb36afa1de3192489fe21c1173eeeaf80020904ac1e",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+      "source_sha256": "97f9678d3f4fa2d3d6b05bb36afa1de3192489fe21c1173eeeaf80020904ac1e",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+      "source_sha256": "97f9678d3f4fa2d3d6b05bb36afa1de3192489fe21c1173eeeaf80020904ac1e",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "source_sha256": "44d5224e0bf7d5613081e2d02196a7837988fec31920da7aa8085fbe009828cf",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+      "source_sha256": "44d5224e0bf7d5613081e2d02196a7837988fec31920da7aa8085fbe009828cf",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+      "source_sha256": "44d5224e0bf7d5613081e2d02196a7837988fec31920da7aa8085fbe009828cf",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/values/ic_launcher_background.xml",
+      "source_sha256": "cd40bafe618ff506f4088778b135cb4faa15f25e0c9b475e22d730c74b7be115",
+      "status": "copied",
+      "product_sha256": "cd40bafe618ff506f4088778b135cb4faa15f25e0c9b475e22d730c74b7be115"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/values/strings.xml",
+      "source_sha256": "042442d8e260de3fd01e3b5bf22cf0fea2a9c3c907833df0e4e52d24284a2c75",
+      "status": "copied",
+      "product_sha256": "042442d8e260de3fd01e3b5bf22cf0fea2a9c3c907833df0e4e52d24284a2c75"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/values/styles.xml",
+      "source_sha256": "18ebba36575e9461347ee67361b23caf095f158ee85dbefe1b83a4669ba5bd6c",
+      "status": "copied",
+      "product_sha256": "18ebba36575e9461347ee67361b23caf095f158ee85dbefe1b83a4669ba5bd6c"
+    },
+    {
+      "path": "frontend_pos/android/app/src/main/res/xml/file_paths.xml",
+      "source_sha256": "a46ed43ef65c90cb6778f4581decf3556e3f0055aad8f36d69dae16f9a0e99aa",
+      "status": "copied",
+      "product_sha256": "a46ed43ef65c90cb6778f4581decf3556e3f0055aad8f36d69dae16f9a0e99aa"
+    },
+    {
+      "path": "frontend_pos/android/app/src/test/java/com/ahnyarhouse/pos/KitchenLanguageTest.java",
+      "source_sha256": "ceef33175c1a1ff3704a2344d7baa4e8f8860eee4d2aff4093fd6b2ad7fe778b",
+      "status": "copied",
+      "product_sha256": "ceef33175c1a1ff3704a2344d7baa4e8f8860eee4d2aff4093fd6b2ad7fe778b"
+    },
+    {
+      "path": "frontend_pos/android/app/src/test/java/com/ahnyarhouse/pos/KitchenPrintJobStoreTest.java",
+      "source_sha256": "355fc58aa1f07e2d4239a97718615e3d6ec35a7fbe51d123dc519cd38c92e0eb",
+      "status": "copied",
+      "product_sha256": "355fc58aa1f07e2d4239a97718615e3d6ec35a7fbe51d123dc519cd38c92e0eb"
+    },
+    {
+      "path": "frontend_pos/android/app/src/test/java/com/ahnyarhouse/pos/NativePrinterWriterTest.java",
+      "source_sha256": "ee8155804922ebfe882a230711fbed15da08cdc9364f5e99ad673a39470cb0d7",
+      "status": "copied",
+      "product_sha256": "ee8155804922ebfe882a230711fbed15da08cdc9364f5e99ad673a39470cb0d7"
+    },
+    {
+      "path": "frontend_pos/android/app/src/test/java/com/ahnyarhouse/pos/printing/BluetoothPrintFallbackTest.java",
+      "source_sha256": "6ab768e61054b84a000581b98673e808c8dfb59f047495d6ab03908234a70cce",
+      "status": "copied",
+      "product_sha256": "6ab768e61054b84a000581b98673e808c8dfb59f047495d6ab03908234a70cce"
+    },
+    {
+      "path": "frontend_pos/android/app/src/test/java/com/ahnyarhouse/pos/printing/PrintQueueManagerTest.java",
+      "source_sha256": "255e7ac0939bc30797f94795dcdf9ad934f4a7dd121325c5a49481f469ad12e2",
+      "status": "copied",
+      "product_sha256": "255e7ac0939bc30797f94795dcdf9ad934f4a7dd121325c5a49481f469ad12e2"
+    },
+    {
+      "path": "frontend_pos/android/app/src/test/java/com/ahnyarhouse/pos/printing/PrinterTransportTest.java",
+      "source_sha256": "37271f544a741634091751a7d0322c47f9607b1c0059f922198af1a9aee9b286",
+      "status": "copied",
+      "product_sha256": "37271f544a741634091751a7d0322c47f9607b1c0059f922198af1a9aee9b286"
+    },
+    {
+      "path": "frontend_pos/android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java",
+      "source_sha256": "d4045ae8fac1f0807e6b24eb34e68409a9a235df9d1a3f896fb8c9a49424363d",
+      "status": "copied",
+      "product_sha256": "d4045ae8fac1f0807e6b24eb34e68409a9a235df9d1a3f896fb8c9a49424363d"
+    },
+    {
+      "path": "frontend_pos/android/build.gradle",
+      "source_sha256": "bc493f483636b227dcf7784a53d0aca70edf96070e5d948b4a65531bb256f13c",
+      "status": "copied",
+      "product_sha256": "bc493f483636b227dcf7784a53d0aca70edf96070e5d948b4a65531bb256f13c"
+    },
+    {
+      "path": "frontend_pos/android/capacitor.settings.gradle",
+      "source_sha256": "b488e162f552d6efb8286793c7871bbc1061c9bf5ca3a6a495fdeb8988a541c7",
+      "status": "copied",
+      "product_sha256": "b488e162f552d6efb8286793c7871bbc1061c9bf5ca3a6a495fdeb8988a541c7"
+    },
+    {
+      "path": "frontend_pos/android/gradle.properties",
+      "source_sha256": "dead90cdaaf8d12e51403b999b08acc3e9251e854e52814ff8c83e39e5642b11",
+      "status": "copied",
+      "product_sha256": "dead90cdaaf8d12e51403b999b08acc3e9251e854e52814ff8c83e39e5642b11"
+    },
+    {
+      "path": "frontend_pos/android/gradle/gradle-daemon-jvm.properties",
+      "source_sha256": "6bb9a5da683dc48714609e17e7e202a7a3fb5d9bdbbd27b816af9777b9185089",
+      "status": "copied",
+      "product_sha256": "6bb9a5da683dc48714609e17e7e202a7a3fb5d9bdbbd27b816af9777b9185089"
+    },
+    {
+      "path": "frontend_pos/android/gradle/wrapper/gradle-wrapper.jar",
+      "source_sha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172",
+      "status": "copied",
+      "product_sha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+    },
+    {
+      "path": "frontend_pos/android/gradle/wrapper/gradle-wrapper.properties",
+      "source_sha256": "d348c79012ec0c10e54f8f21752904697dffb148a55b12522107b3bce42def31",
+      "status": "copied",
+      "product_sha256": "d348c79012ec0c10e54f8f21752904697dffb148a55b12522107b3bce42def31"
+    },
+    {
+      "path": "frontend_pos/android/gradlew",
+      "source_sha256": "b187b4c52e749f5760afdd6fadc31b2a98ad35fb249bf0dff03b72650f320409",
+      "status": "copied",
+      "product_sha256": "b187b4c52e749f5760afdd6fadc31b2a98ad35fb249bf0dff03b72650f320409"
+    },
+    {
+      "path": "frontend_pos/android/gradlew.bat",
+      "source_sha256": "1d297e00bd21de3ace22b4d7f2de1f9dfa858883d66bbf7c1ccbecccec8f4f3b",
+      "status": "copied",
+      "product_sha256": "1d297e00bd21de3ace22b4d7f2de1f9dfa858883d66bbf7c1ccbecccec8f4f3b"
+    },
+    {
+      "path": "frontend_pos/android/settings.gradle",
+      "source_sha256": "59ba301758047421524c0b9ae4230a4abe5949cc40008734595e67bc29ef661f",
+      "status": "copied",
+      "product_sha256": "59ba301758047421524c0b9ae4230a4abe5949cc40008734595e67bc29ef661f"
+    },
+    {
+      "path": "frontend_pos/android/variables.gradle",
+      "source_sha256": "83d502c9ed8fcf1dd4791482067abeedbebae49fafe9cd14a8a1f5891deb0d88",
+      "status": "copied",
+      "product_sha256": "83d502c9ed8fcf1dd4791482067abeedbebae49fafe9cd14a8a1f5891deb0d88"
+    },
+    {
+      "path": "frontend_pos/capacitor.config.ts",
+      "source_sha256": "c865c47024a022756152bdd84f45ab0f5e1c82e55e139b0a8a06c6c0ecdc7870",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "e8b3169ca8a010b4c40c0e20ad6f26e230e8720edd3466ee9f0bfc27a6b3e36a"
+    },
+    {
+      "path": "frontend_pos/eslint.config.js",
+      "source_sha256": "0991a22fbe3822995e10ba27842e5ba3e9bf62f3601727a16f3dff5e9dae4cae",
+      "status": "copied",
+      "product_sha256": "0991a22fbe3822995e10ba27842e5ba3e9bf62f3601727a16f3dff5e9dae4cae"
+    },
+    {
+      "path": "frontend_pos/index.html",
+      "source_sha256": "10e4fa1e3e0cc124149320b2870e304e019eb027afc7968d273b8f7c4670e660",
+      "status": "sanitized",
+      "reason": "Import sanitization: fictional contact/location fixtures, non-routable origins, vector asset references, seed configuration, or repository boundaries; see import report.",
+      "product_sha256": "181df6afea310c28528fd744644178c83f1134ce94fd2145b1bf8f8af2d2e734"
+    },
+    {
+      "path": "frontend_pos/nginx.conf",
+      "source_sha256": "2c75c09c06671a63ac96a58d4227c0e5babef3e0e19cd7bb1ab1236b183fe559",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "bc48a377ce7cc327c3b4b047dd8cad787b19176acda6a9579b0de1db3746a677"
+    },
+    {
+      "path": "frontend_pos/package-lock.json",
+      "source_sha256": "d556e7260978570e29dcb24277da3691286b143e38772e5594909bf459917ba5",
+      "status": "copied",
+      "product_sha256": "d556e7260978570e29dcb24277da3691286b143e38772e5594909bf459917ba5"
+    },
+    {
+      "path": "frontend_pos/package.json",
+      "source_sha256": "5ddec5bc1a84ea4b07128a69c5ce5094e191c37bda26b0f6e09be1d45448ccfb",
+      "status": "copied",
+      "product_sha256": "5ddec5bc1a84ea4b07128a69c5ce5094e191c37bda26b0f6e09be1d45448ccfb"
+    },
+    {
+      "path": "frontend_pos/public/ahnyarhouse_logo.png",
+      "source_sha256": "d945e3b615d35212148fe03e3b7866f2e891ef48a90abef3631802d57129bbfc",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/public/fonts/NotoSansMyanmar-Regular.ttf",
+      "source_sha256": "52c27fe2643e3e34bae3b3d8865f6a2400e8c955d1adbe311979ea012116eb13",
+      "status": "copied",
+      "product_sha256": "52c27fe2643e3e34bae3b3d8865f6a2400e8c955d1adbe311979ea012116eb13"
+    },
+    {
+      "path": "frontend_pos/public/fonts/OFL.txt",
+      "source_sha256": "7216fdc43507e474aed8ae96659ef2601881dcc278c3ebc2c13f0eef65cddbf7",
+      "status": "copied",
+      "product_sha256": "7216fdc43507e474aed8ae96659ef2601881dcc278c3ebc2c13f0eef65cddbf7"
+    },
+    {
+      "path": "frontend_pos/public/icons.svg",
+      "source_sha256": "b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a",
+      "status": "copied",
+      "product_sha256": "b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a"
+    },
+    {
+      "path": "frontend_pos/public/robots.txt",
+      "source_sha256": "a75f75ba9f149868a7bbb013047a3b21b666a8b909471813abb8451b3450b23e",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "ba594bb404f0f8ec3e60c8058cf1852595536302976bac8a05a5a90100e04c2e"
+    },
+    {
+      "path": "frontend_pos/public/showcase/icons/facebook.svg",
+      "source_sha256": "ba333003b27fe720f7117169908b222dfcfc7d55ddffa2596032dbc19b51dd0a",
+      "status": "copied",
+      "product_sha256": "ba333003b27fe720f7117169908b222dfcfc7d55ddffa2596032dbc19b51dd0a"
+    },
+    {
+      "path": "frontend_pos/public/showcase/icons/googlemaps.svg",
+      "source_sha256": "face9083ef49dc9de38ec85cbd4d1fa7badd0d444063c9bc09a8b862853d1f3d",
+      "status": "copied",
+      "product_sha256": "face9083ef49dc9de38ec85cbd4d1fa7badd0d444063c9bc09a8b862853d1f3d"
+    },
+    {
+      "path": "frontend_pos/public/showcase/icons/line.svg",
+      "source_sha256": "d49da09dc3cc0523a8f0b60d4a4b1cf87b0a1f15468f8ef9aa862da9419a6e5f",
+      "status": "copied",
+      "product_sha256": "d49da09dc3cc0523a8f0b60d4a4b1cf87b0a1f15468f8ef9aa862da9419a6e5f"
+    },
+    {
+      "path": "frontend_pos/public/showcase/noodle-salad.jpg",
+      "source_sha256": "6ca099bea2ed17ce8b53b873dde7325266a251b9916148ca49589a432051f581",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/public/sitemap.xml",
+      "source_sha256": "c552f003e025427bdd2fe7d777198109fabe6a2214930f2258097b6d643b4430",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "5e59914bd2e9081c8641751c2f9664af195dbabca4853902dbdab6b85df12a6c"
+    },
+    {
+      "path": "frontend_pos/scripts/local-android-gateway.mjs",
+      "source_sha256": "1076869a1aed37abd3753167f22c4859907449e469a6f68facb44b814aeed269",
+      "status": "copied",
+      "product_sha256": "1076869a1aed37abd3753167f22c4859907449e469a6f68facb44b814aeed269"
+    },
+    {
+      "path": "frontend_pos/src/api/addonApi.ts",
+      "source_sha256": "f035ec04ca0da28030b0b825a85ba4c4db59fd14c477918eca4fe8600b9d2484",
+      "status": "copied",
+      "product_sha256": "f035ec04ca0da28030b0b825a85ba4c4db59fd14c477918eca4fe8600b9d2484"
+    },
+    {
+      "path": "frontend_pos/src/api/authApi.ts",
+      "source_sha256": "9e3296242545771a0309a4f0b31a5f2de22d5302e4f9cd30ea8dabcc84b5a0c5",
+      "status": "copied",
+      "product_sha256": "9e3296242545771a0309a4f0b31a5f2de22d5302e4f9cd30ea8dabcc84b5a0c5"
+    },
+    {
+      "path": "frontend_pos/src/api/categoryApi.ts",
+      "source_sha256": "5413df59b907528c5d14b81b454a4f6ecc97ec5f32fbb3aaf21b852e15720e28",
+      "status": "copied",
+      "product_sha256": "5413df59b907528c5d14b81b454a4f6ecc97ec5f32fbb3aaf21b852e15720e28"
+    },
+    {
+      "path": "frontend_pos/src/api/client.ts",
+      "source_sha256": "64ccf70c02daf290d1e1111e3351d0790d23e032fdfe0369eb0d88d527d271e6",
+      "status": "copied",
+      "product_sha256": "64ccf70c02daf290d1e1111e3351d0790d23e032fdfe0369eb0d88d527d271e6"
+    },
+    {
+      "path": "frontend_pos/src/api/customerMenuApi.ts",
+      "source_sha256": "e3f6e55b7afa39b455fcebdb8b64e9b32960e77b3fcbf9dfee196949a69aa1bc",
+      "status": "copied",
+      "product_sha256": "e3f6e55b7afa39b455fcebdb8b64e9b32960e77b3fcbf9dfee196949a69aa1bc"
+    },
+    {
+      "path": "frontend_pos/src/api/dailyMenuApi.ts",
+      "source_sha256": "2410426fbc920630b023f6d14cef6d02c00082dbcb68aebb50a3a7de0aa8a48a",
+      "status": "copied",
+      "product_sha256": "2410426fbc920630b023f6d14cef6d02c00082dbcb68aebb50a3a7de0aa8a48a"
+    },
+    {
+      "path": "frontend_pos/src/api/dailySpecialApi.ts",
+      "source_sha256": "3306bf08f0c48551acc3b3202d9866da6cc966687dae048c114e9ca76ba99113",
+      "status": "copied",
+      "product_sha256": "3306bf08f0c48551acc3b3202d9866da6cc966687dae048c114e9ca76ba99113"
+    },
+    {
+      "path": "frontend_pos/src/api/dashboardApi.ts",
+      "source_sha256": "03f523370024b4cb82659a1c41d3e24dbbea1fdb19c5d0e800d7668c591e050c",
+      "status": "copied",
+      "product_sha256": "03f523370024b4cb82659a1c41d3e24dbbea1fdb19c5d0e800d7668c591e050c"
+    },
+    {
+      "path": "frontend_pos/src/api/dishAdjustmentApi.ts",
+      "source_sha256": "3735a190eb024aa99095146b0310aaa36cfa8b26af90b9a110732d1807abb3db",
+      "status": "copied",
+      "product_sha256": "3735a190eb024aa99095146b0310aaa36cfa8b26af90b9a110732d1807abb3db"
+    },
+    {
+      "path": "frontend_pos/src/api/expenseApi.ts",
+      "source_sha256": "8eb3f6b8cb2a17511f2f27b0268cc2efe6b40092b1b6873cefeecff1ed97f98f",
+      "status": "copied",
+      "product_sha256": "8eb3f6b8cb2a17511f2f27b0268cc2efe6b40092b1b6873cefeecff1ed97f98f"
+    },
+    {
+      "path": "frontend_pos/src/api/inventoryApi.ts",
+      "source_sha256": "000c70930f9159d447ba638ee668ed1445704cfb4079032b9c4acfa492f7041d",
+      "status": "copied",
+      "product_sha256": "000c70930f9159d447ba638ee668ed1445704cfb4079032b9c4acfa492f7041d"
+    },
+    {
+      "path": "frontend_pos/src/api/menuApi.ts",
+      "source_sha256": "18307d73f54f45cffedc67589e55c42dffb703f3a7a0699dbe4af391a894f900",
+      "status": "copied",
+      "product_sha256": "18307d73f54f45cffedc67589e55c42dffb703f3a7a0699dbe4af391a894f900"
+    },
+    {
+      "path": "frontend_pos/src/api/modifierApi.ts",
+      "source_sha256": "278ded2195d42830c8dde58b0ec2015e0ad286336d6744bc325a1b5560f35042",
+      "status": "copied",
+      "product_sha256": "278ded2195d42830c8dde58b0ec2015e0ad286336d6744bc325a1b5560f35042"
+    },
+    {
+      "path": "frontend_pos/src/api/orderApi.ts",
+      "source_sha256": "c646b7481b8d6e66dc63be03820caece53e424f534df782f230d66fa5ddc4a88",
+      "status": "copied",
+      "product_sha256": "c646b7481b8d6e66dc63be03820caece53e424f534df782f230d66fa5ddc4a88"
+    },
+    {
+      "path": "frontend_pos/src/api/paymentApi.ts",
+      "source_sha256": "83c2f95def0c4c23ccc90c98db1f33256f9b680dcd8e31d2295d5ccce0804861",
+      "status": "copied",
+      "product_sha256": "83c2f95def0c4c23ccc90c98db1f33256f9b680dcd8e31d2295d5ccce0804861"
+    },
+    {
+      "path": "frontend_pos/src/api/printJobApi.ts",
+      "source_sha256": "6ffad7426a1c48b9c2ab57c692f58ecb1cfe714a12ce874d417cb2aca748b49f",
+      "status": "copied",
+      "product_sha256": "6ffad7426a1c48b9c2ab57c692f58ecb1cfe714a12ce874d417cb2aca748b49f"
+    },
+    {
+      "path": "frontend_pos/src/api/recipeApi.ts",
+      "source_sha256": "739e0871a78e85f37da4b1fbaceab9ff6b516d8178de3bcaf39a4645e3856653",
+      "status": "copied",
+      "product_sha256": "739e0871a78e85f37da4b1fbaceab9ff6b516d8178de3bcaf39a4645e3856653"
+    },
+    {
+      "path": "frontend_pos/src/api/reportApi.ts",
+      "source_sha256": "89466a5755278afbedef94b6d4ca6ef3262a4c4cd6fd197048ab245fd68e16e4",
+      "status": "copied",
+      "product_sha256": "89466a5755278afbedef94b6d4ca6ef3262a4c4cd6fd197048ab245fd68e16e4"
+    },
+    {
+      "path": "frontend_pos/src/api/settingsApi.ts",
+      "source_sha256": "32032e09a936e49981329bdd0a8683b5cfb8b9eceae5307e4a5433ef3fe27c82",
+      "status": "copied",
+      "product_sha256": "32032e09a936e49981329bdd0a8683b5cfb8b9eceae5307e4a5433ef3fe27c82"
+    },
+    {
+      "path": "frontend_pos/src/api/tableApi.ts",
+      "source_sha256": "84b9e4a446054141cf409b8d23dfef2ca43a43b21fa447f11e6888c1e9f84e6e",
+      "status": "copied",
+      "product_sha256": "84b9e4a446054141cf409b8d23dfef2ca43a43b21fa447f11e6888c1e9f84e6e"
+    },
+    {
+      "path": "frontend_pos/src/api/uploadApi.ts",
+      "source_sha256": "184cfa10bb36641b5cec4fc8627f54796aaf2951a86306a0a48553350e562bf0",
+      "status": "copied",
+      "product_sha256": "184cfa10bb36641b5cec4fc8627f54796aaf2951a86306a0a48553350e562bf0"
+    },
+    {
+      "path": "frontend_pos/src/app/App.tsx",
+      "source_sha256": "fccd02f23d7f55db72633f95fd59e83df2dc3ebbc63c6076c4bc368bb9443d04",
+      "status": "copied",
+      "product_sha256": "fccd02f23d7f55db72633f95fd59e83df2dc3ebbc63c6076c4bc368bb9443d04"
+    },
+    {
+      "path": "frontend_pos/src/assets/hero.png",
+      "source_sha256": "881ffbcaafc212e49addad08846a5b82761355fa20624253af3477ba33262c5c",
+      "status": "excluded",
+      "reason": "Unapproved source artwork; referenced assets receive neutral vector replacements."
+    },
+    {
+      "path": "frontend_pos/src/contexts/LanguageContext.tsx",
+      "source_sha256": "0a973e21d3b8e0735bbe3193f9ebb9e8fd3f6be1541e9b0aeed9ece054d80bb3",
+      "status": "copied",
+      "product_sha256": "0a973e21d3b8e0735bbe3193f9ebb9e8fd3f6be1541e9b0aeed9ece054d80bb3"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/components/KitchenAutoPrintListener.tsx",
+      "source_sha256": "f7a0dc31dfe20b4e2ecc48c8977f0999410914997d6d5a69af3258dde344deb7",
+      "status": "copied",
+      "product_sha256": "f7a0dc31dfe20b4e2ecc48c8977f0999410914997d6d5a69af3258dde344deb7"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/components/KitchenPrintLanguageStatus.tsx",
+      "source_sha256": "42810ffe22a042c38772af9b516c7b8a15411949ea1a45ffcb748811e9ed05b6",
+      "status": "copied",
+      "product_sha256": "42810ffe22a042c38772af9b516c7b8a15411949ea1a45ffcb748811e9ed05b6"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/components/KitchenReprintDialog.tsx",
+      "source_sha256": "d7a8b011a75404666d42c4d8b9991667f81ca827c6dbf3a984e67c9d819363e3",
+      "status": "copied",
+      "product_sha256": "d7a8b011a75404666d42c4d8b9991667f81ca827c6dbf3a984e67c9d819363e3"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/components/OrderGroupPaymentDialog.tsx",
+      "source_sha256": "4ff2dade252a08482aa7eeb6b13a277f52bfd8debccec14e08b1281b0febe774",
+      "status": "copied",
+      "product_sha256": "4ff2dade252a08482aa7eeb6b13a277f52bfd8debccec14e08b1281b0febe774"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/components/RestaurantSwitchControl.tsx",
+      "source_sha256": "6e4173b08ff519011b062a698c2e113c4264a246521092be9df46c53e3b01d25",
+      "status": "copied",
+      "product_sha256": "6e4173b08ff519011b062a698c2e113c4264a246521092be9df46c53e3b01d25"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/components/ShowcaseSettingsCard.tsx",
+      "source_sha256": "5ab1132330ed1c438775f435fabb1828b3833a0435d133c696af5bad68c4eeb5",
+      "status": "copied",
+      "product_sha256": "5ab1132330ed1c438775f435fabb1828b3833a0435d133c696af5bad68c4eeb5"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/layout/AdminLayout.tsx",
+      "source_sha256": "67993ae3486d28ee3fd92dd9a1b721073f834b1ca644227f727bf5326737bd65",
+      "status": "copied",
+      "product_sha256": "67993ae3486d28ee3fd92dd9a1b721073f834b1ca644227f727bf5326737bd65"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/layout/Navbar.tsx",
+      "source_sha256": "9636545428c428a2acf74f25feaf6ba7fa63d1dacf6ae65658aa51f3618e882a",
+      "status": "copied",
+      "product_sha256": "9636545428c428a2acf74f25feaf6ba7fa63d1dacf6ae65658aa51f3618e882a"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/layout/Sidebar.tsx",
+      "source_sha256": "560e179042118f33514b9d7a55d2d1d69a94418c690e9203a714ffd29aa5fa73",
+      "status": "copied",
+      "product_sha256": "560e179042118f33514b9d7a55d2d1d69a94418c690e9203a714ffd29aa5fa73"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/lib/orderDisplaySummary.ts",
+      "source_sha256": "79cbfbe718d409e7a5705a494a35956ef5fd009b9c93bab6788512e823982b3b",
+      "status": "copied",
+      "product_sha256": "79cbfbe718d409e7a5705a494a35956ef5fd009b9c93bab6788512e823982b3b"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/manualOrder.ts",
+      "source_sha256": "5f9a90e51aa5ab942230a92a81ff05f8fd45dc96874e199a12a40215cb7fa189",
+      "status": "copied",
+      "product_sha256": "5f9a90e51aa5ab942230a92a81ff05f8fd45dc96874e199a12a40215cb7fa189"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/CategoriesPage.tsx",
+      "source_sha256": "828856a265da4f438cf9c024a5932dca1516b692ce92f31587318e4cce363464",
+      "status": "copied",
+      "product_sha256": "828856a265da4f438cf9c024a5932dca1516b692ce92f31587318e4cce363464"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/CustomizationsPage.tsx",
+      "source_sha256": "4f7f6c135fabae9b4deb73e611cf083958fb70f3698a5ca0bcb6142f0b6fd974",
+      "status": "copied",
+      "product_sha256": "4f7f6c135fabae9b4deb73e611cf083958fb70f3698a5ca0bcb6142f0b6fd974"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/DailySpecialsPage.tsx",
+      "source_sha256": "d896a2635bc5432f608968118263436591f6ed55495ffebd70721cfac3ebb6a8",
+      "status": "copied",
+      "product_sha256": "d896a2635bc5432f608968118263436591f6ed55495ffebd70721cfac3ebb6a8"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/DashboardPage.tsx",
+      "source_sha256": "09b877c5b683258e95ca648213dee1393a7f4ae34f6ff2e2e4cac0a2182bd464",
+      "status": "copied",
+      "product_sha256": "09b877c5b683258e95ca648213dee1393a7f4ae34f6ff2e2e4cac0a2182bd464"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/ExpensesPage.tsx",
+      "source_sha256": "19613411d30ff1b1681e2ca9c5f2306c940fe6809fc0208db2c280c22b4b8221",
+      "status": "copied",
+      "product_sha256": "19613411d30ff1b1681e2ca9c5f2306c940fe6809fc0208db2c280c22b4b8221"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/InventoryFifoPage.tsx",
+      "source_sha256": "3805a2da3741cffaa949fa977c3e64f0ab4ebb6f736571fc637fece368bc545c",
+      "status": "copied",
+      "product_sha256": "3805a2da3741cffaa949fa977c3e64f0ab4ebb6f736571fc637fece368bc545c"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/InventoryPage.tsx",
+      "source_sha256": "4099a4241585508b1241029b816bae51d9d0ac1ed46d565b76d4e6808ee56560",
+      "status": "copied",
+      "product_sha256": "4099a4241585508b1241029b816bae51d9d0ac1ed46d565b76d4e6808ee56560"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/LoginPage.tsx",
+      "source_sha256": "8127b68f3833bb45d0cfc26f54cfacdb7c33d32d71bcc194f17074cb382756dd",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "979bab6dab5a62b839026629db3e37c76e1e0795f59364c0b241a05b69d7a9bb"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/ManualOrderPage.tsx",
+      "source_sha256": "d97396307a5888511775c2a29b23d7e53cd6efda2862bb635f24bd6733581588",
+      "status": "copied",
+      "product_sha256": "d97396307a5888511775c2a29b23d7e53cd6efda2862bb635f24bd6733581588"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/MenuPage.tsx",
+      "source_sha256": "aa77feff6d444b5ea60fb694de9c7c67b3f8b4a219a86b58f570aa04af4971d0",
+      "status": "copied",
+      "product_sha256": "aa77feff6d444b5ea60fb694de9c7c67b3f8b4a219a86b58f570aa04af4971d0"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/OrderDetailPage.tsx",
+      "source_sha256": "b6def22c3ffe0903374785914479bfe1ba1c961c2ba3a333efebb806cf9d1797",
+      "status": "copied",
+      "product_sha256": "b6def22c3ffe0903374785914479bfe1ba1c961c2ba3a333efebb806cf9d1797"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/OrdersPage.tsx",
+      "source_sha256": "6a089fbeb57d163dcd16af31c9320aed1d14676884e4b0d5e30449fd344ecc6f",
+      "status": "copied",
+      "product_sha256": "6a089fbeb57d163dcd16af31c9320aed1d14676884e4b0d5e30449fd344ecc6f"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/RecipesPage.tsx",
+      "source_sha256": "55e208956fb0c37e4c31c39123b10e495b9386f6774227d3cc3814f5e84ef831",
+      "status": "copied",
+      "product_sha256": "55e208956fb0c37e4c31c39123b10e495b9386f6774227d3cc3814f5e84ef831"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/ReportsPage.tsx",
+      "source_sha256": "96ce83cc9d2064bf06eed07ee182fce42952cc7a3e70cd8ca1607c8d0ed0e4ea",
+      "status": "copied",
+      "product_sha256": "96ce83cc9d2064bf06eed07ee182fce42952cc7a3e70cd8ca1607c8d0ed0e4ea"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/SettingsPage.tsx",
+      "source_sha256": "7164a396f1ddb0a67accd9ab51981a9b12081c2629192175267f9bab9f629f7c",
+      "status": "copied",
+      "product_sha256": "7164a396f1ddb0a67accd9ab51981a9b12081c2629192175267f9bab9f629f7c"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/StaffConsumptionPage.tsx",
+      "source_sha256": "32977a1bcbfea6b68bff9f83873f05487889462d6ece84dc72e7e1e0a912c4c4",
+      "status": "copied",
+      "product_sha256": "32977a1bcbfea6b68bff9f83873f05487889462d6ece84dc72e7e1e0a912c4c4"
+    },
+    {
+      "path": "frontend_pos/src/features/admin/pages/TablesPage.tsx",
+      "source_sha256": "7897ca66821b2f94444210220d2359d249b78ea5fd908bf28ec51eb47d50abe1",
+      "status": "copied",
+      "product_sha256": "7897ca66821b2f94444210220d2359d249b78ea5fd908bf28ec51eb47d50abe1"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/CustomerCartContext.tsx",
+      "source_sha256": "445e397882818605831a2fef3a78e8f7097ebf01279b603517ba47358adf91a1",
+      "status": "copied",
+      "product_sha256": "445e397882818605831a2fef3a78e8f7097ebf01279b603517ba47358adf91a1"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/BackToTopButton.tsx",
+      "source_sha256": "676e8e4ece96558484cf310081e8ff01c051389ad0b46d4f8096ffba5b7d7fe2",
+      "status": "copied",
+      "product_sha256": "676e8e4ece96558484cf310081e8ff01c051389ad0b46d4f8096ffba5b7d7fe2"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/BottomNav.tsx",
+      "source_sha256": "c73664b98a5189189b9dd62cfaf5ac64d6f4c1ecaa266dc46f1d96adcfe3ad59",
+      "status": "copied",
+      "product_sha256": "c73664b98a5189189b9dd62cfaf5ac64d6f4c1ecaa266dc46f1d96adcfe3ad59"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CategoryPill.tsx",
+      "source_sha256": "e53c0f9bd84bae09aa57d7de26d566969b7dad8e7a0f42125c6dd3316aaa79a8",
+      "status": "copied",
+      "product_sha256": "e53c0f9bd84bae09aa57d7de26d566969b7dad8e7a0f42125c6dd3316aaa79a8"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/ContactIcon.tsx",
+      "source_sha256": "0cd3ddb0e52ebc958d5ec398d84d3adf71b7140249798ad060650a6a0ba895d2",
+      "status": "copied",
+      "product_sha256": "0cd3ddb0e52ebc958d5ec398d84d3adf71b7140249798ad060650a6a0ba895d2"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CustomerDraftReview.tsx",
+      "source_sha256": "ac8d9ce65143cfef060c02b94efe3ee4644761e36f88c8bdba60d2cbeb4a0f4f",
+      "status": "copied",
+      "product_sha256": "ac8d9ce65143cfef060c02b94efe3ee4644761e36f88c8bdba60d2cbeb4a0f4f"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CustomerEmptyState.tsx",
+      "source_sha256": "40b512e41f16f5cbe895611c5078a3dbd3df9cc4bdc263f9d6a682145d24794e",
+      "status": "copied",
+      "product_sha256": "40b512e41f16f5cbe895611c5078a3dbd3df9cc4bdc263f9d6a682145d24794e"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CustomerFoodCard.tsx",
+      "source_sha256": "7dd8125cf44e9dc86a20b476e1cf9a7c28787d8b86881078b05902ea28b9741d",
+      "status": "copied",
+      "product_sha256": "7dd8125cf44e9dc86a20b476e1cf9a7c28787d8b86881078b05902ea28b9741d"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CustomerHeader.tsx",
+      "source_sha256": "069cdd5faade694521f27ffedf271a87082ba2320a911f65df569fd742fd2158",
+      "status": "copied",
+      "product_sha256": "069cdd5faade694521f27ffedf271a87082ba2320a911f65df569fd742fd2158"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CustomerLoadingSkeleton.tsx",
+      "source_sha256": "49f40f8832646eb664012b2adebd59f822fee2053f43b7d427106b53a0ae472e",
+      "status": "copied",
+      "product_sha256": "49f40f8832646eb664012b2adebd59f822fee2053f43b7d427106b53a0ae472e"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CustomerOrderStatusListener.tsx",
+      "source_sha256": "80662a6150c4bc783ffb7058d4105ffb832a3e4922d145d173b7a559ec8174fa",
+      "status": "copied",
+      "product_sha256": "80662a6150c4bc783ffb7058d4105ffb832a3e4922d145d173b7a559ec8174fa"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/CustomerShell.tsx",
+      "source_sha256": "467a026b197dd2dc9c86d2772d0f02fe183c405b6c601b1cfe563e1e35a7cee2",
+      "status": "copied",
+      "product_sha256": "467a026b197dd2dc9c86d2772d0f02fe183c405b6c601b1cfe563e1e35a7cee2"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/PublicLegalLinks.tsx",
+      "source_sha256": "3d9c20c1c46c83ef7f3779aebe09ba053e806e09e5865ad49a6886d65e066e62",
+      "status": "copied",
+      "product_sha256": "3d9c20c1c46c83ef7f3779aebe09ba053e806e09e5865ad49a6886d65e066e62"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/PublicMenuLanguagePicker.tsx",
+      "source_sha256": "cfbce45dae31af75046e9163d2d8648552f8d2161827c31a23108d8e47d2c83a",
+      "status": "copied",
+      "product_sha256": "cfbce45dae31af75046e9163d2d8648552f8d2161827c31a23108d8e47d2c83a"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/QuantitySelector.tsx",
+      "source_sha256": "f70c16441c516c974c14da17f4eba0eabf59db4fb661dd942dd7ec9cc9270c70",
+      "status": "copied",
+      "product_sha256": "f70c16441c516c974c14da17f4eba0eabf59db4fb661dd942dd7ec9cc9270c70"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/ShopLocator.tsx",
+      "source_sha256": "5a3f92b300c3a5a6b0e69505f9d33afbcfb9c114562341e097fa570f07f948f9",
+      "status": "copied",
+      "product_sha256": "5a3f92b300c3a5a6b0e69505f9d33afbcfb9c114562341e097fa570f07f948f9"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/components/StickyCheckoutFooter.tsx",
+      "source_sha256": "b37674ed2db3254f5fa7e1907222d5ce6328a2e202661e9c087444f9b40b1aa5",
+      "status": "copied",
+      "product_sha256": "b37674ed2db3254f5fa7e1907222d5ce6328a2e202661e9c087444f9b40b1aa5"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/customerCancellationAlerts.ts",
+      "source_sha256": "c883f449f9b2797d8c29c7636a39f72055d75b6a4577c33d8f245a65b143eac8",
+      "status": "copied",
+      "product_sha256": "c883f449f9b2797d8c29c7636a39f72055d75b6a4577c33d8f245a65b143eac8"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/customerDrafts.ts",
+      "source_sha256": "52322496d56c5320d0357b4e24bee28bd704dad336c7668f3d92851ea386f157",
+      "status": "copied",
+      "product_sha256": "52322496d56c5320d0357b4e24bee28bd704dad336c7668f3d92851ea386f157"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/customerI18n.ts",
+      "source_sha256": "c95a62d5e1141727f3651bf595cb451563c80d22ffb5837f919d1970e3c79d6f",
+      "status": "copied",
+      "product_sha256": "c95a62d5e1141727f3651bf595cb451563c80d22ffb5837f919d1970e3c79d6f"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/customerMenuStore.ts",
+      "source_sha256": "62e9c16819d410541c129516f717028db1e209d06851bc7a5c4cd1c24ec2ec36",
+      "status": "copied",
+      "product_sha256": "62e9c16819d410541c129516f717028db1e209d06851bc7a5c4cd1c24ec2ec36"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/customerSessionOrders.ts",
+      "source_sha256": "e8643108011c7804d524becbee48849a905ce1b7c525dcb6d686c140fc9b639a",
+      "status": "copied",
+      "product_sha256": "e8643108011c7804d524becbee48849a905ce1b7c525dcb6d686c140fc9b639a"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/customerTypes.ts",
+      "source_sha256": "de2877719b9132e2dd7a5a8c4d729a0db3e11ffa3e0148ba95c202a343b0c07d",
+      "status": "copied",
+      "product_sha256": "de2877719b9132e2dd7a5a8c4d729a0db3e11ffa3e0148ba95c202a343b0c07d"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/deliverySession.ts",
+      "source_sha256": "5803d29df1b4ac80d44eb47d84df3997b7dcbf3bf3423e0b847b634a27554367",
+      "status": "copied",
+      "product_sha256": "5803d29df1b4ac80d44eb47d84df3997b7dcbf3bf3423e0b847b634a27554367"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerCartPage.tsx",
+      "source_sha256": "3393fdd1b59029fafde908acd3160b28a22199f233df4a55f36c2fbc1788dbc7",
+      "status": "copied",
+      "product_sha256": "3393fdd1b59029fafde908acd3160b28a22199f233df4a55f36c2fbc1788dbc7"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerCheckoutPage.tsx",
+      "source_sha256": "3f27007f397463fdc3caf99ed501c357c1e64b16db2cd135a8615ec5aa09ade1",
+      "status": "copied",
+      "product_sha256": "3f27007f397463fdc3caf99ed501c357c1e64b16db2cd135a8615ec5aa09ade1"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerMenuDetailPage.tsx",
+      "source_sha256": "cd3eb12794363d282437f19e125d7a7226453d924f1f38ee7cc5380f2ba281f3",
+      "status": "copied",
+      "product_sha256": "cd3eb12794363d282437f19e125d7a7226453d924f1f38ee7cc5380f2ba281f3"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerMenuPage.tsx",
+      "source_sha256": "5dba7a3fc9c232a2f9fb12d463886ad5a5de6f6323dca10ee84e87309c8fb59d",
+      "status": "copied",
+      "product_sha256": "5dba7a3fc9c232a2f9fb12d463886ad5a5de6f6323dca10ee84e87309c8fb59d"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerMorePage.tsx",
+      "source_sha256": "5b1e273a9b629f983f89b42ee0cd76fb33fcf8f8781242cc9131c1cc09c3b79e",
+      "status": "copied",
+      "product_sha256": "5b1e273a9b629f983f89b42ee0cd76fb33fcf8f8781242cc9131c1cc09c3b79e"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerOrderModePage.tsx",
+      "source_sha256": "e31b7f6312e225e7e5e4c7f462917c4ffb4f2e33bde25e4e7415881d5aa10b2f",
+      "status": "copied",
+      "product_sha256": "e31b7f6312e225e7e5e4c7f462917c4ffb4f2e33bde25e4e7415881d5aa10b2f"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerOrderSuccessPage.tsx",
+      "source_sha256": "1a0b162e984bb671f92bb9bd8276735077287c3d5559b6610af0969fd9585bfe",
+      "status": "copied",
+      "product_sha256": "1a0b162e984bb671f92bb9bd8276735077287c3d5559b6610af0969fd9585bfe"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/CustomerOrdersPage.tsx",
+      "source_sha256": "905d26d550cd9446b7045f005083144b947e4217e3a423777c332111195af329",
+      "status": "copied",
+      "product_sha256": "905d26d550cd9446b7045f005083144b947e4217e3a423777c332111195af329"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/PublicLegalPage.tsx",
+      "source_sha256": "7fc1cd6844317c616c658c2dbb4c34c29a83e2e72d1e88e65a6e33a2725267b8",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "22b981f5cc353a47719d94c61b2c486b6d0aa72337ab8ba550fa098c3b7ccb68"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/PublicMenuPage.tsx",
+      "source_sha256": "637d44be6601260ac8647c2c563afa03f36cd6895ac850ef3300e786e8fa7959",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "39d60099bf8911131fe0905ad3fa2e46c9d3fd24e32681477ad66ea1050af19b"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/RestaurantHomePage.tsx",
+      "source_sha256": "2aaab468acf2c4d0c66dca9774d57414dbdad39e32798c6642f7a7eb9f2e1aa1",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "5b68f45d0bd40c41aa456f700405efee38d8a5032f9a633bd095291362740127"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/publicLegal.css",
+      "source_sha256": "95a1470bdee69c79cab2c5c720b0948f07441fe5b4a2a87f99ea713a9d7299f4",
+      "status": "copied",
+      "product_sha256": "95a1470bdee69c79cab2c5c720b0948f07441fe5b4a2a87f99ea713a9d7299f4"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/publicMenu.css",
+      "source_sha256": "23caa75a9794a0b72a019519739610d51f8f78eb6e94c2aae8f81156c17dcf2a",
+      "status": "copied",
+      "product_sha256": "23caa75a9794a0b72a019519739610d51f8f78eb6e94c2aae8f81156c17dcf2a"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/pages/restaurantHome.css",
+      "source_sha256": "b16193e492a83241fdb97ddaa0534113d3d27383391c57ffd83982e2ea9b69cd",
+      "status": "copied",
+      "product_sha256": "b16193e492a83241fdb97ddaa0534113d3d27383391c57ffd83982e2ea9b69cd"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/publicMenu.ts",
+      "source_sha256": "2cf4a111b5fd4a34fb7eb6567bd00a31b07331d8f136793aba21e57b0de70f87",
+      "status": "sanitized",
+      "reason": "Import sanitization: fictional contact/location fixtures, non-routable origins, vector asset references, seed configuration, or repository boundaries; see import report.",
+      "product_sha256": "3736bee50455e78c1414dad467d1860adb4cd400fd752df530667f7cfe974562"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/publicMetadata.ts",
+      "source_sha256": "4032f2d86a571221b14a4955c2b0991bf55daa8dd698a227374dbd67183adb4b",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "1733ded5c16ac5eb518352a6275c745690f50b475f7aa4e5c8c3a5cd0ed24c69"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/showcase.ts",
+      "source_sha256": "b09104ee3e4fbde8dfdf8f683fd93600da93694f31397a76e448e2317c61b0d5",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "c904093becf921b1a78a28430b8741fdedf8b2f58d93882d832f64dfe718f780"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/showcaseCopy.ts",
+      "source_sha256": "68f476e279d2beffa0396eb55373ff809f1974ffa267d2da6652a9597cf78f2d",
+      "status": "copied",
+      "product_sha256": "68f476e279d2beffa0396eb55373ff809f1974ffa267d2da6652a9597cf78f2d"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/useCustomerTableSelection.ts",
+      "source_sha256": "229a27db366b23f87c6859b19ce66e2691e464c630f237b8efd6b3602c7ed2e4",
+      "status": "copied",
+      "product_sha256": "229a27db366b23f87c6859b19ce66e2691e464c630f237b8efd6b3602c7ed2e4"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/usePublicPrices.ts",
+      "source_sha256": "4766b80b276da329bdb9f42383da97107f67b21bc21d26c1bff377eafeb47088",
+      "status": "copied",
+      "product_sha256": "4766b80b276da329bdb9f42383da97107f67b21bc21d26c1bff377eafeb47088"
+    },
+    {
+      "path": "frontend_pos/src/features/customer/useShowcaseCarousel.ts",
+      "source_sha256": "76a08e727afa4e1435dc2825189314967b36426d8f5ec2312b7209ac2284fddb",
+      "status": "copied",
+      "product_sha256": "76a08e727afa4e1435dc2825189314967b36426d8f5ec2312b7209ac2284fddb"
+    },
+    {
+      "path": "frontend_pos/src/index.css",
+      "source_sha256": "944e6e12c0067a6767836a78ad6c4095b829f966b44f33bc95cfef1401ab3c10",
+      "status": "copied",
+      "product_sha256": "944e6e12c0067a6767836a78ad6c4095b829f966b44f33bc95cfef1401ab3c10"
+    },
+    {
+      "path": "frontend_pos/src/lib/paymentSocket.ts",
+      "source_sha256": "cf64dfc02f5c0f33ff8f5ffb552ea164b03a4d02cd8ee87b96f959b3ed187d17",
+      "status": "copied",
+      "product_sha256": "cf64dfc02f5c0f33ff8f5ffb552ea164b03a4d02cd8ee87b96f959b3ed187d17"
+    },
+    {
+      "path": "frontend_pos/src/lib/socket.ts",
+      "source_sha256": "10cd64f478028fc9768116788794f5bbdcaae999f17c3145de0792d7cc13afd9",
+      "status": "copied",
+      "product_sha256": "10cd64f478028fc9768116788794f5bbdcaae999f17c3145de0792d7cc13afd9"
+    },
+    {
+      "path": "frontend_pos/src/main.tsx",
+      "source_sha256": "b405ec411ac6861145c6e43a3e8a4ce58e93cd52d28823ffd11370f155bfff5a",
+      "status": "copied",
+      "product_sha256": "b405ec411ac6861145c6e43a3e8a4ce58e93cd52d28823ffd11370f155bfff5a"
+    },
+    {
+      "path": "frontend_pos/src/routes/HomeRoute.tsx",
+      "source_sha256": "da6d13bef2bbff947d7cb68fda1415b8d094a7d5a235ced68e0e63815a0fa41a",
+      "status": "copied",
+      "product_sha256": "da6d13bef2bbff947d7cb68fda1415b8d094a7d5a235ced68e0e63815a0fa41a"
+    },
+    {
+      "path": "frontend_pos/src/routes/RequireAuth.tsx",
+      "source_sha256": "1b99af4679baef67db75338f009ecdcce339ed6059ec098c83676fdd7bb59d55",
+      "status": "copied",
+      "product_sha256": "1b99af4679baef67db75338f009ecdcce339ed6059ec098c83676fdd7bb59d55"
+    },
+    {
+      "path": "frontend_pos/src/routes/adminAccess.ts",
+      "source_sha256": "f546035c98b6f0e286f52ee3cbe7d8b9a801e4889e7d862e49cea4e0342a4714",
+      "status": "copied",
+      "product_sha256": "f546035c98b6f0e286f52ee3cbe7d8b9a801e4889e7d862e49cea4e0342a4714"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/CollapsibleSection.tsx",
+      "source_sha256": "83a25c52e4795881d7ab5e6eac7236cd566329269364135398bd8ffed3216584",
+      "status": "copied",
+      "product_sha256": "83a25c52e4795881d7ab5e6eac7236cd566329269364135398bd8ffed3216584"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/ConfirmDialog.tsx",
+      "source_sha256": "99108ce369d673a21d1e1a304362e10555377bf8b2cfd0943d0262c7ee9b42be",
+      "status": "copied",
+      "product_sha256": "99108ce369d673a21d1e1a304362e10555377bf8b2cfd0943d0262c7ee9b42be"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/EmptyState.tsx",
+      "source_sha256": "960f793ea57c2a78254f1786030ab22e8e9d76ef9ef03dc2819624080c9b8ca6",
+      "status": "copied",
+      "product_sha256": "960f793ea57c2a78254f1786030ab22e8e9d76ef9ef03dc2819624080c9b8ca6"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/ImageWithFallback.tsx",
+      "source_sha256": "79caaf9d1736698c090823383f7b18a9496e9c1309a40f925c8aeb37e496bd8e",
+      "status": "copied",
+      "product_sha256": "79caaf9d1736698c090823383f7b18a9496e9c1309a40f925c8aeb37e496bd8e"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/MenuViewToggle.tsx",
+      "source_sha256": "1cbff43165827c8996abba619a7947e82235fd39d34fd7e89ef651be12a30f07",
+      "status": "copied",
+      "product_sha256": "1cbff43165827c8996abba619a7947e82235fd39d34fd7e89ef651be12a30f07"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/MultiSelectDropdown.tsx",
+      "source_sha256": "4f7c4e050a7c4fb35e5013fde8d0d9c6282f215a95dbbaeffa584fb9d8151e31",
+      "status": "copied",
+      "product_sha256": "4f7c4e050a7c4fb35e5013fde8d0d9c6282f215a95dbbaeffa584fb9d8151e31"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/PaymentMethodDialog.tsx",
+      "source_sha256": "917d0812155ff6229da0f6377ef9c53718189781ae2ece7c4c8f8d25570e8eb3",
+      "status": "copied",
+      "product_sha256": "917d0812155ff6229da0f6377ef9c53718189781ae2ece7c4c8f8d25570e8eb3"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/Skeleton.tsx",
+      "source_sha256": "20758e3c7600c95a1b213d5412a090b9b83b8a22c09a07bc19b85ba52d709821",
+      "status": "copied",
+      "product_sha256": "20758e3c7600c95a1b213d5412a090b9b83b8a22c09a07bc19b85ba52d709821"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/StatusPill.tsx",
+      "source_sha256": "a9eea43811e46f5a23bc5b290ca166e442634a3d3dc29af1a8459f3282355dfc",
+      "status": "copied",
+      "product_sha256": "a9eea43811e46f5a23bc5b290ca166e442634a3d3dc29af1a8459f3282355dfc"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/StockInputs.tsx",
+      "source_sha256": "a0f7d84d487042e6e4bef8b408f04a39d1a7b77e0062ebbd0837c566fdc30cde",
+      "status": "copied",
+      "product_sha256": "a0f7d84d487042e6e4bef8b408f04a39d1a7b77e0062ebbd0837c566fdc30cde"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/Tooltip.tsx",
+      "source_sha256": "3d48bad7901d4ced0239f42501d639da744070782c65a74a03ac56755b1f9d5d",
+      "status": "copied",
+      "product_sha256": "3d48bad7901d4ced0239f42501d639da744070782c65a74a03ac56755b1f9d5d"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/chart.tsx",
+      "source_sha256": "e3e14ac980ce857edda5414ceaf8d7e504b5be37a4d99c28ff67c4c2535f51ff",
+      "status": "copied",
+      "product_sha256": "e3e14ac980ce857edda5414ceaf8d7e504b5be37a4d99c28ff67c4c2535f51ff"
+    },
+    {
+      "path": "frontend_pos/src/shared/ui/utils.ts",
+      "source_sha256": "d1f1e0d62cb8d8d1e04c26e14de842d8a151f75812d81b046c65b5d1fe8e4b27",
+      "status": "copied",
+      "product_sha256": "d1f1e0d62cb8d8d1e04c26e14de842d8a151f75812d81b046c65b5d1fe8e4b27"
+    },
+    {
+      "path": "frontend_pos/src/stores/authStore.ts",
+      "source_sha256": "99d58991c30fa239eb202a04dbbd35c4f393485a0c8f06aab46c02877f2bef03",
+      "status": "copied",
+      "product_sha256": "99d58991c30fa239eb202a04dbbd35c4f393485a0c8f06aab46c02877f2bef03"
+    },
+    {
+      "path": "frontend_pos/src/styles/fonts.css",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "copied",
+      "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "frontend_pos/src/styles/globals.css",
+      "source_sha256": "50b8044bc754696be3fb28206c75cc9a938c828189799dfe0967985652b0e836",
+      "status": "copied",
+      "product_sha256": "50b8044bc754696be3fb28206c75cc9a938c828189799dfe0967985652b0e836"
+    },
+    {
+      "path": "frontend_pos/src/styles/index.css",
+      "source_sha256": "ec5636cfe76530ae8269a00bf8cd78098a4803e40dc6d5be9f69580370294f88",
+      "status": "copied",
+      "product_sha256": "ec5636cfe76530ae8269a00bf8cd78098a4803e40dc6d5be9f69580370294f88"
+    },
+    {
+      "path": "frontend_pos/src/styles/tailwind.css",
+      "source_sha256": "1db318312e8463189e249e0f696f4261eee5e586ef9a4be3b85c17646114e1bc",
+      "status": "copied",
+      "product_sha256": "1db318312e8463189e249e0f696f4261eee5e586ef9a4be3b85c17646114e1bc"
+    },
+    {
+      "path": "frontend_pos/src/styles/theme.css",
+      "source_sha256": "5472c7c6721195f32c0c46d2a7ae216630115cf648a60d4837fcc41540ef2a1f",
+      "status": "copied",
+      "product_sha256": "5472c7c6721195f32c0c46d2a7ae216630115cf648a60d4837fcc41540ef2a1f"
+    },
+    {
+      "path": "frontend_pos/src/types/api.ts",
+      "source_sha256": "4e5156f87d4b1e125712c93f5ff2da572263ca3e76edb2a60c1f452b3226da14",
+      "status": "copied",
+      "product_sha256": "4e5156f87d4b1e125712c93f5ff2da572263ca3e76edb2a60c1f452b3226da14"
+    },
+    {
+      "path": "frontend_pos/src/types/auth.ts",
+      "source_sha256": "02e64c486f47db964ef6802290082b2cedb906fa5864976b3ef5085e7561ef37",
+      "status": "copied",
+      "product_sha256": "02e64c486f47db964ef6802290082b2cedb906fa5864976b3ef5085e7561ef37"
+    },
+    {
+      "path": "frontend_pos/src/types/domain.ts",
+      "source_sha256": "4b9b38cfcfadda0390719213a972ff4f7db1bac84780bb341245ea151827a416",
+      "status": "copied",
+      "product_sha256": "4b9b38cfcfadda0390719213a972ff4f7db1bac84780bb341245ea151827a416"
+    },
+    {
+      "path": "frontend_pos/src/utils/bluetoothPrinter.ts",
+      "source_sha256": "0179daaef381e6a71541460eccf47ac5b6aaacb83c58846b45e8ac173113518d",
+      "status": "copied",
+      "product_sha256": "0179daaef381e6a71541460eccf47ac5b6aaacb83c58846b45e8ac173113518d"
+    },
+    {
+      "path": "frontend_pos/src/utils/errors.ts",
+      "source_sha256": "d1ab2ef7fca8ff5183a6e7798fd9cc5f9b4c7e5b8c2f61b4378882fa642a997c",
+      "status": "copied",
+      "product_sha256": "d1ab2ef7fca8ff5183a6e7798fd9cc5f9b4c7e5b8c2f61b4378882fa642a997c"
+    },
+    {
+      "path": "frontend_pos/src/utils/fileDownload.ts",
+      "source_sha256": "8453803aca733e82fee21c54b1cae6b3f8cbce42dbaa45d93900b8b3edd0115b",
+      "status": "copied",
+      "product_sha256": "8453803aca733e82fee21c54b1cae6b3f8cbce42dbaa45d93900b8b3edd0115b"
+    },
+    {
+      "path": "frontend_pos/src/utils/format.ts",
+      "source_sha256": "43209c4f505c9725b3f5c198fc69c17c337213ef06839114a175e678c950e037",
+      "status": "copied",
+      "product_sha256": "43209c4f505c9725b3f5c198fc69c17c337213ef06839114a175e678c950e037"
+    },
+    {
+      "path": "frontend_pos/src/utils/kitchenReprintIntent.ts",
+      "source_sha256": "78c3b7cd9d2a5a09c1aa1d91bb714d1519a81009f3fb1533b344cf9928fa935f",
+      "status": "copied",
+      "product_sha256": "78c3b7cd9d2a5a09c1aa1d91bb714d1519a81009f3fb1533b344cf9928fa935f"
+    },
+    {
+      "path": "frontend_pos/src/utils/mediumAppPrinter.ts",
+      "source_sha256": "799d2de294cb103d2eef077006ba20dfe307c55af7e3c542f04e199d0002eda4",
+      "status": "copied",
+      "product_sha256": "799d2de294cb103d2eef077006ba20dfe307c55af7e3c542f04e199d0002eda4"
+    },
+    {
+      "path": "frontend_pos/src/utils/menuViewPreference.ts",
+      "source_sha256": "26edf608aa34825c4d7907cc3a4d8802001df73d77c5ad603463b7f930d0595a",
+      "status": "copied",
+      "product_sha256": "26edf608aa34825c4d7907cc3a4d8802001df73d77c5ad603463b7f930d0595a"
+    },
+    {
+      "path": "frontend_pos/src/utils/nativeBluetoothPrinter.ts",
+      "source_sha256": "e471cf00661df63e7a55ae826ce6708c3cf7dcd7b99e0de9e2197b6c3806e55b",
+      "status": "copied",
+      "product_sha256": "e471cf00661df63e7a55ae826ce6708c3cf7dcd7b99e0de9e2197b6c3806e55b"
+    },
+    {
+      "path": "frontend_pos/src/utils/nativeDocumentPrinter.ts",
+      "source_sha256": "f90ea1a55a6f117ad4b216ac5246a8deec574abe86fadcf3b45f3ee25baff05d",
+      "status": "copied",
+      "product_sha256": "f90ea1a55a6f117ad4b216ac5246a8deec574abe86fadcf3b45f3ee25baff05d"
+    },
+    {
+      "path": "frontend_pos/src/utils/nativeKitchenPrintService.ts",
+      "source_sha256": "7a043cb55cc5d9246b7d9f69178881eaad8d7b19b0c524b0041ded598e785045",
+      "status": "copied",
+      "product_sha256": "7a043cb55cc5d9246b7d9f69178881eaad8d7b19b0c524b0041ded598e785045"
+    },
+    {
+      "path": "frontend_pos/src/utils/nativeNetworkPrinter.ts",
+      "source_sha256": "f3d75955f97e1a5cf8faf77da4a7ccb561da0a18526591e43f1aa12c36c3a84d",
+      "status": "copied",
+      "product_sha256": "f3d75955f97e1a5cf8faf77da4a7ccb561da0a18526591e43f1aa12c36c3a84d"
+    },
+    {
+      "path": "frontend_pos/src/utils/nativeUsbPrinter.ts",
+      "source_sha256": "7b9e96a6dadf622642d41b732ffe895f5f9ab28eb44e98c699875fc0dce82e36",
+      "status": "copied",
+      "product_sha256": "7b9e96a6dadf622642d41b732ffe895f5f9ab28eb44e98c699875fc0dce82e36"
+    },
+    {
+      "path": "frontend_pos/src/utils/networkPrinter.ts",
+      "source_sha256": "957838d8930e4742951fd59423d9c90031c9d1f50561f9f02beccf6352433aac",
+      "status": "copied",
+      "product_sha256": "957838d8930e4742951fd59423d9c90031c9d1f50561f9f02beccf6352433aac"
+    },
+    {
+      "path": "frontend_pos/src/utils/printOrder.ts",
+      "source_sha256": "94f4bbc9ea10984fdaf48bab7465207b7c5090be5ef510dad66140dcf8e542ea",
+      "status": "copied",
+      "product_sha256": "94f4bbc9ea10984fdaf48bab7465207b7c5090be5ef510dad66140dcf8e542ea"
+    },
+    {
+      "path": "frontend_pos/src/utils/printerSettings.ts",
+      "source_sha256": "5ae7ffe0838f6d1b51ea7c47421bf2246c824e2a373786e5c0af1b4e32d53198",
+      "status": "copied",
+      "product_sha256": "5ae7ffe0838f6d1b51ea7c47421bf2246c824e2a373786e5c0af1b4e32d53198"
+    },
+    {
+      "path": "frontend_pos/src/utils/usbPrinter.ts",
+      "source_sha256": "10cb6011dffd668700eaf73a2c22303dfdeadea27274828478d0c31930352868",
+      "status": "copied",
+      "product_sha256": "10cb6011dffd668700eaf73a2c22303dfdeadea27274828478d0c31930352868"
+    },
+    {
+      "path": "frontend_pos/src/utils/validators.ts",
+      "source_sha256": "93a6ef9e3b62c206558acf7b8dd63bb5e1345f4e9f21f425f79972f5caf12081",
+      "status": "copied",
+      "product_sha256": "93a6ef9e3b62c206558acf7b8dd63bb5e1345f4e9f21f425f79972f5caf12081"
+    },
+    {
+      "path": "frontend_pos/tests/atomicPayment.test.mjs",
+      "source_sha256": "88a63eca99089cdac85e77e858ba97f1e361e2f74800ba212f51cab702ec902f",
+      "status": "copied",
+      "product_sha256": "88a63eca99089cdac85e77e858ba97f1e361e2f74800ba212f51cab702ec902f"
+    },
+    {
+      "path": "frontend_pos/tests/customerTableAssociation.test.mjs",
+      "source_sha256": "406246497137e56a69cdaf1ca7bac095fac4616a952399d1a1e378e1d06c1001",
+      "status": "copied",
+      "product_sha256": "406246497137e56a69cdaf1ca7bac095fac4616a952399d1a1e378e1d06c1001"
+    },
+    {
+      "path": "frontend_pos/tests/homeRoute.test.mjs",
+      "source_sha256": "0125d85369f2614097b0e1999a95af07dc0e2ee918eebe35ea8c63d1ffeabc27",
+      "status": "sanitized",
+      "product_sha256": "abe5708eaeb40778a026ccca0e128435084513c900ff72c4c9eff5003e728100",
+      "reason": "Import sanitization: fictional contact/location fixtures, non-routable origins, vector asset references, seed configuration, or repository boundaries; see import report."
+    },
+    {
+      "path": "frontend_pos/tests/kitchenLanguage.test.mjs",
+      "source_sha256": "506e9118cc386188b4d6367da8eb09b9862ad3ab651bb81bbb6d8805a07b4346",
+      "status": "copied",
+      "product_sha256": "506e9118cc386188b4d6367da8eb09b9862ad3ab651bb81bbb6d8805a07b4346"
+    },
+    {
+      "path": "frontend_pos/tests/kitchenReprint.test.mjs",
+      "source_sha256": "adc1962007b38046359e6a26ee001c9890723f255a21006fff95a0b810387064",
+      "status": "copied",
+      "product_sha256": "adc1962007b38046359e6a26ee001c9890723f255a21006fff95a0b810387064"
+    },
+    {
+      "path": "frontend_pos/tests/kitchenReprintDialog.test.mjs",
+      "source_sha256": "0db54b191bbaca6b537982f9faf6bae5f7fd7c06c7c5249c000f4e52a6ad0561",
+      "status": "copied",
+      "product_sha256": "0db54b191bbaca6b537982f9faf6bae5f7fd7c06c7c5249c000f4e52a6ad0561"
+    },
+    {
+      "path": "frontend_pos/tests/manualOrder.test.mjs",
+      "source_sha256": "02cf5f66ab47718f9a490187cdcbcdc5d4387df71f601fc529281520e8abd93f",
+      "status": "copied",
+      "product_sha256": "02cf5f66ab47718f9a490187cdcbcdc5d4387df71f601fc529281520e8abd93f"
+    },
+    {
+      "path": "frontend_pos/tests/nativeBluetoothPrinter.test.mjs",
+      "source_sha256": "d3340405080ceb5d9979b13d875a153517a9472bb1a9842b4adb0de712b04dd1",
+      "status": "copied",
+      "product_sha256": "d3340405080ceb5d9979b13d875a153517a9472bb1a9842b4adb0de712b04dd1"
+    },
+    {
+      "path": "frontend_pos/tests/paymentSocket.test.mjs",
+      "source_sha256": "a14c1df279cea5170359bc312613497ebcc089c67620431a1e1fd4725a127f62",
+      "status": "copied",
+      "product_sha256": "a14c1df279cea5170359bc312613497ebcc089c67620431a1e1fd4725a127f62"
+    },
+    {
+      "path": "frontend_pos/tests/publicMenu.test.mjs",
+      "source_sha256": "3bd30e8d138277ac1b6b4f4a18b35ab1c5e2c10da0c3d2430658fc388458e7bb",
+      "status": "sanitized",
+      "reason": "Import sanitization: fictional contact/location fixtures, non-routable origins, vector asset references, seed configuration, or repository boundaries; see import report.",
+      "product_sha256": "c5afdd74594db444d1582b9d03e97726e9ab0478344c72c4f306a1116cc622b8"
+    },
+    {
+      "path": "frontend_pos/tests/showcaseSettings.test.mjs",
+      "source_sha256": "0160812fd22ba14671b18edde94429314abf6d1f48eb3fa946aec2b006272bc9",
+      "status": "copied",
+      "product_sha256": "0160812fd22ba14671b18edde94429314abf6d1f48eb3fa946aec2b006272bc9"
+    },
+    {
+      "path": "frontend_pos/tests/socketSecurity.test.mjs",
+      "source_sha256": "ba3d78c440fe5507a59ee5eb6f8cc519fa50ca8ceb10d384510556847ca39c11",
+      "status": "copied",
+      "product_sha256": "ba3d78c440fe5507a59ee5eb6f8cc519fa50ca8ceb10d384510556847ca39c11"
+    },
+    {
+      "path": "frontend_pos/tsconfig.app.json",
+      "source_sha256": "b1eac9ba6cd1c01d59ebca159805e052c798d9d4ab904680b79ce3e306ea0bbd",
+      "status": "copied",
+      "product_sha256": "b1eac9ba6cd1c01d59ebca159805e052c798d9d4ab904680b79ce3e306ea0bbd"
+    },
+    {
+      "path": "frontend_pos/tsconfig.json",
+      "source_sha256": "770b4140bbb581e2dfd9ea9946ffc9c75a1d86ba7d2db5f77c83e37cbdf9d808",
+      "status": "copied",
+      "product_sha256": "770b4140bbb581e2dfd9ea9946ffc9c75a1d86ba7d2db5f77c83e37cbdf9d808"
+    },
+    {
+      "path": "frontend_pos/tsconfig.node.json",
+      "source_sha256": "90a22c920cbc14624fb4658b58f15c875abf3234224f3933f211849c3ada3242",
+      "status": "copied",
+      "product_sha256": "90a22c920cbc14624fb4658b58f15c875abf3234224f3933f211849c3ada3242"
+    },
+    {
+      "path": "frontend_pos/vite.config.ts",
+      "source_sha256": "05eb9667bdc1b5e44d723b09e811d338ac91e7841cf9bd0da4ff185e2a84317a",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "9556c4abe1335fd2fed0a42fbabfa62725c30f223143a5eafb47e80307fe2f22"
+    },
+    {
+      "path": "package-lock.json",
+      "source_sha256": "a912167383fa5e8b8c5999dfa0ddb5823e8feeb04ce3a422e2b041768c50775c",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "4b02a7c2763b88518a072262870d248dc43e3c94348469e6080d43e17cd40a71"
+    },
+    {
+      "path": "package.json",
+      "source_sha256": "ac6568b9e3aa1e25b8ad643d7dc1fd404c940231f43e57afbbe96f0c5d105b42",
+      "status": "sanitized",
+      "reason": "Import sanitization; see source-import report for the exact diff and boundaries.",
+      "product_sha256": "c670235f727280360ef7f4b99eed1280e48dc9215a4c67a6c723bb171367a183"
+    },
+    {
+      "path": "server-monitoring-without-aapanel.md",
+      "source_sha256": "8cd0e7f03e6a3c259e22db9e2640913e56849fb3101b6a9809aecb92ce1ffe13",
+      "status": "excluded",
+      "reason": "Source-specific setup, deployment, or portfolio documentation."
+    },
+    {
+      "path": "server/nginx/ahnyarhouse.conf",
+      "source_sha256": "d2b4d5b6bfee54def4b00d907ff6ac6aa81634a22cb5a8f0f5b71eb13c260578",
+      "status": "excluded",
+      "reason": "Client-specific server deployment templates and runbooks."
+    },
+    {
+      "path": "server/nginx/restaurant2.conf",
+      "source_sha256": "23344f714394c8e4986d3b392756553679f96dc930dd0064a95dae30d13fb7ce",
+      "status": "excluded",
+      "reason": "Client-specific server deployment templates and runbooks."
+    },
+    {
+      "path": "server/restaurant2/.env.example",
+      "source_sha256": "2a187fb17a1ac107858d397e5d135f0f65ab86d9c9a832f2b09461a62c26bcd1",
+      "status": "excluded",
+      "reason": "Client-specific server deployment templates and runbooks."
+    },
+    {
+      "path": "server/restaurant2/README.md",
+      "source_sha256": "9dc03d10598e653f8e523420eb1e53cbf7c9536beae0ac378d1c67993e7e0957",
+      "status": "excluded",
+      "reason": "Client-specific server deployment templates and runbooks."
+    },
+    {
+      "path": "server/restaurant2/compose.yml",
+      "source_sha256": "0dbaa1ac298de99f6477894f9bc2340e28caebb6f6bc6fd1dee0f2a554dce5f1",
+      "status": "excluded",
+      "reason": "Client-specific server deployment templates and runbooks."
+    }
+  ]
+}

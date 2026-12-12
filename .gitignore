@@ -1,0 +1,60 @@
+node_modules
+dist
+build
+.env
+coverage
+logs
+*.log
+npm-debug.log*
+.postman/
+postman/
+*.postman_collection.json
+*.postman_environment.json
+frontend_pos/certs/
+*.tar
+backend_pos/backups/
+backend_pos/simulated-prints/
+.DS_Store
+**/.DS_Store
+
+# Android generated files
+android_print_bridge/
+android_print_bridge/.gradle/
+android_print_bridge/local.properties
+android_print_bridge/app/build/
+android_print_bridge/build/
+
+# Android / Capacitor / Gradle generated files
+frontend_pos/android/.gradle/
+frontend_pos/android/local.properties
+frontend_pos/android/app/build/
+frontend_pos/android/build/
+frontend_pos/android/app/release/
+frontend_pos/android/capacitor-cordova-android-plugins/
+frontend_pos/android/capacitor-cordova-android-plugins-res/
+
+# key store files
+ahnyarhouse-release-key.jks
+
+# local-only project notes
+LOCAL_REPORT_TESTING.md
+docker-compose.override.yml
+.codex-attachments/
+
+# Reference checkout is never part of the product repository.
+/ahnyarhouse_pos/
+
+# Private configuration and signing material.
+.env.*
+!.env.example
+!.env.test.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Customer uploads are runtime data.
+/backend_pos/public/uploads/**
+!/backend_pos/public/uploads/.gitkeep
