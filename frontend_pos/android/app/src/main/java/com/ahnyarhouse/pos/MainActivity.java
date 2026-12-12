@@ -41,7 +41,7 @@ public class MainActivity extends BridgeActivity {
             // while keeping that site's saved printer and display preferences.
             String clearLogin = String.format(Locale.ROOT, """
                 if (window === window.top && !sessionStorage.getItem('%s')) {
-                    localStorage.removeItem('pos_auth_token');
+                    Object.keys(localStorage).filter(key => key === 'pos_auth_token' || (key.startsWith('pos.') && key.endsWith('.authToken'))).forEach(key => localStorage.removeItem(key));
                     sessionStorage.setItem('%s', '1');
                 }
                 """, sessionMarker, sessionMarker);
@@ -53,7 +53,7 @@ public class MainActivity extends BridgeActivity {
     void showRestaurantSelector() {
         if (restaurantDialog != null || isFinishing() || isDestroyed()) return;
 
-        RestaurantTarget[] targets = RestaurantTarget.values();
+        RestaurantTarget[] targets = RestaurantTarget.available();
         String[] labels = new String[targets.length];
         for (int index = 0; index < targets.length; index++) {
             labels[index] = targets[index].label;

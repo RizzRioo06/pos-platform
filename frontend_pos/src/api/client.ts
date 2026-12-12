@@ -1,26 +1,10 @@
 import axios, { type AxiosError } from "axios";
+import { deployment } from "../config/runtime";
 
-const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
-const configuredSocketUrl = import.meta.env.VITE_SOCKET_URL?.trim();
+export const API_BASE_URL = deployment.apiUrl;
+export const SOCKET_BASE_URL = deployment.socketUrl;
 
-const trimTrailingSlash = (value: string) => value.replace(/\/+$/, "");
-
-const resolveBackendUrl = (explicitUrl?: string) => {
-  if (explicitUrl) {
-    return trimTrailingSlash(explicitUrl);
-  }
-
-  if (import.meta.env.DEV) {
-    return `${window.location.protocol}//${window.location.hostname}:4000`;
-  }
-
-  return trimTrailingSlash(window.location.origin);
-};
-
-export const API_BASE_URL = resolveBackendUrl(configuredApiBaseUrl);
-export const SOCKET_BASE_URL = resolveBackendUrl(configuredSocketUrl || configuredApiBaseUrl);
-
-export const AUTH_TOKEN_KEY = "pos_auth_token";
+export const AUTH_TOKEN_KEY = `pos.${deployment.id}.authToken`;
 const tokenStorage = () =>
   import.meta.env.VITE_LOCAL_POS_ANDROID === "true" ? sessionStorage : localStorage;
 

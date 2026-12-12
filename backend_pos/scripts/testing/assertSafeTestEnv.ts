@@ -1,3 +1,6 @@
+import "dotenv/config";
+import { readDatabaseUrl } from "../../src/config/deployment";
+
 const databaseUrl = process.env.DATABASE_URL ?? "";
 const redisUrl = process.env.REDIS_URL ?? "";
 const nodeEnv = process.env.NODE_ENV ?? "";
@@ -15,9 +18,7 @@ if (!databaseUrl) {
   fail("DATABASE_URL is required for integration tests.");
 }
 
-if (!/test/i.test(databaseUrl)) {
-  fail("Refusing to run integration tests because DATABASE_URL does not look like a test database.");
-}
+readDatabaseUrl(databaseUrl, "test");
 
 if (redisUrl && !/(6380|test)/i.test(redisUrl)) {
   fail("Refusing to run integration tests because REDIS_URL does not look like a test Redis instance.");

@@ -1,7 +1,8 @@
 # Manual acceptance checklist
 
-Status: not ready to execute. Phase 2 must provide a product-only local environment,
-fictional fixtures, temporary test credentials, and exact URLs first. Do not use client data,
+Status: the product-only local environment is available through `LOCAL_DEVELOPMENT.md`.
+Full feature acceptance awaits configurable shop settings and dedicated fictional fixtures.
+Use the local startup guide for a basic loading/login check first. Do not use client data,
 domains, Android installs, printer destinations, or databases.
 
 The user will perform UI end-to-end and physical hardware checks to keep AI usage focused.

@@ -6,6 +6,7 @@ import { createTable, deleteTable, listTables, updateTable } from "../../../api/
 import { getShopSettings, type ShopSettings } from "../../../api/settingsApi";
 import { listOrders } from "../../../api/orderApi";
 import { API_BASE_URL } from "../../../api/client";
+import { deployment } from "../../../config/runtime";
 import type { RestaurantTable, Order } from "../../../types/domain";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
 import { EmptyState } from "../../../shared/ui/EmptyState";
@@ -21,10 +22,7 @@ import {
 const normalizeBaseUrl = (value: string) => value.trim().replace(/\/+$/, "");
 
 const getCustomerBaseUrl = () => {
-  const configuredCustomerUrl = import.meta.env.VITE_CUSTOMER_BASE_URL?.trim();
-  if (configuredCustomerUrl) return normalizeBaseUrl(configuredCustomerUrl);
-
-  return window.location.origin;
+  return deployment.publicUrl;
 };
 
 const getQrUrl = (tableId: string, baseUrl: string) =>

@@ -10,7 +10,14 @@ if (!privateHost.test(host ?? "") || !["1", "2"].includes(restaurant)) {
 const branch = Number(restaurant);
 const port = 5280 + branch;
 const origin = `http://${host}:${port}`;
-const backend = `http://127.0.0.1:${4100 + branch}`;
+const backend = process.env.LOCAL_POS_BACKEND_URL?.trim();
+if (!backend || !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(backend)) {
+  throw new Error("Set LOCAL_POS_BACKEND_URL to the chosen local product API origin.");
+}
+process.env.VITE_DEPLOYMENT_MODE = "local";
+process.env.VITE_DEPLOYMENT_ID = `local-android-${restaurant}`;
+process.env.VITE_PUBLIC_MENU_MFU_API_URL = origin;
+process.env.VITE_PUBLIC_MENU_CM_API_URL = origin;
 
 process.env.VITE_FORCE_ADMIN = "true";
 process.env.VITE_LOCAL_POS_ANDROID = "true";
@@ -30,7 +37,7 @@ const server = await createServer({
           return;
         }
         response.setHeader("Content-Type", "application/vnd.android.package-archive");
-        response.setHeader("Content-Disposition", 'attachment; filename="ahnyarhouse-pos-local.apk"');
+        response.setHeader("Content-Disposition", 'attachment; filename="pos-platform-local.apk"');
         createReadStream(apk).on("error", (error) => response.destroy(error)).pipe(response);
       });
     },

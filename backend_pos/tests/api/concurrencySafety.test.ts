@@ -1,3 +1,4 @@
+import { env } from "../../src/config/env";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../../src/config/prisma";
@@ -134,7 +135,7 @@ databaseTest("two workers simultaneously claim one print job: one success only",
     data: {
       orderId: order.id,
       printerId: "concurrency-test-kitchen",
-      branchId: "default",
+      branchId: env.PRINT_BRANCH_ID,
       printType: "KITCHEN",
       payload: { orderId: order.id },
       status: "QUEUED",
@@ -181,7 +182,7 @@ databaseTest("a second worker cannot acknowledge a valid lease owned by another 
     data: {
       orderId: order.id,
       printerId: "concurrency-test-kitchen",
-      branchId: "default",
+      branchId: env.PRINT_BRANCH_ID,
       printType: "KITCHEN",
       payload: { orderId: order.id },
       status: "DISPATCHED",
@@ -222,7 +223,7 @@ databaseTest("an expired print-job lease can be reclaimed by another worker", as
     data: {
       orderId: order.id,
       printerId: "concurrency-test-kitchen",
-      branchId: "default",
+      branchId: env.PRINT_BRANCH_ID,
       printType: "KITCHEN",
       payload: { orderId: order.id },
       status: "QUEUED",

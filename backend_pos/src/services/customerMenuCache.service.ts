@@ -103,7 +103,7 @@ export const getCustomerMenuCacheKey = (
   dayOfWeek?: string,
 ) =>
   [
-    `customer-menu:restaurant:${restaurantId}:branch:${branchId}:v2`,
+    `pos:${env.DEPLOYMENT_ID}:customer-menu:restaurant:${restaurantId}:branch:${branchId}:v2`,
     dayOfWeek ? `day:${dayOfWeek}` : null,
   ]
     .filter(Boolean)
@@ -112,7 +112,7 @@ export const getCustomerMenuCacheKey = (
 export const getCustomerMenuCachePattern = (
   restaurantId = env.MENU_CACHE_RESTAURANT_ID,
   branchId = env.MENU_CACHE_BRANCH_ID,
-) => `customer-menu:restaurant:${restaurantId}:branch:${branchId}:*`;
+) => `pos:${env.DEPLOYMENT_ID}:customer-menu:restaurant:${restaurantId}:branch:${branchId}:*`;
 
 export const getCachedCustomerMenu = async <T>(key: string): Promise<T | null> => {
   try {

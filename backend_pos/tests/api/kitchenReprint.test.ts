@@ -13,7 +13,7 @@ const url = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
 const safe =
   process.env.NODE_ENV === "test" &&
   ["127.0.0.1", "localhost"].includes(url.hostname) &&
-  url.pathname === "/ahnyar_reprint_test";
+  /(?:^|[_-])test(?:[_-]|$)/i.test(url.pathname.slice(1));
 const dbTest = safe ? test : test.skip;
 let server: TestServer;
 const orderIds: string[] = [];

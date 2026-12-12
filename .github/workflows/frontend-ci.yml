@@ -3,20 +3,27 @@ name: Frontend CI
 on:
   push:
     paths:
-      - 'frontend_pos/**'
-      - 'docker-compose.yml'
-      - '.github/workflows/frontend-ci.yml'
+      - "frontend_pos/**"
+      - "docker-compose.yml"
+      - ".github/workflows/frontend-ci.yml"
   pull_request:
     paths:
-      - 'frontend_pos/**'
-      - 'docker-compose.yml'
-      - '.github/workflows/frontend-ci.yml'
+      - "frontend_pos/**"
+      - "docker-compose.yml"
+      - ".github/workflows/frontend-ci.yml"
   workflow_dispatch: {}
 
 jobs:
   build-frontend:
     name: Build and package frontend only
     runs-on: ubuntu-latest
+    env:
+      VITE_DEPLOYMENT_MODE: local
+      VITE_DEPLOYMENT_ID: ci-product
+      VITE_API_BASE_URL: http://127.0.0.1:4000
+      VITE_SOCKET_URL: http://127.0.0.1:4000
+      VITE_CUSTOMER_BASE_URL: http://localhost:5173
+      VITE_ADMIN_HOST: localhost
 
     steps:
       - name: Checkout repository
@@ -48,9 +55,12 @@ jobs:
             -f Dockerfile \
             --cache-from type=gha,scope=frontend \
             --cache-to type=gha,mode=max,scope=frontend \
-            --build-arg VITE_API_BASE_URL=https://api.example.invalid \
-            --build-arg VITE_SOCKET_URL=https://api.example.invalid \
-            --build-arg VITE_CUSTOMER_BASE_URL=https://example.invalid \
+            --build-arg VITE_DEPLOYMENT_MODE=local \
+            --build-arg VITE_DEPLOYMENT_ID=ci-product \
+            --build-arg VITE_ADMIN_HOST=localhost \
+            --build-arg VITE_API_BASE_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_SOCKET_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_CUSTOMER_BASE_URL=http://localhost:5173 \
             --load .
 
       - name: Build frontend Docker image tar
@@ -61,9 +71,12 @@ jobs:
             -f Dockerfile \
             --cache-from type=gha,scope=frontend \
             --cache-to type=gha,mode=max,scope=frontend \
-            --build-arg VITE_API_BASE_URL=https://api.example.invalid \
-            --build-arg VITE_SOCKET_URL=https://api.example.invalid \
-            --build-arg VITE_CUSTOMER_BASE_URL=https://example.invalid \
+            --build-arg VITE_DEPLOYMENT_MODE=local \
+            --build-arg VITE_DEPLOYMENT_ID=ci-product \
+            --build-arg VITE_ADMIN_HOST=localhost \
+            --build-arg VITE_API_BASE_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_SOCKET_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_CUSTOMER_BASE_URL=http://localhost:5173 \
             --output type=tar,dest=./pos-platform-frontend.tar .
 
       - name: Upload frontend Docker tar artifact

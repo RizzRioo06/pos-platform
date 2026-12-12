@@ -1,10 +1,11 @@
 import multer from "multer";
 import path from "path";
+import { env } from "../config/env";
 import { ApiError } from "../utils/errors";
 import { ensureDir, getExtensionForMime, sanitizeBaseName } from "../utils/file";
 
-const adminUploadDir = path.join(process.cwd(), "public/uploads/menu/admin");
-const imageUploadDir = path.join(process.cwd(), "public/uploads/images");
+const adminUploadDir = path.join(env.UPLOAD_DIR, "menu/admin");
+const imageUploadDir = path.join(env.UPLOAD_DIR, "images");
 
 const createImageUploader = (uploadDir: string) => {
   const storage = multer.diskStorage({

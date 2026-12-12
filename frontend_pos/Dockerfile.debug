@@ -7,8 +7,6 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 
 ENV NODE_ENV=development
-# show environment for debug
-RUN env | sort
 RUN npm ci --no-audit --no-fund --verbose > /tmp/npm-ci.log 2>&1 || (echo "npm ci failed"; echo "--- /tmp/npm-ci.log ---"; tail -n 200 /tmp/npm-ci.log || true; echo "--- ls /app/node_modules ---"; ls -la /app/node_modules 2>/dev/null || true; false)
 RUN echo "--- /tmp/npm-ci.log (tail) ---" && tail -n 200 /tmp/npm-ci.log || true
 RUN echo "--- after npm ci ---" && ls -la /app || true
@@ -19,9 +17,15 @@ RUN echo "--- node_modules disk usage ---" && du -sh /app/node_modules 2>/dev/nu
 COPY . .
 
 # 4. Set up Environment Variables
+ARG VITE_DEPLOYMENT_MODE
+ARG VITE_DEPLOYMENT_ID
+ARG VITE_ADMIN_HOST
 ARG VITE_API_BASE_URL
 ARG VITE_SOCKET_URL
 ARG VITE_CUSTOMER_BASE_URL
+ENV VITE_DEPLOYMENT_MODE=${VITE_DEPLOYMENT_MODE}
+ENV VITE_DEPLOYMENT_ID=${VITE_DEPLOYMENT_ID}
+ENV VITE_ADMIN_HOST=${VITE_ADMIN_HOST}
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV VITE_SOCKET_URL=${VITE_SOCKET_URL}
 ENV VITE_CUSTOMER_BASE_URL=${VITE_CUSTOMER_BASE_URL}

@@ -63,7 +63,7 @@ public class NativeDocumentPrinterPlugin extends Plugin {
                     }
                 });
                 printView.loadDataWithBaseURL(
-                    "https://admin.example.invalid/",
+                    call.getString("baseUrl", "https://localhost/"),
                     html,
                     "text/html",
                     "UTF-8",

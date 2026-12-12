@@ -1,0 +1,127 @@
+# Local development
+
+Use Node 22 (the CI runtime), npm, and Docker Desktop. Commands below run from the product
+root. The ignored source checkout is a read-only reference.
+
+## Setup
+
+```sh
+npm run setup:local
+npm ci --prefix backend_pos --ignore-scripts
+npm ci --prefix frontend_pos --ignore-scripts
+npm run prisma:generate --prefix backend_pos
+docker compose --env-file .env.local up -d --wait db
+npm run db:migrate:local
+```
+
+Setup refuses to overwrite existing files. It generates five ignored files with private
+permissions and fresh passwords/secrets: `.env.local`, `.env.test.local`, `backend_pos/.env`,
+`backend_pos/.env.test`, and `frontend_pos/.env.local`. Browser configuration contains URLs
+and a deployment identifier; all credentials remain in backend/Compose files.
+
+Development uses the `pos-platform-local` Compose project, its own PostgreSQL volume,
+database `pos_local` on loopback port 55432, and `.local/uploads` for host-side uploads.
+Redis caching is optional and disabled in this local preset. The Compose `cache` profile
+can provide Redis on loopback port 56379. Use `REDIS_URL=redis://127.0.0.1:56379` for a host
+API process, or `redis://redis:6379` for the container API. Set the chosen process's env file
+explicitly before enabling caching. `REDIS_PORT` can choose a different host port.
+
+## Run
+
+In two terminals:
+
+```sh
+npm run dev:api
+```
+
+```sh
+npm run dev:web
+```
+
+| Surface | URL |
+| --- | --- |
+| Public/customer site and QR destination | http://127.0.0.1:5173 |
+| Admin portal | http://localhost:5173 |
+| API health | http://127.0.0.1:4000/health |
+
+`localhost` is the configured staff hostname; `127.0.0.1` keeps the public root available.
+The Vite port is strict so it cannot silently choose a different QR destination.
+
+The new development database starts empty. To create its initial administrator, run
+`npm run admin:reset --prefix backend_pos` once using the generated backend configuration.
+Read the generated `ADMIN_EMAIL`/`ADMIN_PASSWORD` privately in `backend_pos/.env` to log in.
+Rerunning that command resets the local administrator to the configured password.
+Dedicated demo fixtures are a later milestone; the inherited broad seed is not the normal
+startup command. Its operational rows require explicit opt-in, and it updates seed accounts.
+
+## Automated checks
+
+```sh
+docker compose -f compose.test.yml --env-file .env.test.local up -d --wait db
+npm run db:migrate:test
+npm run test:unit
+npm test
+npm run build
+python3 scripts/check-import.py
+```
+
+Tests use a separate `pos-platform-test` project/volume and `pos_platform_test` database on
+loopback port 55433. The root runner loads `.env.test`, forces test mode, disables Redis,
+and checks the actual database host and name. API tests create and clean their own fixtures.
+The root migration helpers additionally require the exact generated database and port.
+Use `npm run test:api` for API tests and `npm run test:frontend` for browser-independent UI tests.
+
+With port 4000 free and the backend built, `npm run smoke:local` starts its own temporary
+API, checks health, a database read, CORS, QR restrictions, and Socket.IO authorization,
+then stops that API. It requires the exact generated development target.
+
+Manual browser end-to-end and physical printer checks are listed in `MANUAL_ACCEPTANCE.md`.
+Full feature acceptance becomes useful after shop configuration and fictional fixtures exist.
+
+## Configuration boundaries
+
+- Backend configuration is read from the backend process environment/`.env`. Errors identify
+  variable names and requirements, without printing supplied values.
+- Local/development URLs and database hosts must be loopback, private IPs, or the explicit
+  Compose database/cache aliases. Production web origins require HTTPS. Template origins,
+  credentials in web URLs, paths, wildcard CORS, and contradictory public/QR origins fail early.
+- API, Socket.IO, and customer origins are explicit browser build configuration. Socket.IO
+  may use its own origin. Catalogue calls go directly to configured APIs with credentials
+  omitted; each API must allow its public website origin through CORS.
+- Existing `mfu`/`cm` catalogue identifiers remain temporarily. Both default to the configured
+  API; optional catalogue URL overrides support separate deployments. Their display labels
+  and full location configuration move to the shop-settings milestone.
+- QR requests may specify only the configured public origin. Request Host headers and
+  arbitrary query overrides cannot choose a destination.
+- Upload writes, static reads, and deletion all use `UPLOAD_DIR`. Compose volumes are scoped
+  by `DEPLOYMENT_ID`, with no globally fixed upload volume name.
+- Dashboard/catalogue Redis keys include the deployment ID. Redis database 0 is supported;
+  separate databases/deployments remain the business isolation boundary.
+- Authentication storage is scoped by deployment ID. Native printer/visitor storage lifecycle
+  isolation remains part of the later enrollment/workspace milestones.
+
+Frontend `VITE_*` values are public and compiled at build time. They may be supplied through
+build arguments or an appropriate local env file; redeploying configuration does not require
+editing source. Docker contexts exclude all `.env*` files. Production examples deliberately
+contain invalid placeholders and must be replaced with the new shop's infrastructure values.
+Hosting, reverse-proxy rollout, and production deployment are not selected or performed here.
+
+## Android
+
+The temporary product application ID is `com.example.posplatform`, distinct from the client.
+The Java namespace is retained until the Android identity milestone. Use independent signing.
+
+- Omit `CAPACITOR_SERVER_URL` to use bundled web assets, already built with explicit endpoints.
+- For remote-web mode, supply an HTTPS origin. Local HTTP additionally requires
+  `CAPACITOR_SERVER_CLEARTEXT=true` and a local IP/hostname.
+- Hosted selector builds (`-PproductionPos=true` or `-PlivePosTest=true`) require
+  `-PposAdminUrl=https://...` and `-PposApiUrl=https://...`; optional second origins are
+  `-PposSecondaryAdminUrl=...` and `-PposSecondaryApiUrl=...`. Missing/invalid targets fail
+  at build configuration. Only configured target slots appear in the selector.
+- Existing local selector gateways use explicit `LOCAL_POS_BACKEND_URL` and the chosen private
+  Mac IP. Before a LAN test, configure backend public/QR URLs and CORS to that exact gateway
+  origin and configure the frontend to bind the intended private interface. Loopback QR codes
+  cannot be scanned successfully from a different device.
+
+Runtime profile enrollment, a final product identity, and hardware verification remain later
+work. Android builds were not verified in this milestone.

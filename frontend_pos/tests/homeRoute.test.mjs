@@ -118,6 +118,10 @@ test("the English showcase ignores staff language preferences and keeps shop con
     const { RestaurantHomePage } = load(
       "../src/features/customer/pages/RestaurantHomePage.tsx",
       function dependencies(name) {
+        if (name.endsWith("/config/runtime")) return { deployment: {
+          publicUrl: "https://shop.example.test", publicIndexing: true,
+          catalogue: { mfu: "https://api.example.test", cm: "https://api2.example.test" },
+        } };
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "react-router-dom") return router;
@@ -128,7 +132,7 @@ test("the English showcase ignores staff language preferences and keeps shop con
         if (name.endsWith("/PublicLegalLinks"))
           return load("../src/features/customer/components/PublicLegalLinks.tsx", dependencies);
         if (name.endsWith("/publicMetadata"))
-          return load("../src/features/customer/publicMetadata.ts", () => React);
+          return load("../src/features/customer/publicMetadata.ts", dependencies);
         if (name.endsWith("/ShopLocator"))
           return load("../src/features/customer/components/ShopLocator.tsx", dependencies);
         if (name.endsWith("/ContactIcon"))
@@ -149,9 +153,7 @@ test("the English showcase ignores staff language preferences and keeps shop con
         if (name.endsWith("/PublicMenuLanguagePicker"))
           return load("../src/features/customer/components/PublicMenuLanguagePicker.tsx", dependencies);
         if (name.endsWith("/publicMenu"))
-          return load("../src/features/customer/publicMenu.ts", () => ({
-            API_BASE_URL: "https://api.test",
-          }));
+          return load("../src/features/customer/publicMenu.ts", dependencies);
         if (name.endsWith("/showcase"))
           return load("../src/features/customer/showcase.ts", () => ({}));
         if (name.endsWith("/showcaseCopy"))

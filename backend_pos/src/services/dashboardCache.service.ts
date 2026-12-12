@@ -100,7 +100,7 @@ const sendRedisCommands = async (commands: Array<Array<string | number>>) => {
 const inflightLoads = new Map<string, Promise<unknown>>();
 
 export const getDashboardCacheKey = (scope: string, parts: Array<string | number | undefined>) =>
-  ["dashboard", scope, ...parts.filter((part) => part !== undefined && part !== "")]
+  ["pos", env.DEPLOYMENT_ID, "dashboard", scope, ...parts.filter((part) => part !== undefined && part !== "")]
     .map((part) => String(part))
     .join(":");
 

@@ -3,29 +3,27 @@ import { env } from "../config/env";
 import { ApiError } from "../utils/errors";
 import * as qrService from "../services/qr.service";
 
-const resolveBaseUrl = (req: Request): string => {
-  const requestedBaseUrl = req.query.baseUrl;
-  if (typeof requestedBaseUrl === "string" && requestedBaseUrl.trim()) {
+export const resolveBaseUrl = (req: Request): string => {
+  const requested = req.query.baseUrl;
+  if (requested !== undefined) {
+    if (typeof requested !== "string") throw new ApiError(400, "Invalid QR base URL");
     try {
-      const url = new URL(requestedBaseUrl);
-      if (url.protocol === "http:" || url.protocol === "https:") {
-        return url.toString().replace(/\/$/, "");
+      const url = new URL(requested);
+      if (
+        url.origin !== env.QR_BASE_URL ||
+        url.pathname !== "/" ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash
+      ) {
+        throw new Error("Invalid destination");
       }
     } catch {
-      throw new ApiError(400, "Invalid QR base URL");
+      throw new ApiError(400, "QR destination must match the configured public URL");
     }
   }
-
-  if (env.QR_BASE_URL) {
-    return env.QR_BASE_URL;
-  }
-
-  const host = req.get("host");
-  if (!host) {
-    throw new ApiError(500, "QR base URL is not configured");
-  }
-
-  return `${req.protocol}://${host}`;
+  return env.QR_BASE_URL;
 };
 
 export const getTableQr = async (

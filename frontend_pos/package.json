@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "npm run typecheck && npm run test:homepage && npm run test:payments && npm run test:sockets && npm run test:printing && npm run test:reprints && npm run test:tables && npm run test:manual-orders",
+    "test": "npm run typecheck && npm run test:config && npm run test:homepage && npm run test:payments && npm run test:sockets && npm run test:printing && npm run test:reprints && npm run test:tables && npm run test:manual-orders",
     "test:homepage": "node --test tests/homeRoute.test.mjs tests/publicMenu.test.mjs tests/showcaseSettings.test.mjs",
     "test:frontend": "npm test",
     "test:printing": "node --test tests/nativeBluetoothPrinter.test.mjs tests/kitchenLanguage.test.mjs",
@@ -22,7 +22,8 @@
     "android:assemble": "cd android && gradlew.bat :app:assembleDebug",
     "test:reprints": "node --test tests/kitchenReprint*.test.mjs",
     "test:tables": "node --test tests/customerTableAssociation.test.mjs",
-    "test:manual-orders": "node --test tests/manualOrder.test.mjs"
+    "test:manual-orders": "node --test tests/manualOrder.test.mjs",
+    "test:config": "node --test tests/deployment.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",

@@ -8,17 +8,18 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
-Phase 1: sanitized source import. This is not a deployable product release yet.
-Legacy shop labels, fixed location selection, and operating assumptions still need the
-configuration work described in [the import report](docs/PHASE1_IMPORT.md).
+Phase 2: validated local deployment configuration. Follow
+[local development](docs/LOCAL_DEVELOPMENT.md) for safe setup, startup, and testing.
+This is not a commercial release yet: shop labels, location settings, receipt preferences,
+demo fixtures, and temporary visitor workspaces remain in later milestones.
 
 The repository contains the existing React/Vite frontend, Express/Prisma/PostgreSQL
 backend, Android application, migrations, and automated tests. Existing feature logic
 is retained; import-specific changes are accounted for in the source manifest.
 
-Do not start the application, seed a database, or deploy the inherited templates before
-Phase 2 establishes validated local deployment configuration. Former production origins
-have been replaced with deliberately non-routable `example.invalid` placeholders.
+Local setup generates separate development and test credentials, databases, and upload
+directories. API, Socket.IO, public/QR origins, and cache namespaces are validated before
+use. Production configuration requires explicit HTTPS origins and a generated secret.
 
 ## Import verification
 
@@ -26,12 +27,14 @@ have been replaced with deliberately non-routable `example.invalid` placeholders
 python3 scripts/check-import.py
 ```
 
-The checker verifies source accounting, migrations, excluded artifacts, asset references,
-and selected secret patterns in proposed files and reachable product history. It prints
+The checker verifies the historical import snapshot against its manifest, plus excluded
+artifacts, current asset references, and selected secret patterns in proposed files and
+reachable product history. It prints
 locations and categories, never matched values. It is not a comprehensive secret scanner.
 
-Build and automated-test evidence is recorded in the import report. UI end-to-end and
-physical-printer checks are reserved for the manual acceptance checklist after local setup.
+Build and automated-test evidence is recorded in the [Phase 2 report](docs/PHASE2_CONFIGURATION.md).
+UI end-to-end and physical-printer checks use the manual acceptance checklist once fictional
+shop fixtures and configuration are ready.
 
 ## Product boundaries
 

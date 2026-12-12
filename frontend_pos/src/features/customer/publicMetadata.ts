@@ -1,6 +1,7 @@
 import { useEffect } from "react";
+import { deployment } from "../../config/runtime";
 
-export const PUBLIC_SITE_ORIGIN = "https://example.invalid";
+export const PUBLIC_SITE_ORIGIN = deployment.publicUrl;
 export const PUBLIC_SITE_DESCRIPTION =
   "Discover Burmese food at Ahnyar House in Chiang Rai and Chiang Mai. Explore our menu and featured dishes, find our shops, and get in touch.";
 
@@ -60,7 +61,7 @@ export function usePublicMetadata({
       "name",
       "robots",
       "content",
-      noIndex ? "noindex, follow" : "index, follow",
+      noIndex || !deployment.publicIndexing ? "noindex, follow" : "index, follow",
     );
     setHeadValue("link", "rel", "canonical", "href", canonical);
     for (const [property, content] of Object.entries({

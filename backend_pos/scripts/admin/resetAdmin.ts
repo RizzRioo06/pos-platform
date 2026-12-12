@@ -1,10 +1,9 @@
-import "dotenv/config";
+import { databaseUrl } from "../../src/config/database";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcrypt";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
-const databaseUrl = process.env.DATABASE_URL;
 const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
 const adminPassword = process.env.ADMIN_PASSWORD ?? "";
 

@@ -70,6 +70,11 @@ function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
       },
       fetch: fetchImpl,
       require(name) {
+        if (name.endsWith("/config/runtime")) return { deployment: {
+          id: "ui-test", apiUrl: "https://api.example.test", socketUrl: "https://api.example.test",
+          publicUrl: "https://shop.example.test", publicIndexing: true,
+          catalogue: { mfu: "https://api.example.test", cm: "https://api2.example.test" },
+        } };
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "react-router-dom") return router;
@@ -148,23 +153,25 @@ const response = (data) => ({
 });
 
 test("search files advertise the public pages and exclude unfinished policies and ordering URLs", () => {
-  const robots = readFileSync(new URL("../public/robots.txt", import.meta.url), "utf8");
-  const sitemap = readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8");
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/config/siteDocuments.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { exports });
+  const documents = exports.siteDocuments("https://shop.example.test", true);
+  const robots = documents["robots.txt"], sitemap = documents["sitemap.xml"];
   const xml = new JSDOM(sitemap, { contentType: "application/xml" });
   try {
     assert.deepEqual(
       [...xml.window.document.querySelectorAll("loc")].map((node) => node.textContent),
       [
-        "https://example.invalid/",
-        "https://example.invalid/menu?shop=mfu",
-        "https://example.invalid/menu?shop=cm",
+        "https://shop.example.test/",
+        "https://shop.example.test/menu?shop=mfu",
+        "https://shop.example.test/menu?shop=cm",
       ],
     );
     assert.doesNotMatch(sitemap, /privacy-policy|terms-of-use|waiter|delivery|admin|customer/);
-    assert.match(robots, /Sitemap: https:\/\/example\.invalid\/sitemap\.xml/);
+    assert.match(robots, /Sitemap: https:\/\/shop\.example\.test\/sitemap\.xml/);
     assert.match(robots, /Disallow: \/waiter/);
     assert.match(robots, /Disallow: \/admin/);
-    assert.doesNotMatch(robots, /Disallow: \/(?:\r?\n|menu|privacy-policy|terms-of-use)/);
+    assert.doesNotMatch(robots, /Disallow: \/(?:\r?\n|menu)/);
   } finally {
     xml.window.close();
   }
@@ -178,18 +185,18 @@ test("shop API requests omit credentials and resolve photos against the selected
   });
   const shop = api.getPublicShop("cm");
   await api.loadPublicMenu(shop, new AbortController().signal);
-  assert.equal(calls[0].url, "/showcase-api/cm/menu");
+  assert.equal(calls[0].url, "https://api2.example.test/api/v1/menu");
   assert.equal(calls[0].options.credentials, "omit");
   assert.equal(calls[0].options.headers, undefined);
   assert.equal(calls[0].options.method, undefined); // fetch defaults to GET
   assert.equal(
     api.publicMenuImageUrl("/uploads/rice.jpg", shop),
-    "https://api2.example.invalid/uploads/rice.jpg",
+    "https://api2.example.test/uploads/rice.jpg",
   );
   assert.equal(api.publicMenuImageUrl("javascript:alert(1)", shop), undefined);
   assert.equal(shop.phone, "0000000002");
   assert.equal(shop.mapUrl, "https://example.invalid/demo-map-cm");
-  const cm = modules(async () => response(menu("CM")), {}, "cm.example.invalid").api;
+  const cm = modules(async () => response(menu("CM")), { VITE_PUBLIC_DEFAULT_SHOP: "cm" }, "cm.example.test").api;
   assert.equal(cm.getPublicShop(null).id, "cm");
   assert.equal(cm.getPublicShop("mfu").phone, "0000000001");
   assert.equal(cm.getPublicShop("mfu").label, "Chiang Rai");
@@ -220,7 +227,7 @@ const button = (label) =>
 async function mount(fetchImpl, url = "/menu?shop=mfu", home = false, browser = {}, prices = true) {
   const mod = modules(
     (url, options) => {
-      if (url.endsWith("/settings")) {
+      if (url.endsWith("/settings/showcase")) {
         return typeof prices === "function"
           ? prices(url, options)
           : Promise.resolve({
@@ -334,7 +341,7 @@ test("policy routes are real reviewable drafts with contacts and noindex metadat
       assert.equal(document.head.querySelector('meta[name="robots"]').content, "noindex, follow");
       assert.equal(
         document.head.querySelector('link[rel="canonical"]').href,
-        `https://example.invalid${path}`,
+        `https://shop.example.test${path}`,
       );
       assert.match(document.title, /Draft/);
       assert.ok(document.querySelector('a[href="tel:0000000001"]'));
@@ -356,7 +363,7 @@ test("home schema and canonical metadata are replaced by noindex on policy navig
     assert.equal(JSON.parse(schema.textContent)["@type"], "WebSite");
     assert.equal(
       document.head.querySelector('link[rel="canonical"]').href,
-      "https://example.invalid/",
+      "https://shop.example.test/",
     );
     assert.equal(document.head.querySelector('meta[name="robots"]').content, "index, follow");
     assert.ok(document.querySelector(".home-footer-shops .home-footer-shop"));
@@ -392,11 +399,11 @@ test("dish deep links canonicalize to their own shop menu and leave no duplicate
   try {
     assert.equal(
       document.head.querySelector('link[rel="canonical"]').href,
-      "https://example.invalid/menu?shop=cm",
+      "https://shop.example.test/menu?shop=cm",
     );
     assert.equal(
       document.head.querySelector('meta[property="og:url"]').content,
-      "https://example.invalid/menu?shop=cm",
+      "https://shop.example.test/menu?shop=cm",
     );
     assert.match(document.head.querySelector('meta[name="description"]').content, /Chiang Mai/);
     assert.equal(document.head.querySelectorAll('meta[name="description"]').length, 1);
@@ -487,7 +494,7 @@ test("menu pagination shows twelve dishes, supports numbered pages and boundarie
 
 test("search, category changes and a different shop reset menu pagination", async () => {
   const view = await mount(async (url) =>
-    response(pagedMenu(url.includes("/cm/") ? "Chiang Mai" : "Chiang Rai")),
+    response(pagedMenu(url.startsWith("https://api2.example.test/") ? "Chiang Mai" : "Chiang Rai")),
   );
   try {
     await flush(() => document.querySelector('[aria-label="Page 3"]').click());
@@ -570,7 +577,7 @@ test("public price reads omit staff credentials, reject malformed preferences, a
     await api.loadPublicPriceVisibility(api.getPublicShop("cm"), new AbortController().signal),
     false,
   );
-  assert.equal(calls[0].url, "/showcase-api/cm/settings");
+  assert.equal(calls[0].url, "https://api2.example.test/api/v1/settings/showcase");
   assert.equal(calls[0].options.credentials, "omit");
   assert.equal(calls[0].options.cache, "no-store");
   assert.equal(calls[0].options.headers, undefined);
@@ -644,7 +651,7 @@ test("settings failures keep the menu usable with prices hidden; focus refreshes
 test("shop switches cannot display prices from a late response belonging to another shop", async () => {
   const requests = [];
   const view = await mount(
-    async (url) => response(menu(url.includes("/cm/") ? "CM" : "Chiang Rai")),
+    async (url) => response(menu(url.startsWith("https://api2.example.test/") ? "CM" : "Chiang Rai")),
     "/menu?shop=mfu",
     false,
     {},
@@ -701,7 +708,7 @@ test("featured dishes and both public menus share the visitor's chosen menu lang
   const featuredId = modules(() => {}).featured.MFU_FEATURED_DISH_IDS[0];
   const view = await mount(
     async (url) => {
-      const cm = url.includes("/cm/");
+      const cm = url.startsWith("https://api2.example.test/");
       const data = menu(cm ? "Chiang Mai" : "Chiang Rai");
       if (!cm) data.items[0].id = featuredId;
       data.items[0].nameMy = "ထမင်း";

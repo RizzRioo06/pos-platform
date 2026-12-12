@@ -1,14 +1,13 @@
 import { prisma } from "../../src/config/prisma";
 import { hashPassword } from "../../src/utils/password";
+import { readDatabaseUrl } from "../../src/config/deployment";
 
 export const assertSafeTestDatabase = () => {
   const databaseUrl = process.env.DATABASE_URL ?? "";
   if (process.env.NODE_ENV !== "test") {
     throw new Error("Refusing to run database API tests unless NODE_ENV=test.");
   }
-  if (!databaseUrl || !/test/i.test(databaseUrl)) {
-    throw new Error("Refusing to run database API tests because DATABASE_URL is not a test database.");
-  }
+  readDatabaseUrl(databaseUrl, "test");
 };
 
 export const clearSecurityFixtures = async () => {

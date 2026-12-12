@@ -1,5 +1,6 @@
 import type { CustomerMenuResponse } from "../../api/customerMenuApi";
 import type { MenuItem } from "../../types/domain";
+import { deployment } from "../../config/runtime";
 
 export const PUBLIC_MENU_ENABLED = import.meta.env.VITE_PUBLIC_MENU_PREVIEW !== "false";
 
@@ -33,7 +34,7 @@ export const publicDishDescription = (item: MenuItem, language: PublicMenuLangua
   );
 
 export async function loadPublicPriceVisibility(shop: PublicShop, signal: AbortSignal) {
-  const response = await fetch(`/showcase-api/${shop.id}/settings`, {
+  const response = await fetch(`${shop.apiUrl}/api/v1/settings/showcase`, {
     signal,
     credentials: "omit",
     cache: "no-store",
@@ -56,29 +57,27 @@ export interface PublicShop {
   lineId?: string;
 }
 
-const currentShop: PublicShopId = window.location.hostname === "cm.example.invalid" ? "cm" : "mfu";
+const currentShop: PublicShopId = import.meta.env.VITE_PUBLIC_DEFAULT_SHOP === "cm" ? "cm" : "mfu";
 
 export const PUBLIC_SHOPS: PublicShop[] = [
   {
     id: "mfu",
     label: "Chiang Rai",
-    apiUrl: import.meta.env.VITE_PUBLIC_MENU_MFU_API_URL || "https://api.example.invalid",
+    apiUrl: deployment.catalogue.mfu,
     phone: "0000000001",
     facebookUrl: "https://example.invalid/social/demo-social-mfu",
     mapUrl: "https://example.invalid/demo-map-mfu",
-    mapEmbedUrl:
-      "https://example.invalid/embed/demo-mfu",
+    mapEmbedUrl: "https://example.invalid/embed/demo-mfu",
     lineId: "@demo_shop_a",
   },
   {
     id: "cm",
     label: "Chiang Mai",
-    apiUrl: import.meta.env.VITE_PUBLIC_MENU_CM_API_URL || "https://api2.example.invalid",
+    apiUrl: deployment.catalogue.cm,
     phone: "0000000002",
     facebookUrl: "https://example.invalid/social/demo-social-cm",
     mapUrl: "https://example.invalid/demo-map-cm",
-    mapEmbedUrl:
-      "https://example.invalid/embed/demo-cm",
+    mapEmbedUrl: "https://example.invalid/embed/demo-cm",
   },
 ];
 
@@ -101,7 +100,7 @@ export const loadPublicMenu = async (
   signal: AbortSignal,
 ): Promise<CustomerMenuResponse> => {
   // Public browsing never sends a staff token, cookies, or cart/session information.
-  const response = await fetch(`/showcase-api/${shop.id}/menu`, {
+  const response = await fetch(`${shop.apiUrl}/api/v1/menu`, {
     signal,
     credentials: "omit",
   });

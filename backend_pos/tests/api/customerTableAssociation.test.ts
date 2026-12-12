@@ -13,7 +13,7 @@ const url = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
 const safe =
   process.env.NODE_ENV === "test" &&
   ["127.0.0.1", "localhost"].includes(url.hostname) &&
-  url.pathname === "/ahnyar_reprint_test" &&
+  /(?:^|[_-])test(?:[_-]|$)/i.test(url.pathname.slice(1)) &&
   !process.env.REDIS_URL;
 const dbTest = safe ? test : test.skip;
 let server: TestServer;
@@ -344,6 +344,10 @@ dbTest("public orders without a table stop after hours and manually opened QR an
     assert.equal(tableOrder.status, 201, JSON.stringify(tableOrder.body));
     takeawayOrderIds.push(tableOrder.body.data.id);
     assert.equal(tableOrder.body.data.tableId, null);
+    // Node's mocked future date does not advance PostgreSQL's now(). Align this
+    // fixture before the next daily-number allocation, keeping both clocks on
+    // the simulated day without changing the application's numbering behavior.
+    await prisma.order.update({ where: { id: tableOrder.body.data.id }, data: { createdAt: afterClosing } });
     const staff = await fetch(`${server.baseUrl}/api/v1/orders/manual`, {
       method: "POST",
       headers: {

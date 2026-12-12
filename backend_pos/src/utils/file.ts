@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { env } from "../config/env";
 
 const allowedMimeTypes: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -22,8 +23,10 @@ export const ensureDir = (dirPath: string): void => {
 };
 
 export const resolvePublicPath = (publicPath: string): string => {
-  const trimmed = publicPath.replace(/^\/+/, "");
-  return path.join(process.cwd(), "public", trimmed);
+  if (!publicPath.startsWith("/uploads/")) throw new Error("Invalid upload path");
+  const resolved = path.resolve(env.UPLOAD_DIR, publicPath.slice("/uploads/".length));
+  if (!resolved.startsWith(env.UPLOAD_DIR + path.sep)) throw new Error("Invalid upload path");
+  return resolved;
 };
 
 export const deleteFileIfExists = (filePath: string): void => {

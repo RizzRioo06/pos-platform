@@ -3,15 +3,21 @@
   "private": true,
   "scripts": {
     "build": "npm run build --prefix backend_pos && npm run build --prefix frontend_pos",
-    "test": "npm run test --prefix backend_pos && npm run test --prefix frontend_pos",
-    "test:backend": "npm run test --prefix backend_pos",
+    "test": "node scripts/run-tests.mjs",
+    "test:backend": "node scripts/run-tests.mjs --backend",
     "test:frontend": "npm run test:frontend --prefix frontend_pos",
-    "test:api": "npm run test:api --prefix backend_pos",
-    "test:unit": "npm run test:unit --prefix backend_pos",
+    "test:api": "node scripts/run-tests.mjs --api",
+    "test:unit": "node scripts/run-tests.mjs --unit",
     "test:concurrency": "npm run test:concurrency --prefix backend_pos",
-    "test:integration": "npm run test:integration --prefix backend_pos",
-    "test:coverage": "npm run test:coverage --prefix backend_pos",
+    "test:integration": "node scripts/run-tests.mjs --api",
+    "test:coverage": "node scripts/run-tests.mjs --coverage",
     "lint": "npm run lint --prefix frontend_pos",
-    "format:check": "npm run format:check --prefix backend_pos && npm run format:check --prefix frontend_pos"
+    "format:check": "npm run format:check --prefix backend_pos && npm run format:check --prefix frontend_pos",
+    "setup:local": "node scripts/local-config.mjs",
+    "dev:api": "npm run dev --prefix backend_pos",
+    "dev:web": "npm run dev --prefix frontend_pos",
+    "db:migrate:local": "node scripts/migrate-local.mjs",
+    "db:migrate:test": "node scripts/migrate-local.mjs --test",
+    "smoke:local": "node scripts/smoke-local.mjs"
   }
 }

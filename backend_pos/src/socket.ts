@@ -27,12 +27,7 @@ type RealtimePaymentConfirmation = {
   orders?: unknown;
 };
 
-const getCorsOrigin = () =>
-  env.CORS_ORIGIN === "*"
-    ? "*"
-    : env.CORS_ORIGIN.split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean);
+const getCorsOrigin = () => env.CORS_ORIGIN.split(",");
 
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" && UUID_PATTERN.test(value);
@@ -107,7 +102,7 @@ export const initSocket = (httpServer: HttpServer) => {
   io = new Server(httpServer, {
     cors: {
       origin: getCorsOrigin(),
-      credentials: env.CORS_ORIGIN !== "*",
+      credentials: true,
     },
     transports: ["websocket", "polling"],
   });

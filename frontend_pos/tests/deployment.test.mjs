@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+import { localConfiguration } from "../../scripts/local-config.mjs";
+
+const exports = {};
+vm.runInNewContext(
+  ts.transpileModule(
+    readFileSync(new URL("../src/config/deployment.ts", import.meta.url), "utf8"),
+    {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    },
+  ).outputText,
+  { exports, URL },
+);
+const read = exports.readFrontendDeployment;
+const input = {
+  VITE_DEPLOYMENT_MODE: "local",
+  VITE_DEPLOYMENT_ID: "local-test",
+  VITE_API_BASE_URL: "http://127.0.0.1:4000",
+  VITE_CUSTOMER_BASE_URL: "http://127.0.0.1:5173",
+};
+
+test("one configured deployment supplies API, socket, public and catalogue origins", () => {
+  const config = read(input);
+  assert.equal(config.apiUrl, input.VITE_API_BASE_URL);
+  assert.equal(config.socketUrl, config.apiUrl);
+  assert.equal(config.catalogue.mfu, config.apiUrl);
+  assert.equal(config.catalogue.cm, config.apiUrl);
+  assert.equal(config.publicIndexing, false);
+});
+
+test("frontend fails before requests for missing URLs, placeholders, credentials and remote local targets", () => {
+  for (const override of [
+    { VITE_DEPLOYMENT_MODE: "" },
+    { VITE_DEPLOYMENT_ID: "" },
+    { VITE_API_BASE_URL: "" },
+    { VITE_API_BASE_URL: "https://api.example.invalid" },
+    { VITE_CUSTOMER_BASE_URL: "http://127.attacker.test" },
+    { VITE_SOCKET_URL: "https://remote.example.test" },
+    { VITE_API_BASE_URL: "http://127.0.0.1/api" },
+    { VITE_ADMIN_HOST: "https://admin.example.test" },
+  ])
+    assert.throws(() => read({ ...input, ...override }), /Invalid configuration/);
+  const sensitive = "never-print-this";
+  try {
+    read({ ...input, VITE_API_BASE_URL: `https://user:${sensitive}@api.example.test` });
+    assert.fail();
+  } catch (e) {
+    assert.ok(!e.message.includes(sensitive));
+  }
+});
+
+test("production frontend requires HTTPS and supports distinct socket and catalogue services", () => {
+  assert.throws(() => read({ ...input, VITE_DEPLOYMENT_MODE: "production" }), /HTTPS/);
+  const config = read({
+    ...input,
+    VITE_DEPLOYMENT_MODE: "production",
+    VITE_API_BASE_URL: "https://api.example.test",
+    VITE_SOCKET_URL: "https://socket.example.test",
+    VITE_CUSTOMER_BASE_URL: "https://shop.example.test",
+    VITE_PUBLIC_MENU_CM_API_URL: "https://api2.example.test",
+    VITE_PUBLIC_INDEXING: "true",
+  });
+  assert.equal(config.socketUrl, "https://socket.example.test");
+  assert.equal(config.catalogue.cm, "https://api2.example.test");
+  assert.equal(config.publicIndexing, true);
+});
+
+test("local generator separates secrets from browser values and uses independent dev/test databases", () => {
+  const files = localConfiguration();
+  const browser = files["frontend_pos/.env.local"];
+  assert.ok(!/PASSWORD|JWT_SECRET|DATABASE_URL/.test(browser));
+  assert.ok(files["backend_pos/.env"].includes("127.0.0.1:55432/pos_local"));
+  assert.ok(files["backend_pos/.env.test"].includes("127.0.0.1:55433/pos_platform_test"));
+  const second = localConfiguration();
+  assert.ok(
+    files["backend_pos/.env"] !== second["backend_pos/.env"],
+    "fresh secrets required for each setup",
+  );
+});
+
+test("changing deployment on the same browser origin cannot reuse another deployment's login", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const source = readFileSync(new URL("../src/api/client.ts", import.meta.url), "utf8").replaceAll(
+    "import.meta.env",
+    "__env",
+  );
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+  }).outputText;
+  const load = (id) => {
+    const exports = {};
+    vm.runInNewContext(code, {
+      exports,
+      __env: {},
+      localStorage: storage,
+      sessionStorage: storage,
+      require: (name) =>
+        name === "axios"
+          ? { create: () => ({ interceptors: { request: { use() {} }, response: { use() {} } } }) }
+          : {
+              deployment: {
+                id,
+                apiUrl: "https://api.example.test",
+                socketUrl: "https://api.example.test",
+              },
+            },
+    });
+    return exports;
+  };
+  const first = load("first-shop"),
+    second = load("second-shop");
+  first.authStorage.setToken("fictional-first-token");
+  assert.equal(second.authStorage.getToken(), null);
+  second.authStorage.setToken("fictional-second-token");
+  first.authStorage.clearToken();
+  assert.equal(second.authStorage.getToken(), "fictional-second-token");
+});

@@ -17,15 +17,44 @@ if ([localPosHost != '', livePosTest, productionPos].count { it } > 1) {
     throw new GradleException('Choose one POS mode: localPosHost, livePosTest, or productionPos.')
 }
 
+// Deployment URLs come from build configuration, never from client defaults.
+def posOrigin = { String key ->
+    def raw = providers.gradleProperty(key).orElse('').get().trim()
+    if (!raw) return ''
+    def uri
+    try { uri = new URI(raw) } catch (Exception ignored) {
+        throw new GradleException(key + ' must be a valid HTTPS origin.')
+    }
+    if (uri.scheme != 'https' || !uri.host || uri.userInfo || uri.query || uri.fragment ||
+        (uri.path && uri.path != '/') || uri.host.endsWith('.invalid')) {
+        throw new GradleException(key + ' must be an HTTPS origin without credentials or paths.')
+    }
+    return raw.replaceAll('/+$', '')
+}
+def posAdminUrl = posOrigin('posAdminUrl')
+def posApiUrl = posOrigin('posApiUrl')
+def posSecondaryAdminUrl = posOrigin('posSecondaryAdminUrl')
+def posSecondaryApiUrl = posOrigin('posSecondaryApiUrl')
+if ((livePosTest || productionPos) && (!posAdminUrl || !posApiUrl)) {
+    throw new GradleException('Set posAdminUrl and posApiUrl for hosted-site selector builds.')
+}
+if ((posSecondaryAdminUrl != '') != (posSecondaryApiUrl != '')) {
+    throw new GradleException('Configure both secondary origins, or neither.')
+}
+
 android {
     namespace = "com.ahnyarhouse.pos"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.ahnyarhouse.pos"
+        applicationId "com.example.posplatform"
         buildConfigField 'String', 'LOCAL_POS_HOST', '""'
         buildConfigField 'boolean', 'LIVE_POS_TEST', 'false'
         buildConfigField 'boolean', 'PRODUCTION_POS', 'false'
-        manifestPlaceholders = [posAppLabel: '@string/app_name', posCleartext: 'true']
+        manifestPlaceholders = [posAppLabel: '@string/app_name', posCleartext: localPosHost ? 'true' : 'false']
+        buildConfigField 'String', 'POS_ADMIN_URL', groovy.json.JsonOutput.toJson(posAdminUrl)
+        buildConfigField 'String', 'POS_API_URL', groovy.json.JsonOutput.toJson(posApiUrl)
+        buildConfigField 'String', 'POS_SECONDARY_ADMIN_URL', groovy.json.JsonOutput.toJson(posSecondaryAdminUrl)
+        buildConfigField 'String', 'POS_SECONDARY_API_URL', groovy.json.JsonOutput.toJson(posSecondaryApiUrl)
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode productionPos ? 3 : 1
@@ -45,12 +74,12 @@ android {
             if (localPosHost) {
                 applicationIdSuffix '.localtest'
                 buildConfigField 'String', 'LOCAL_POS_HOST', "\"${localPosHost}\""
-                resValue 'string', 'local_pos_app_name', 'Ah Nyar House POS Local'
+                resValue 'string', 'local_pos_app_name', 'POS Platform Local'
                 manifestPlaceholders = [posAppLabel: '@string/local_pos_app_name']
             } else if (livePosTest) {
                 applicationIdSuffix '.livetest'
                 buildConfigField 'boolean', 'LIVE_POS_TEST', 'true'
-                resValue 'string', 'live_pos_app_name', 'Ah Nyar House POS Live Test'
+                resValue 'string', 'live_pos_app_name', 'POS Platform Live Test'
                 manifestPlaceholders = [posAppLabel: '@string/live_pos_app_name', posCleartext: 'false']
             }
         }

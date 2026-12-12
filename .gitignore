@@ -43,6 +43,7 @@ docker-compose.override.yml
 
 # Reference checkout is never part of the product repository.
 /ahnyarhouse_pos/
+/.local/
 
 # Private configuration and signing material.
 .env.*

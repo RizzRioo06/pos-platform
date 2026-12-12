@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.Set;
 
 enum RestaurantTarget {
-    RESTAURANT_1("Restaurant 1 - MFU", 5281, "https://admin.example.invalid", "https://api.example.invalid"),
-    RESTAURANT_2("Restaurant 2 Chiang Mai", 5282, "https://admin2.example.invalid", "https://api2.example.invalid");
+    RESTAURANT_1("Shop 1", 5281, BuildConfig.POS_ADMIN_URL, BuildConfig.POS_API_URL),
+    RESTAURANT_2("Shop 2", 5282, BuildConfig.POS_SECONDARY_ADMIN_URL, BuildConfig.POS_SECONDARY_API_URL);
 
     private static final String SELECTOR_PREFS = "local_restaurant_selector";
     private static final String SELECTION = "restaurant";
@@ -36,7 +36,11 @@ enum RestaurantTarget {
 
     static RestaurantTarget selected(Context context) {
         String selection = selectorPrefs(context).getString(SELECTION, "");
-        return RESTAURANT_2.name().equals(selection) ? RESTAURANT_2 : RESTAURANT_1;
+        return RESTAURANT_2.name().equals(selection) && (!usesLiveSites() || !RESTAURANT_2.liveAdminOrigin.isEmpty()) ? RESTAURANT_2 : RESTAURANT_1;
+    }
+
+    static RestaurantTarget[] available() {
+        return java.util.Arrays.stream(values()).filter(target -> !usesLiveSites() || !target.liveAdminOrigin.isEmpty()).toArray(RestaurantTarget[]::new);
     }
 
     boolean select(Context context) {

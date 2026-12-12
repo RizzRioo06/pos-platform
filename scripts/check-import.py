@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "ahnyarhouse_pos"
 SOURCE_COMMIT = "733cd8749b5ba7cd35300954160d71e8389c9f91"
+IMPORT_COMMIT = "a737b9bb8643916d9cc70241f2e1854951dcaa18"
 PRODUCT_REMOTE = "https://github.com/RizzRioo06/pos-platform.git"
 errors = []
 
@@ -72,23 +73,24 @@ if REFERENCE.is_dir():
     client_literals.extend(re.findall(r'ADMIN_PASSWORD\s*=\s*process\.env\.ADMIN_PASSWORD\s*\?\?\s*"([^"]+)"', seed_source))
     client_literals.extend(re.findall(r'bcrypt.hash\("([^"]+)",\s*10\)', seed_source))
 
+import_paths = set(git("ls-tree", "-r", "--name-only", IMPORT_COMMIT).splitlines())
+
 for row in rows:
     path = row["path"]
-    product = ROOT / path
     if REFERENCE.is_dir():
         original = (REFERENCE / path).read_bytes()
         if digest(original) != row["source_sha256"]:
             fail(path, "reference hash changed")
     if row["status"] == "excluded":
-        if product.exists() and path not in ("README.md", "CONTRIBUTING.md"):
+        if path in import_paths and path not in ("README.md", "CONTRIBUTING.md"):
             fail(path, "excluded source artifact present")
         continue
-    if not product.is_file():
+    if path not in import_paths:
         fail(path, "retained file missing")
         continue
-    actual = digest(product.read_bytes())
+    actual = digest(git("show", f"{IMPORT_COMMIT}:{path}", binary=True))
     if actual != row["product_sha256"]:
-        fail(path, "initial product hash differs from manifest")
+        fail(path, "initial import snapshot hash differs from manifest")
     if row["status"] == "copied" and actual != row["source_sha256"]:
         fail(path, "unchanged import differs from source")
 
@@ -96,9 +98,14 @@ migrations = [r for r in rows if "/migrations/" in r["path"] and r["path"].endsw
 assert len(migrations) == 46
 assert all(r["status"] == "copied" for r in migrations)
 assert next(r for r in rows if r["path"] == "LICENSE")["status"] == "copied"
+for row in migrations + [r for r in rows if r["path"] == "LICENSE"]:
+    current = ROOT / row["path"]
+    if not current.is_file() or digest(current.read_bytes()) != row["source_sha256"]:
+        fail(row["path"], "applied migration or license changed")
 
 paths = git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0")
-paths = sorted(set(filter(None, paths)))
+deleted = set(filter(None, git("ls-files", "--deleted", "-z").split("\0")))
+paths = sorted(set(filter(None, paths)) - deleted)
 assert "ahnyarhouse_pos/" not in paths
 for path in paths:
     p = ROOT / path
@@ -166,7 +173,7 @@ if errors:
     print("\n".join(errors))
     sys.exit(1)
 
-print(f"PASS: all {len(rows)} source files accounted for; 46 migrations and LICENSE unchanged.")
+print(f"PASS: import snapshot accounts for {len(rows)} source files; 46 migrations and LICENSE verified.")
 print(f"PASS: {len(paths)} product files and {scanned} reachable history objects checked; no values disclosed.")
 print("PASS: excluded artifacts absent, product remote correct, XML/vector assets parse.")
 print("Scope: selected secret patterns only; not a comprehensive security clearance.")

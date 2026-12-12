@@ -1,5 +1,4 @@
 import express from "express";
-import path from "path";
 import helmet from "helmet";
 import cors from "cors";
 import morgan from "morgan";
@@ -9,23 +8,10 @@ import { errorHandler } from "./middleware/error.middleware";
 import { successResponse } from "./utils/response";
 
 const app = express();
-const trustProxy =
-  env.TRUST_PROXY === "true"
-    ? true
-    : env.TRUST_PROXY === "false"
-      ? false
-      : Number.isFinite(Number(env.TRUST_PROXY))
-        ? Number(env.TRUST_PROXY)
-        : env.TRUST_PROXY;
+const trustProxy = env.TRUST_PROXY === "false" ? false : Number(env.TRUST_PROXY);
 app.set("trust proxy", trustProxy);
 
-const corsOrigins =
-  env.CORS_ORIGIN === "*"
-    ? "*"
-    : env.CORS_ORIGIN
-        .split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean);
+const corsOrigins = env.CORS_ORIGIN.split(",");
 
 app.use(
   helmet({
@@ -36,7 +22,7 @@ app.use(
 app.use(
   cors({
     origin: corsOrigins,
-    credentials: env.CORS_ORIGIN !== "*",
+    credentials: true,
   }),
 );
 app.use(express.json({ limit: "2mb" }));
@@ -60,7 +46,7 @@ app.use(
 
 app.use(
   "/uploads",
-  express.static(path.join(process.cwd(), "public/uploads"), {
+  express.static(env.UPLOAD_DIR, {
     setHeaders: (res) => {
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");

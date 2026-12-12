@@ -1,48 +1,48 @@
 import { defineConfig, loadEnv } from "vite";
-import type { ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-
-const publicMenuProxy = (target: string, path = "/api/v1/menu"): ProxyOptions => ({
-  target,
-  changeOrigin: true,
-  rewrite: () => path,
-  configure: (proxy) => {
-    proxy.on("proxyReq", (request) => {
-      request.removeHeader("authorization");
-      request.removeHeader("cookie");
-    });
-  },
-  bypass: (req, res) => {
-    if (req.method !== "GET") {
-      res?.writeHead(405).end();
-      return false;
-    }
-  },
-});
+import { readFrontendDeployment } from "./src/config/deployment";
+import { siteDocuments } from "./src/config/siteDocuments";
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const values = loadEnv(mode, process.cwd(), "VITE_");
+  const config = readFrontendDeployment(values);
+  const documents = siteDocuments(config.publicUrl, config.publicIndexing);
   return {
-    plugins: [react(), tailwindcss()],
-    server: {
-      host: "0.0.0.0",
-      proxy: {
-        "^/showcase-api/mfu/menu$": publicMenuProxy(
-          env.VITE_PUBLIC_MENU_MFU_API_URL || "https://api.example.invalid",
-        ),
-        "^/showcase-api/cm/menu$": publicMenuProxy(
-          env.VITE_PUBLIC_MENU_CM_API_URL || "https://api2.example.invalid",
-        ),
-        "^/showcase-api/mfu/settings$": publicMenuProxy(
-          env.VITE_PUBLIC_MENU_MFU_API_URL || "https://api.example.invalid",
-          "/api/v1/settings/showcase",
-        ),
-        "^/showcase-api/cm/settings$": publicMenuProxy(
-          env.VITE_PUBLIC_MENU_CM_API_URL || "https://api2.example.invalid",
-          "/api/v1/settings/showcase",
-        ),
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: "deployment-site-documents",
+        transformIndexHtml: (html) =>
+          html
+            .replaceAll("__PUBLIC_ORIGIN__", config.publicUrl)
+            .replaceAll(
+              "__PUBLIC_ROBOTS__",
+              config.publicIndexing ? "index, follow" : "noindex, follow",
+            ),
+        generateBundle() {
+          for (const [fileName, source] of Object.entries(documents))
+            this.emitFile({ type: "asset", fileName, source });
+        },
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const name = req.url?.split("?")[0]?.slice(1);
+            if (req.method !== "GET" || (name !== "robots.txt" && name !== "sitemap.xml"))
+              return next();
+            res.setHeader("Content-Type", name.endsWith("xml") ? "application/xml" : "text/plain");
+            res.end(documents[name]);
+          });
+        },
       },
+    ],
+    server: {
+      host: values.VITE_DEV_HOST || "127.0.0.1",
+      port: Number(
+        new URL(config.publicUrl).port ||
+          (new URL(config.publicUrl).protocol === "https:" ? "443" : "80"),
+      ),
+      strictPort: true,
     },
   };
 });
