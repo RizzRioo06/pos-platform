@@ -1,3 +1,4 @@
+import { installDialogDom, sharedUiLoader } from "./helpers/sharedUi.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -53,10 +54,12 @@ test("the dialog refreshes a rejected bill and waits for another explicit confir
   const dom = new JSDOM("<html><body><div id='root'></div></body></html>");
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
+  const restoreDialogDom = installDialogDom(dom.window);
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const React = await import("react");
   const jsx = await import("react/jsx-runtime");
   const { createRoot } = await import("react-dom/client");
+  const sharedUi = await sharedUiLoader(React, jsx);
   const calls = [];
   let reads = 0;
   let closed = 0;
@@ -92,6 +95,7 @@ test("the dialog refreshes a rejected bill and waits for another explicit confir
       exports,
       AbortController,
       require(name) {
+        if (/^\.\/(Button|Fields|FormField|DialogFrame)$/.test(name)) return sharedUi(name);
         if (name.endsWith("/demo/context")) return { useDemoRuntime: () => ({ demoMode: false }) };
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
@@ -112,8 +116,8 @@ test("the dialog refreshes a rejected bill and waits for another explicit confir
       "react-hot-toast": { default: { error: assert.fail } },
     },
   );
-  const element = document.getElementById("root");
-  const root = createRoot(element);
+  const root = createRoot(document.getElementById("root"));
+  const element = document.body;
   const button = (label) =>
     [...element.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
   const click = (label) =>
@@ -159,6 +163,8 @@ test("the dialog refreshes a rejected bill and waits for another explicit confir
     assert.equal(closed, 1);
   } finally {
     await React.act(async () => root.unmount());
+    await new Promise((done) => setTimeout(done, 10));
+    restoreDialogDom();
     dom.window.close();
     delete globalThis.window;
     delete globalThis.document;

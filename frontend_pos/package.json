@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "npm run typecheck && npm run test:config && npm run test:homepage && npm run test:payments && npm run test:sockets && npm run test:printing && npm run test:reprints && npm run test:tables && npm run test:manual-orders",
+    "test": "npm run typecheck && npm run test:config && npm run test:ui && npm run test:homepage && npm run test:payments && npm run test:sockets && npm run test:printing && npm run test:reprints && npm run test:tables && npm run test:manual-orders",
     "test:homepage": "node --test tests/homeRoute.test.mjs tests/publicMenu.test.mjs tests/showcaseSettings.test.mjs tests/shopProfile.test.mjs",
     "test:frontend": "npm test",
     "test:printing": "node --test tests/nativeBluetoothPrinter.test.mjs tests/kitchenLanguage.test.mjs",
@@ -26,7 +26,8 @@
     "test:config": "node --test tests/deployment.test.mjs tests/demo.test.mjs",
     "android:prepare": "npm run build && npm run android:sync",
     "android:check": "npm run android:prepare && node scripts/android-gradle.mjs :app:testDebugUnitTest :app:assembleDebug",
-    "android:demo:check": "node scripts/demo-android.mjs"
+    "android:demo:check": "node scripts/demo-android.mjs",
+    "test:ui": "node --test tests/sharedUi.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",

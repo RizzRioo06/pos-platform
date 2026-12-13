@@ -1,0 +1,300 @@
+/* Shared presentation only. Existing colour tokens in theme.css remain authoritative. */
+:root {
+  --ui-space-1: 0.25rem;
+  --ui-space-2: 0.5rem;
+  --ui-space-3: 0.75rem;
+  --ui-space-4: 1rem;
+  --ui-space-5: 1.25rem;
+  --ui-space-6: 1.5rem;
+  --ui-control-height: 2.75rem;
+  --ui-radius: var(--radius-md);
+  --ui-panel-radius: var(--radius-xl);
+  --ui-font-body:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Myanmar",
+    sans-serif;
+  --ui-font-control: 1rem;
+  --ui-font-label: 0.875rem;
+  --ui-font-caption: 0.8125rem;
+}
+
+@layer components {
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space-2);
+    min-height: var(--ui-control-height);
+    padding: var(--ui-space-2) var(--ui-space-4);
+    border: 1px solid transparent;
+    border-radius: var(--ui-radius);
+    font-size: var(--ui-font-label);
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+  .ui-button[data-variant="primary"] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .ui-button[data-variant="secondary"] {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+  .ui-button[data-variant="outline"] {
+    background: var(--card);
+    color: var(--foreground);
+    border-color: var(--border);
+  }
+  .ui-button[data-variant="ghost"] {
+    background: transparent;
+    color: var(--muted-foreground);
+  }
+  .ui-button[data-variant="destructive"] {
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+  }
+  .ui-button[data-size="sm"] {
+    min-height: 2.5rem;
+    padding-inline: var(--ui-space-3);
+  }
+  .ui-button[data-size="lg"] {
+    min-height: 3rem;
+    padding-inline: var(--ui-space-5);
+  }
+  .ui-button[data-size="icon"] {
+    width: var(--ui-control-height);
+    padding: var(--ui-space-2);
+  }
+  .ui-button:not(:disabled):hover {
+    box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 6%, transparent);
+  }
+  .ui-button[data-variant="ghost"]:not(:disabled):hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+  .ui-button:disabled,
+  .ui-field:disabled,
+  .ui-checkbox:disabled,
+  .ui-switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .ui-form-field {
+    display: grid;
+    gap: var(--ui-space-2);
+  }
+  .ui-label {
+    font-size: var(--ui-font-label);
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  .ui-field {
+    width: 100%;
+    min-height: var(--ui-control-height);
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--ui-radius);
+    background: var(--input-background);
+    color: var(--foreground);
+    font-size: var(--ui-font-control);
+    line-height: 1.5;
+    transition:
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+  .ui-field::placeholder {
+    color: var(--muted-foreground);
+    opacity: 0.8;
+  }
+  .ui-field:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  }
+  .ui-field[aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+  .ui-field:read-only {
+    cursor: default;
+  }
+  .ui-field[type="file"] {
+    padding: var(--ui-space-2);
+  }
+  .ui-field[type="file"]::file-selector-button {
+    margin-right: var(--ui-space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    padding: var(--ui-space-1) var(--ui-space-2);
+    background: var(--card);
+    color: var(--foreground);
+    cursor: pointer;
+  }
+  .ui-textarea {
+    min-height: 5rem;
+    resize: vertical;
+  }
+  .ui-field-description,
+  .ui-field-error {
+    font-size: var(--ui-font-caption);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .ui-field-description {
+    color: var(--muted-foreground);
+  }
+  .ui-field-error {
+    color: var(--destructive);
+  }
+  .ui-checkbox {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    accent-color: var(--primary);
+    vertical-align: middle;
+    cursor: pointer;
+  }
+  .ui-switch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 3rem;
+    min-height: var(--ui-control-height);
+    cursor: pointer;
+    border-radius: var(--ui-radius);
+  }
+  .ui-switch-track {
+    display: block;
+    width: 2.75rem;
+    height: 1.5rem;
+    padding: 0.1875rem;
+    border-radius: 999px;
+    background: var(--switch-background);
+  }
+  .ui-switch-track > span {
+    display: block;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 999px;
+    background: var(--card);
+    transition: transform 150ms;
+  }
+  .ui-switch[aria-checked="true"] .ui-switch-track {
+    background: var(--primary);
+  }
+  .ui-switch[aria-checked="true"] .ui-switch-track > span {
+    transform: translateX(1.25rem);
+  }
+  .ui-card {
+    border: 1px solid var(--border);
+    border-radius: var(--ui-panel-radius);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.04);
+  }
+  .ui-card-header {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-5) var(--ui-space-6);
+    border-bottom: 1px solid var(--border);
+  }
+  .ui-card-body {
+    padding: var(--ui-space-6);
+  }
+  .ui-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-1) var(--ui-space-3);
+    border-radius: 999px;
+    font-size: var(--ui-font-caption);
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  .ui-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    background: rgb(0 0 0 / 0.5);
+  }
+  .ui-dialog {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 111;
+    transform: translate(-50%, -50%);
+    width: calc(100% - 2rem);
+    max-width: 28rem;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--ui-panel-radius);
+    background: var(--card);
+    color: var(--card-foreground);
+    padding: var(--ui-space-6);
+    box-shadow: 0 20px 45px rgb(0 0 0 / 0.18);
+  }
+  .ui-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--ui-space-4);
+  }
+  .ui-dialog-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .ui-dialog-body {
+    margin-top: var(--ui-space-5);
+  }
+  .ui-dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ui-space-3);
+    margin-top: var(--ui-space-6);
+  }
+  .ui-spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: ui-spin 700ms linear infinite;
+  }
+}
+
+@layer base {
+  body {
+    font-family: var(--ui-font-body);
+  }
+  :where(button, input, textarea, select, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  :where(input, textarea, select)[aria-invalid="true"]:focus-visible {
+    outline-color: var(--destructive);
+  }
+}
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-button,
+  .ui-field,
+  .ui-switch-track > span {
+    transition: none;
+  }
+  .ui-spinner {
+    animation: none;
+  }
+}

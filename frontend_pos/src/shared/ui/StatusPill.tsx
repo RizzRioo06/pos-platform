@@ -12,11 +12,5 @@ const toneClasses: Record<NonNullable<StatusPillProps["tone"]>, string> = {
 };
 
 export const StatusPill = ({ label, tone = "neutral" }: StatusPillProps) => {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs ${toneClasses[tone]}`}
-    >
-      {label}
-    </span>
-  );
+  return <span className={`ui-status-pill ${toneClasses[tone]}`}>{label}</span>;
 };

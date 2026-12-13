@@ -1,3 +1,4 @@
+import { installDialogDom, sharedUiLoader } from "./helpers/sharedUi.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { after } from "node:test";
@@ -8,11 +9,17 @@ import { demoConfiguration } from "../../scripts/demo-config.mjs";
 const dom = new JSDOM("<html><body></body></html>", { url: "http://localhost:5175" });
 for (const key of ["window", "document", "HTMLElement", "Node", "MutationObserver"])
   globalThis[key] = key === "window" ? dom.window : dom.window[key];
+const restoreDialogDom = installDialogDom(dom.window);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const React = await import("react"),
   jsx = await import("react/jsx-runtime");
 const { createRoot } = await import("react-dom/client");
-after(() => dom.window.close());
+const shared = await sharedUiLoader(React, jsx);
+after(async () => {
+  await new Promise((done) => setTimeout(done, 10));
+  restoreDialogDom();
+  dom.window.close();
+});
 const account = {
   role: "ADMIN",
   name: "Demo Administrator",
@@ -40,6 +47,11 @@ function modules(mode, fetchImpl, workspaceId = "") {
       AbortController,
       fetch: fetchImpl,
       require(name) {
+        if (
+          /\/shared\/ui\/(Button|Fields|FormField|Card)$/.test(name) ||
+          /^\.\/(Button|Fields|FormField|DialogFrame)$/.test(name)
+        )
+          return shared(name);
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name.endsWith("/config/runtime"))
@@ -290,14 +302,14 @@ test("payment dialog explicitly identifies both simulated methods", async () => 
         ),
       ),
     );
-    assert.match(rootElement.textContent, /No money will be moved/);
-    assert.match(rootElement.textContent, /Simulate PromptPay/);
+    assert.match(document.querySelector("[role=dialog]").textContent, /No money will be moved/);
+    assert.match(document.querySelector("[role=dialog]").textContent, /Simulate PromptPay/);
     await flush(() =>
-      [...rootElement.querySelectorAll("button")]
+      [...document.querySelector("[role=dialog]").querySelectorAll("button")]
         .find((button) => button.textContent.trim() === "Cash")
         .click(),
     );
-    assert.match(rootElement.textContent, /Simulate Cash/);
+    assert.match(document.querySelector("[role=dialog]").textContent, /Simulate Cash/);
   } finally {
     await flush(() => root.unmount());
     rootElement.remove();

@@ -1,3 +1,7 @@
+import { Button } from "../../../shared/ui/Button";
+import { Input, Textarea, Checkbox } from "../../../shared/ui/Fields";
+import { FormField } from "../../../shared/ui/FormField";
+import { Card, CardHeader } from "../../../shared/ui/Card";
 import { useEffect, useState } from "react";
 import { Store } from "lucide-react";
 import toast from "react-hot-toast";
@@ -89,30 +93,23 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
     }
   };
   const input = (key: ShopTextField, label: string, type = "text", maxLength = 300) => (
-    <div>
-      <label className="text-sm" htmlFor={`shop-${key}`}>
-        {label}
-      </label>
-      <input
+    <FormField id={`shop-${key}`} label={label}>
+      <Input
         id={`shop-${key}`}
         type={type}
         value={form?.[key] ?? ""}
         maxLength={maxLength}
         required={key === "name"}
         onChange={(event) => setText(key, event.target.value)}
-        className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2 hover:border-primary/40"
       />
-    </div>
+    </FormField>
   );
   const configuredLogo = shopLogoUrl(form?.logoUrl, API_BASE_URL);
   const logo = configuredLogo || PRODUCT_IDENTITY.logoUrl;
 
   return (
-    <section
-      className="rounded-xl border border-border bg-card shadow-sm"
-      aria-labelledby="shop-profile-title"
-    >
-      <div className="flex items-center gap-3 border-b border-border px-6 py-5">
+    <Card aria-labelledby="shop-profile-title">
+      <CardHeader>
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
           <Store className="h-5 w-5 text-primary" />
         </div>
@@ -124,24 +121,25 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
             Branding, contact details and receipt information
           </p>
         </div>
-      </div>
+      </CardHeader>
       {loadError ? (
         <div role="alert" className="space-y-3 p-6">
           <p>Unable to load shop profile.</p>
-          <button
+          <Button
             type="button"
+            variant="ghost"
             className="underline"
             onClick={() => setAttempt((value) => value + 1)}
           >
             Try again
-          </button>
+          </Button>
         </div>
       ) : !form ? (
         <p role="status" className="p-6">
           Loading shop profile…
         </p>
       ) : (
-        <form onSubmit={save} className="space-y-5 p-6">
+        <form onSubmit={save} className="ui-card-body space-y-5">
           <fieldset disabled={saving || uploading} className="space-y-4 disabled:opacity-70">
             <div className="flex flex-wrap items-center gap-4">
               <img
@@ -155,7 +153,7 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
                 <label htmlFor="shop-logo-file" className="block text-sm">
                   Shop logo
                 </label>
-                <input
+                <Input
                   id="shop-logo-file"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -163,17 +161,19 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
                     void uploadLogo(event.target.files?.[0]);
                     event.target.value = "";
                   }}
-                  className="max-w-full text-sm"
+                  className="max-w-full"
                 />
                 <p className="text-xs text-muted-foreground">PNG, JPEG or WebP, up to 5MB.</p>
                 {form.logoUrl && (
-                  <button
+                  <Button
                     type="button"
-                    className="text-sm underline"
+                    variant="ghost"
+                    size="sm"
+                    className="underline"
                     onClick={() => setText("logoUrl", "")}
                   >
                     Remove logo
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -192,32 +192,24 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
             {input("lineId", "LINE ID", "text", 101)}
             <div className="space-y-3 border-t border-border pt-4">
               <h4 className="font-medium">Receipt profile</h4>
-              <div>
-                <label htmlFor="shop-receiptHeader" className="text-sm">
-                  Header message
-                </label>
-                <textarea
+              <FormField id="shop-receiptHeader" label="Header message">
+                <Textarea
                   id="shop-receiptHeader"
                   value={form.receiptHeader}
                   maxLength={300}
                   rows={2}
                   onChange={(event) => setText("receiptHeader", event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
                 />
-              </div>
-              <div>
-                <label htmlFor="shop-receiptFooter" className="text-sm">
-                  Footer message
-                </label>
-                <textarea
+              </FormField>
+              <FormField id="shop-receiptFooter" label="Footer message">
+                <Textarea
                   id="shop-receiptFooter"
                   value={form.receiptFooter}
                   maxLength={500}
                   rows={2}
                   onChange={(event) => setText("receiptFooter", event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
                 />
-              </div>
+              </FormField>
               <div
                 aria-label="Receipt profile preview"
                 className="space-y-1 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-center text-sm"
@@ -249,16 +241,14 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
               {input("wifiSsid", "Network name", "text", 120)}
               {input("wifiPassword", "Wi-Fi password", showWifiPassword ? "text" : "password", 120)}
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showWifiPassword}
                   onChange={(event) => setShowWifiPassword(event.target.checked)}
                 />
                 Show Wi-Fi password
               </label>
               <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   className="mt-1"
                   checked={form.publishGuestWifi}
                   onChange={(event) => setForm({ ...form, publishGuestWifi: event.target.checked })}
@@ -278,27 +268,23 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
             </p>
           )}
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={!dirty || saving || uploading}
-              className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
-            >
+            <Button type="submit" disabled={!dirty || saving || uploading} busy={saving}>
               {saving ? "Saving…" : "Save shop profile"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={!dirty || saving || uploading}
               onClick={() => {
                 setForm(original);
                 setSaveError("");
               }}
-              className="rounded-lg border border-border px-4 py-2 disabled:opacity-60"
+              variant="outline"
             >
               Discard changes
-            </button>
+            </Button>
           </div>
         </form>
       )}
-    </section>
+    </Card>
   );
 }

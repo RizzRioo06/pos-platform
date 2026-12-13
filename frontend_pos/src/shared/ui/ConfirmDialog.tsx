@@ -1,3 +1,7 @@
+import { useRef } from "react";
+import { Button } from "./Button";
+import { DialogFrame } from "./DialogFrame";
+
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -17,36 +21,33 @@ export const ConfirmDialog = ({
   cancelText = "Cancel",
   onConfirm,
   onCancel,
-  isBusy,
+  isBusy = false,
 }: ConfirmDialogProps) => {
-  if (!open) return null;
-
+  const cancelRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg">
-        <h3 className="mb-2">{title}</h3>
-        {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        )}
-        <div className="mt-6 flex gap-2">
-          <button
-            type="button"
-            className="flex-1 rounded-lg bg-muted px-4 py-2 text-foreground hover:bg-muted/80"
+    <DialogFrame
+      open={open}
+      title={title}
+      description={description}
+      onClose={onCancel}
+      busy={isBusy}
+      initialFocus={cancelRef}
+      footer={
+        <>
+          <Button
+            ref={cancelRef}
+            variant="secondary"
+            className="flex-1"
             onClick={onCancel}
             disabled={isBusy}
           >
             {cancelText}
-          </button>
-          <button
-            type="button"
-            className="flex-1 rounded-lg bg-destructive px-4 py-2 text-destructive-foreground hover:bg-destructive/90"
-            onClick={onConfirm}
-            disabled={isBusy}
-          >
+          </Button>
+          <Button variant="destructive" className="flex-1" onClick={onConfirm} busy={isBusy}>
             {isBusy ? "Working..." : confirmText}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    />
   );
 };

@@ -8,6 +8,11 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
+Phase 7 shared UI foundation: reusable controls, fields, panels and dialog behavior now serve
+login, shop settings and common confirmation/payment dialogs using the current colour scheme.
+See [shared UI guidance](docs/SHARED_UI.md) and the Phase 7 [manual checks](docs/MANUAL_ACCEPTANCE.md).
+The broader screen-by-screen adoption continues after review of this first milestone.
+
 Phase 6: private local visitor workspaces with separate databases, roles, uploads and app
 processes; owner reset/end, idle/hard expiry and guarded cleanup/recovery. Start the launcher
 using [the visitor guide](docs/VISITOR_WORKSPACES.md).

@@ -1,3 +1,4 @@
+import { sharedUiLoader } from "./helpers/sharedUi.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { after } from "node:test";
@@ -13,6 +14,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const React = await import("react");
 const { createRoot } = await import("react-dom/client");
 const jsx = await import("react/jsx-runtime");
+const shared = await sharedUiLoader(React, jsx);
 after(() => dom.window.close());
 const flush = (action) =>
   React.act(async () => {
@@ -59,6 +61,7 @@ async function mount(api) {
       FormData,
       URL,
       require(name) {
+        if (/\/shared\/ui\//.test(name)) return shared(name);
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "lucide-react") return { Store: () => null };

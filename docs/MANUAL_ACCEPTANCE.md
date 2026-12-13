@@ -70,6 +70,26 @@ Create a fictional table if needed for the QR preview checks.
 
 ## Browser workflow
 
+### Phase 7 shared UI first milestone
+
+- Reload the local demo. For visitor workspaces, restart the launcher after `visitors:build`;
+  restarting ends its temporary workspaces. Follow `VISITOR_WORKSPACES.md` for startup.
+- Check login field labels, password visibility, remember-device checkbox and sign-in behavior.
+  Check keyboard focus, browser/password-manager autofill, narrow screens and Myanmar text.
+- In Settings, edit/save/discard the shop profile; upload/remove a fictional logo, edit receipt
+  messages and toggle guest Wi-Fi controls. Confirm pending actions/fields are disabled.
+- Open a destructive confirmation. Verify Cancel initially receives focus, Tab stays in the
+  dialog, Escape cancels when idle, focus returns to the opener and pending actions cannot close.
+- Review a payment: cash amount/change, receipt checkbox, PromptPay and stale-bill refresh.
+  Confirm busy actions cannot repeat, demo labels remain visible and existing receipt output agrees.
+- On mobile/Android, check the keyboard and long dialog content scroll without hiding actions.
+  Check the demo banner does not cover dialogs and the page behind a modal stays inactive.
+- Spot-check legacy admin/customer screens after the global font-layer correction: small button
+  labels, status badges, loading/empty states, existing colours and reduced-motion behavior.
+  Native hardware and full workflow acceptance remain manual.
+
+### Existing workflow regression
+
 - Sign in as admin and waiter separately; check role access and logout.
 - Change shop information and verify public pages, QR labels, and receipts agree.
 - Browse public menu and featured dishes; switch configured locations and languages.
