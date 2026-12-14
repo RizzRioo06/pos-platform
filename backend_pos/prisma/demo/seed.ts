@@ -531,7 +531,7 @@ export async function seedDemo(
         stage = null;
         replaced = true;
         await tx.$executeRawUnsafe(
-          `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} RESTART IDENTITY`,
+          `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")}${configuration.DEMO_HOSTED ? "" : " RESTART IDENTITY"}`,
         );
         return { alreadySeeded: false, generation, ...(await populate(tx, generation)) };
       },

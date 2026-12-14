@@ -3,6 +3,7 @@ import path from "node:path";
 export const DEMO_OWNER = "pos-platform-demo-v1";
 export const DEMO_LOCK = 1950448125;
 export const DEMO_DATABASE = "pos_platform_demo";
+export const HOSTED_DEMO_DATABASE = "pos_platform_hosted_demo";
 
 export function assertDemoTarget(
   input: {
@@ -10,6 +11,7 @@ export function assertDemoTarget(
     DEPLOYMENT_ID?: string;
     DATABASE_URL?: string;
     DEMO_MODE?: boolean | string;
+    DEMO_HOSTED?: boolean | string;
     HOST?: string;
     PORT?: number | string;
     UPLOAD_DIR?: string;
@@ -35,6 +37,43 @@ export function assertDemoTarget(
     return refuse();
   }
   const workspace = input.DEMO_WORKSPACE_ID || "";
+  if ([true, "true"].includes(input.DEMO_HOSTED!)) {
+    let origin: URL;
+    try {
+      origin = new URL(input.PUBLIC_BASE_URL || "");
+    } catch {
+      return refuse();
+    }
+    if (
+      input.NODE_ENV !== "production" ||
+      ![true, "true"].includes(input.DEMO_MODE!) ||
+      input.DEPLOYMENT_ID !== "pos-platform-hosted-demo" ||
+      input.HOST !== "0.0.0.0" ||
+      Number(input.PORT) !== 4000 ||
+      url.protocol !== "postgresql:" ||
+      url.hostname !== "demo-db" ||
+      url.port !== "5432" ||
+      url.pathname !== `/${HOSTED_DEMO_DATABASE}` ||
+      url.username !== "pos_hosted_demo" ||
+      !/^[a-f0-9]{64}$/.test(url.password) ||
+      url.search ||
+      url.hash ||
+      origin.protocol !== "https:" ||
+      origin.origin !== input.PUBLIC_BASE_URL ||
+      !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(origin.hostname) ||
+      origin.hostname.endsWith(".invalid") ||
+      origin.hostname.startsWith("example.") ||
+      input.QR_BASE_URL !== origin.origin ||
+      input.CORS_ORIGIN !== origin.origin ||
+      path.resolve(cwd, input.UPLOAD_DIR || "") !== "/app/demo/uploads" ||
+      input.REDIS_URL ||
+      workspace ||
+      input.DEMO_GATEWAY_SECRET ||
+      input.DEMO_LEASE_FILE
+    )
+      refuse();
+    return { database: HOSTED_DEMO_DATABASE, workspace: "" };
+  }
   const slot = Number(input.PORT) - 4200;
   const database = workspace ? `pos_ws_${workspace}` : DEMO_DATABASE;
   const publicUrl = workspace ? `http://127.0.0.1:${5200 + slot}` : "http://127.0.0.1:5175";

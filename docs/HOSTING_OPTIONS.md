@@ -1,5 +1,8 @@
 # Hosting options for the visitor demo
 
+This research concerns private per-visitor hosting. For the implemented shared protected
+hosting trial and the owner's same-VPS proposal, use [HOSTING_READY.md](HOSTING_READY.md).
+
 Reviewed December 13, 2026. No provider is selected and no external resources were created.
 These are candidates for a hosted adapter, not deployment instructions for the local allocator.
 

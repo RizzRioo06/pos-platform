@@ -86,6 +86,25 @@ export const readFrontendDeployment = (input: Input) => {
   const demoSetting = text(input, "VITE_DEMO_MODE") || "false";
   if (!["true", "false"].includes(demoSetting)) invalid("VITE_DEMO_MODE", "must be true or false");
   const demoMode = demoSetting === "true";
+  const hostedSetting = text(input, "VITE_DEMO_HOSTED") || "false";
+  if (!["true", "false"].includes(hostedSetting))
+    invalid("VITE_DEMO_HOSTED", "must be true or false");
+  const hostedDemo = hostedSetting === "true";
+  if (
+    hostedDemo &&
+    (!demoMode ||
+      mode !== "production" ||
+      id !== "pos-platform-hosted-demo" ||
+      apiUrl !== publicUrl ||
+      socketUrl !== publicUrl ||
+      adminHost ||
+      catalogue.length !== 1 ||
+      catalogue[0]!.apiUrl !== publicUrl ||
+      text(input, "VITE_DEMO_WORKSPACE_ID"))
+  )
+    invalid("VITE_DEMO_HOSTED", "requires the isolated same-origin HTTPS demo");
+  if (!hostedDemo && id === "pos-platform-hosted-demo")
+    invalid("VITE_DEMO_HOSTED", "is required for the hosted demo deployment");
   const workspaceId = text(input, "VITE_DEMO_WORKSPACE_ID");
   if (workspaceId) {
     const port = Number(new URL(publicUrl).port);
@@ -119,6 +138,7 @@ export const readFrontendDeployment = (input: Input) => {
     invalid("VITE_DEMO_MODE", "must be enabled for the reserved demo deployment and URLs");
   if (
     demoMode &&
+    !hostedDemo &&
     !workspaceId &&
     (mode !== "local" ||
       id !== "pos-platform-demo" ||
@@ -138,6 +158,7 @@ export const readFrontendDeployment = (input: Input) => {
     catalogue,
     defaultShop,
     demoMode,
+    hostedDemo,
     workspaceId,
     publicIndexing:
       !demoMode && mode === "production" && text(input, "VITE_PUBLIC_INDEXING") === "true",

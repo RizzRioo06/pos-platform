@@ -1,6 +1,6 @@
 import path from "node:path";
 import { isIP } from "node:net";
-import { assertDemoTarget, DEMO_DATABASE } from "../demo/target";
+import { assertDemoTarget, DEMO_DATABASE, HOSTED_DEMO_DATABASE } from "../demo/target";
 
 type Input = Record<string, string | undefined>;
 const invalid = (key: string, rule: string): never => {
@@ -139,9 +139,12 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
   };
   if (input.DEMO_MODE !== undefined && !["true", "false"].includes(input.DEMO_MODE))
     invalid("DEMO_MODE", "must be true or false");
+  if (input.DEMO_HOSTED !== undefined && !["true", "false"].includes(input.DEMO_HOSTED))
+    invalid("DEMO_HOSTED", "must be true or false");
   const configuration = {
     NODE_ENV: mode,
     DEMO_MODE: input.DEMO_MODE === "true",
+    DEMO_HOSTED: input.DEMO_HOSTED === "true",
     DEMO_WORKSPACE_ID: input.DEMO_WORKSPACE_ID || "",
     DEMO_GATEWAY_SECRET: input.DEMO_GATEWAY_SECRET || "",
     DEMO_LEASE_FILE: input.DEMO_LEASE_FILE || "",
@@ -176,6 +179,9 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
   if (configuration.DEMO_MODE) assertDemoTarget(configuration, cwd);
   else if (
     new URL(configuration.DATABASE_URL).pathname === `/${DEMO_DATABASE}` ||
+    new URL(configuration.DATABASE_URL).pathname === `/${HOSTED_DEMO_DATABASE}` ||
+    configuration.DEMO_HOSTED ||
+    id === "pos-platform-hosted-demo" ||
     id === "pos-platform-demo" ||
     id.startsWith("visitor-") ||
     new URL(configuration.DATABASE_URL).pathname.startsWith("/pos_ws_") ||

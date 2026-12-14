@@ -17,6 +17,8 @@ import { printEscPosBytesViaUsb, printEscPosViaUsb } from "./usbPrinter";
 const DEFAULT_SHOP_NAME = "Your shop";
 
 const profileText = (value: string | null | undefined) =>
+  // ESC/POS profile text must omit control bytes while preserving line feeds.
+  // eslint-disable-next-line no-control-regex
   (value || "").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "");
 const profileHeader = (profile?: ReceiptProfile, shopName?: string) =>
   [

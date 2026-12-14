@@ -19,7 +19,7 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
       const timeout = window.setTimeout(() => controller.abort(), 10000);
       try {
         const response = await fetch(`${API_BASE_URL}/api/v1/runtime`, {
-          credentials: deployment.workspaceId ? "same-origin" : "omit",
+          credentials: deployment.workspaceId || deployment.hostedDemo ? "same-origin" : "omit",
           cache: "no-store",
           signal: controller.signal,
         });
@@ -29,6 +29,7 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
         if (
           typeof data?.demoMode !== "boolean" ||
           data.demoMode !== Boolean(deployment.demoMode) ||
+          (deployment.hostedDemo && data.deploymentId !== deployment.id) ||
           (deployment.workspaceId && data.workspace?.id !== deployment.workspaceId)
         ) {
           setError("Demo configuration mismatch. Use matching API and website configuration.");
@@ -87,6 +88,11 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
             Retry
           </button>
         )}
+        {error && deployment.hostedDemo && (
+          <a className="ml-4 underline" href="/_demo/access">
+            Reopen demo access
+          </a>
+        )}
         {error && deployment.workspaceId && (
           <a className="ml-4 underline" href="http://127.0.0.1:5180">
             Create a new workspace
@@ -113,10 +119,24 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
             style={{ height: runtime.workspace ? "7rem" : "4rem" }}
             className="fixed inset-x-0 top-0 z-[100] flex flex-col items-center justify-center border-b border-amber-300 bg-amber-100 px-3 text-center text-xs leading-4 text-amber-950"
           >
-            <strong>LOCAL DEMO · FICTIONAL TEMPORARY DATA</strong>
+            <strong>
+              {deployment.hostedDemo ? "DEMO" : "LOCAL DEMO"} · FICTIONAL TEMPORARY DATA
+            </strong>
             <span>
               Cash and PromptPay are simulated. Changes can be reset. Use fictional details only.
             </span>
+            {deployment.hostedDemo && (
+              <span>
+                <a className="underline" href="/login">
+                  Staff login
+                </a>
+                {" · "}
+                <a className="underline" href="/">
+                  Customer view
+                </a>
+                {" · Shared shop; visitors see each other's edits."}
+              </span>
+            )}
             {runtime.workspace && (
               <WorkspaceControls
                 workspace={runtime.workspace}

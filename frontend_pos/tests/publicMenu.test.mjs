@@ -106,6 +106,7 @@ function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
             deployment: {
               id: "ui-test",
               workspaceId: env.VITE_DEMO_WORKSPACE_ID || "",
+              hostedDemo: env.VITE_DEMO_HOSTED === "true",
               apiUrl: "https://api.example.test",
               socketUrl: "https://api.example.test",
               publicUrl: "https://shop.example.test",
@@ -1261,4 +1262,33 @@ test("unavailable or malformed branding is rejected and external logos are not e
   assert.equal(shop.logoUrl, null);
   assert.equal(shop.mapEmbedUrl, "");
   assert.equal(shop.phone, "");
+});
+
+test("hosted demo menu, profile and price reads retain only the matching access cookie", async () => {
+  const calls = [];
+  const { api: publicMenu, profiles } = modules(
+    async (url, options) => {
+      calls.push(options);
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: url.endsWith("/settings/shop")
+            ? { name: "Hosted Demo" }
+            : url.endsWith("/settings/showcase")
+              ? { showPublicPrices: true }
+              : [],
+        }),
+      };
+    },
+    { VITE_DEMO_HOSTED: "true" },
+  );
+  const shop = publicMenu.PUBLIC_SHOPS[0],
+    signal = new AbortController().signal;
+  await publicMenu.loadPublicMenu(shop, signal);
+  await publicMenu.loadPublicPriceVisibility(shop, signal);
+  await profiles.loadPublicShop(shop, signal);
+  assert.equal(calls.length, 3);
+  for (const options of calls) assert.equal(options.credentials, "same-origin");
+  assert.equal(publicMenu.publicRequestCredentials({ apiUrl: "https://unrelated.test" }), "omit");
 });

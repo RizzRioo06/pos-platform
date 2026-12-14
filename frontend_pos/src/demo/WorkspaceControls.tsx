@@ -10,7 +10,7 @@ export function WorkspaceControls({
 }) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const lastActivity = useRef(0);
   useEffect(() => {
     const activity = (event: Event) => {

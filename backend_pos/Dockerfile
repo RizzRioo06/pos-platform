@@ -45,5 +45,19 @@ CMD ["npm", "run", "start"]
 FROM runtime-base AS clean-runtime
 RUN mkdir -p /app/public/uploads && chown node:node /app/public/uploads
 
+FROM build AS hosted-tools
+COPY scripts/hosting ./scripts/hosting
+RUN mkdir -p /app/demo && chown node:node /app/demo \
+    && mkdir -p dist/prisma/demo/assets && cp prisma/demo/assets/* dist/prisma/demo/assets/
+USER node
+ENTRYPOINT ["node", "scripts/hosting/init.mjs"]
+
+FROM runtime-base AS hosted-runtime
+COPY --from=build --chown=node:node /app/prisma/demo/assets /app/dist/prisma/demo/assets
+RUN mkdir -p /app/demo && chown node:node /app/demo
+USER node
+ENTRYPOINT []
+CMD ["node", "dist/src/server.js"]
+
 FROM runtime-base AS runtime
 COPY --chown=node:node public ./public

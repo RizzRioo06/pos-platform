@@ -136,3 +136,13 @@ browser sessions; use the separate Phase 5 demo APK for native hardware tests.
 - Check mobile banner spacing, reset confirmation/error messages, 58/80mm previews and PDF
   labels/fonts. Compatible browser hardware paths remain manual and opt-in. Loopback/private
   URLs need the owner browser session; they are not public phone-scanning destinations.
+
+## Hosted shared demo trial
+
+Use [HOSTING_READY.md](HOSTING_READY.md) for operator setup and exact maintenance commands.
+On the hosted release, check the access gate in a fresh browser, staff/customer routes,
+fictional order/inventory/payment/report flows, live updates, and a fictional logo upload.
+Then perform a demo-only backup, reset and restore; check stale staff logins/cart references,
+restored data/uploads, HTTPS and QR destinations. Confirm production health before/after.
+Inspect print/PDF DEMO labels; use only an explicitly selected nonproduction printer.
+The existing local debug Android demo remains local-only. No physical printing is automatic.

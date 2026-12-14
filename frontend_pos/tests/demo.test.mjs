@@ -26,7 +26,7 @@ const account = {
   email: "admin@pos.com",
   password: "fixture-demo-password",
 };
-function modules(mode, fetchImpl, workspaceId = "") {
+function modules(mode, fetchImpl, workspaceId = "", hostedDemo = false) {
   const cache = new Map();
   function load(file) {
     if (cache.has(file)) return cache.get(file);
@@ -55,7 +55,9 @@ function modules(mode, fetchImpl, workspaceId = "") {
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name.endsWith("/config/runtime"))
-          return { deployment: { demoMode: mode, workspaceId } };
+          return {
+            deployment: { demoMode: mode, workspaceId, hostedDemo, id: "pos-platform-hosted-demo" },
+          };
         if (name.endsWith("/api/client"))
           return {
             API_BASE_URL: "http://127.0.0.1:4002",
@@ -94,10 +96,10 @@ const flush = async (action) =>
   React.act(async () => {
     await action?.();
   });
-async function mount(mode, fetcher, content, workspaceId = "") {
+async function mount(mode, fetcher, content, workspaceId = "", hostedDemo = false) {
   window.localStorage.clear();
   window.sessionStorage.clear();
-  const { load } = modules(mode, fetcher, workspaceId);
+  const { load } = modules(mode, fetcher, workspaceId, hostedDemo);
   const element = document.createElement("div");
   document.body.append(element);
   const root = createRoot(element);
@@ -340,5 +342,44 @@ test("every exported demo report page is labelled and normal reports are untouch
   for (const row of labels) {
     assert.match(row.label, /DEMO.*FICTIONAL.*SIMULATED/);
     assert.equal(row.y, 291);
+  }
+});
+
+test("hosted runtime retains the access cookie, labels the shared demo and rejects another deployment", async () => {
+  const calls = [];
+  const view = await mount(
+    true,
+    (_url, options) => {
+      calls.push(options);
+      return response({
+        demoMode: true,
+        deploymentId: "pos-platform-hosted-demo",
+        generation: "hosted-one",
+      });
+    },
+    null,
+    "",
+    true,
+  );
+  try {
+    assert.equal(calls[0].credentials, "same-origin");
+    assert.match(view.element.textContent, /Shared shop/);
+    assert.doesNotMatch(view.element.textContent, /LOCAL DEMO/);
+    assert.equal(view.element.querySelector('a[href="/login"]').textContent, "Staff login");
+  } finally {
+    await view.close();
+  }
+  const wrong = await mount(
+    true,
+    () => response({ demoMode: true, deploymentId: "another-demo", generation: "hosted-one" }),
+    null,
+    "",
+    true,
+  );
+  try {
+    assert.match(wrong.element.textContent, /configuration mismatch/);
+    assert.doesNotMatch(wrong.element.textContent, /Application ready/);
+  } finally {
+    await wrong.close();
   }
 });

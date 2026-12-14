@@ -217,12 +217,14 @@ function CustomerOrdersSession() {
     source: identity?.source ?? session?.source,
     tableId: identity?.tableId ?? session?.tableId ?? null,
   });
-  const currentOrders = isSharedDineInSession
-    ? liveOrdersState === "ready"
-      ? verifiedTableOrders
-      : []
-    : (session?.orders ?? []);
-  const orders = useMemo(() => [...currentOrders].reverse(), [currentOrders]);
+  const orders = useMemo(() => {
+    const currentOrders = isSharedDineInSession
+      ? liveOrdersState === "ready"
+        ? verifiedTableOrders
+        : []
+      : (session?.orders ?? []);
+    return [...currentOrders].reverse();
+  }, [isSharedDineInSession, liveOrdersState, verifiedTableOrders, session?.orders]);
 
   return (
     <CustomerShell>

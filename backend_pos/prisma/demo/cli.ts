@@ -28,6 +28,10 @@ async function main() {
   }
 }
 void main().catch((error) => {
+  const code =
+    typeof error?.code === "string" && /^[A-Z0-9_]{1,20}$/.test(error.code)
+      ? error.code
+      : "UNKNOWN";
   // Guard messages are controlled strings. Never print a Prisma invocation or connection details.
   console.error(
     error instanceof Error &&
@@ -35,7 +39,7 @@ void main().catch((error) => {
         error.message,
       )
       ? error.message
-      : "Demo command failed; verify the isolated database and migrations. Details withheld.",
+      : `Demo command failed (${code}); verify the isolated database and migrations. Details withheld.`,
   );
   process.exitCode = 1;
 });

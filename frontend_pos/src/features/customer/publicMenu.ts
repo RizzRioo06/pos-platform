@@ -2,9 +2,11 @@ import type { CustomerMenuResponse } from "../../api/customerMenuApi";
 import type { MenuItem } from "../../types/domain";
 import { deployment } from "../../config/runtime";
 
-// The private visitor gateway needs its owner cookie. Public shop deployments remain credential-free.
+// Protected demo gateways need their host-only cookie. Normal public shops remain credential-free.
 export const publicRequestCredentials = (shop: { apiUrl: string }): RequestCredentials =>
-  deployment.workspaceId && shop.apiUrl === deployment.apiUrl ? "same-origin" : "omit";
+  (deployment.workspaceId || deployment.hostedDemo) && shop.apiUrl === deployment.apiUrl
+    ? "same-origin"
+    : "omit";
 
 export const PUBLIC_MENU_ENABLED = import.meta.env.VITE_PUBLIC_MENU_PREVIEW !== "false";
 

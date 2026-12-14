@@ -8,6 +8,12 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
+Phase 8 adds a protected shared hosted demo with dedicated containers/database/uploads,
+generated secrets and HTTPS proxy configuration, guarded reset, backup and restore tooling.
+Start with [the hosting guide](docs/HOSTING_READY.md); validation is recorded in
+[the hosted demo report](docs/PHASE8_HOSTED_DEMO.md). The operator supplies the real hostname
+and handles VPS/DNS/certificates. No external service has been deployed by this coding agent.
+
 Phase 7 shared UI foundation: reusable controls, fields, panels and dialog behavior now serve
 login, shop settings and common confirmation/payment dialogs using the current colour scheme.
 See [shared UI guidance](docs/SHARED_UI.md) and the Phase 7 [manual checks](docs/MANUAL_ACCEPTANCE.md).
@@ -19,8 +25,9 @@ using [the visitor guide](docs/VISITOR_WORKSPACES.md).
 
 The independent Phase 5 shared demo remains available through [the demo guide](docs/DEMO_LOCAL.md).
 Normal shop development remains in [local development](docs/LOCAL_DEVELOPMENT.md). Existing theme
-styles and feature access are retained. Public hosting/provider adapters are still pending;
-see [hosting research](docs/HOSTING_OPTIONS.md). No external service has been deployed.
+styles and feature access are retained. Private visitor hosting/provider adapters remain pending;
+see [hosting research](docs/HOSTING_OPTIONS.md). The [original handoff](docs/HOSTING_HANDOFF.md)
+records the same-VPS proposal; the hosting guide now covers the shared protected release.
 
 The repository contains the existing React/Vite frontend, Express/Prisma/PostgreSQL
 backend, Android application, migrations, and automated tests. Existing feature logic

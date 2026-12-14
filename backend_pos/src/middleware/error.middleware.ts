@@ -5,6 +5,7 @@ import multer from "multer";
 import { ZodError } from "zod";
 import { ApiError } from "../utils/errors";
 import { errorResponse } from "../utils/response";
+import { env } from "../config/env";
 
 export const errorHandler = (
   err: Error,
@@ -13,7 +14,7 @@ export const errorHandler = (
   _next: NextFunction,
 ): Response => {
   // eslint-disable-next-line no-console
-  console.error(err);
+  console.error(env.DEMO_HOSTED ? "Hosted demo request failed; details withheld." : err);
   if (err instanceof ApiError) {
     const extra: Record<string, unknown> = {};
     if (err.code) {

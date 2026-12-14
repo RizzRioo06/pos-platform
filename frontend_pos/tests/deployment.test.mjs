@@ -202,3 +202,26 @@ test("demo browser mode accepts only its dedicated local deployment and refuses 
   ])
     assert.throws(() => read({ ...demo, ...change }), /Invalid configuration/);
 });
+
+test("hosted demo browser uses one HTTPS origin and cannot silently become a normal shop", () => {
+  const hosted = {
+    VITE_DEPLOYMENT_MODE: "production",
+    VITE_DEPLOYMENT_ID: "pos-platform-hosted-demo",
+    VITE_DEMO_MODE: "true",
+    VITE_DEMO_HOSTED: "true",
+    VITE_API_BASE_URL: "https://demo.posproduct.net",
+    VITE_CUSTOMER_BASE_URL: "https://demo.posproduct.net",
+  };
+  assert.equal(read(hosted).hostedDemo, true);
+  assert.equal(read(hosted).publicIndexing, false);
+  for (const override of [
+    { VITE_DEMO_MODE: "false" },
+    { VITE_DEMO_HOSTED: "false" },
+    { VITE_DEMO_HOSTED: "yes" },
+    { VITE_API_BASE_URL: "https://production.posproduct.net" },
+    { VITE_SOCKET_URL: "https://production.posproduct.net" },
+    { VITE_ADMIN_HOST: "demo.posproduct.net" },
+    { VITE_DEMO_WORKSPACE_ID: "a".repeat(32) },
+  ])
+    assert.throws(() => read({ ...hosted, ...override }));
+});

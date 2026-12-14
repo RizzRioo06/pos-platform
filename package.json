@@ -33,6 +33,19 @@
     "visitors:db": "docker compose --env-file .env.visitors.local -f compose.visitors.yml up -d --wait --wait-timeout 30 db",
     "visitors:build": "node scripts/visitor-command.mjs build",
     "visitors:start": "node scripts/visitor-command.mjs start",
-    "test:visitors": "node scripts/test-visitors.mjs"
+    "test:visitors": "node scripts/test-visitors.mjs",
+    "hosting:setup": "node scripts/hosting.mjs setup",
+    "hosting:check": "node scripts/hosting.mjs check",
+    "hosting:build": "node scripts/hosting.mjs build",
+    "hosting:up": "node scripts/hosting.mjs up",
+    "hosting:update": "node scripts/hosting.mjs update",
+    "hosting:stop": "node scripts/hosting.mjs stop",
+    "hosting:status": "node scripts/hosting.mjs status",
+    "hosting:logs": "node scripts/hosting.mjs logs",
+    "hosting:backup": "node scripts/hosting.mjs backup",
+    "hosting:reset": "node scripts/hosting.mjs reset",
+    "hosting:restore": "node scripts/hosting.mjs restore",
+    "test:hosting": "node --test scripts/tests/hosting.test.mjs",
+    "test:hosting:containers": "node scripts/test-hosted-containers.mjs"
   }
 }

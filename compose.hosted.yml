@@ -1,0 +1,142 @@
+name: pos-platform-hosted-demo
+x-app-env: &app-env
+  NODE_ENV: production
+  DEMO_MODE: "true"
+  DEMO_HOSTED: "true"
+  DEPLOYMENT_ID: pos-platform-hosted-demo
+  HOST: 0.0.0.0
+  PORT: "4000"
+  DATABASE_URL: postgresql://pos_hosted_demo:${DEMO_DB_PASSWORD:?run hosting:setup}@demo-db:5432/pos_platform_hosted_demo
+  JWT_SECRET: ${DEMO_JWT_SECRET:?run hosting:setup}
+  JWT_EXPIRES_IN: 12h
+  JWT_REMEMBER_EXPIRES_IN: 1d
+  PUBLIC_BASE_URL: https://${DEMO_HOSTNAME:?run hosting:setup}
+  QR_BASE_URL: https://${DEMO_HOSTNAME}
+  CORS_ORIGIN: https://${DEMO_HOSTNAME}
+  TRUST_PROXY: "1"
+  UPLOAD_DIR: /app/demo/uploads
+  REDIS_URL: ""
+  SHOP_TIME_ZONE: Asia/Bangkok
+x-log: &log
+  driver: json-file
+  options: { max-size: "5m", max-file: "2" }
+services:
+  demo-db:
+    image: pos-platform-hosted-db:${RELEASE_TAG:?run hosting:setup}
+    build: { context: ./deploy/hosted, dockerfile: Dockerfile.db }
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pos_demo_owner
+      POSTGRES_DB: pos_platform_hosted_demo
+      POSTGRES_PASSWORD: ${DEMO_DB_OWNER_PASSWORD:?run hosting:setup}
+      DEMO_DB_PASSWORD: ${DEMO_DB_PASSWORD}
+    volumes:
+      - hosted_database:/var/lib/postgresql/data
+    networks: [private]
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 128
+    command: [postgres, -c, max_connections=50, -c, shared_buffers=64MB]
+    healthcheck:
+      test:
+        [
+          CMD-SHELL,
+          'PGPASSWORD="$$DEMO_DB_PASSWORD" psql -h 127.0.0.1 -U pos_hosted_demo -d pos_platform_hosted_demo -Atqc ''SELECT 1''',
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    logging: *log
+  tools:
+    image: pos-platform-hosted-tools:${RELEASE_TAG:?run hosting:setup}
+    build: { context: ./backend_pos, target: hosted-tools }
+    profiles: [maintenance]
+    environment:
+      <<: *app-env
+      MIGRATION_DATABASE_URL: postgresql://pos_demo_owner:${DEMO_DB_OWNER_PASSWORD}@demo-db:5432/pos_platform_hosted_demo
+    volumes: [hosted_uploads:/app/demo]
+    networks: [private]
+    depends_on:
+      demo-db: { condition: service_healthy }
+    mem_limit: 768m
+    cpus: 1
+    pids_limit: 128
+    logging: *log
+  api:
+    image: pos-platform-hosted-api:${RELEASE_TAG}
+    build: { context: ./backend_pos, target: hosted-runtime }
+    restart: unless-stopped
+    environment: *app-env
+    volumes: [hosted_uploads:/app/demo]
+    networks: [private]
+    depends_on:
+      demo-db: { condition: service_healthy }
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 128
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *log
+  gateway:
+    image: pos-platform-hosted-web:${RELEASE_TAG}
+    build:
+      context: ./frontend_pos
+      target: hosted-gateway
+      args:
+        VITE_DEPLOYMENT_MODE: production
+        VITE_DEPLOYMENT_ID: pos-platform-hosted-demo
+        VITE_DEMO_MODE: "true"
+        VITE_DEMO_HOSTED: "true"
+        VITE_API_BASE_URL: https://${DEMO_HOSTNAME}
+        VITE_SOCKET_URL: https://${DEMO_HOSTNAME}
+        VITE_CUSTOMER_BASE_URL: https://${DEMO_HOSTNAME}
+        VITE_ADMIN_HOST: ""
+        VITE_PUBLIC_INDEXING: "false"
+    restart: unless-stopped
+    environment:
+      DEMO_ORIGIN: https://${DEMO_HOSTNAME}
+      DEMO_ACCESS_PASSWORD: ${DEMO_ACCESS_PASSWORD:?run hosting:setup}
+      DEMO_COOKIE_SECRET: ${DEMO_COOKIE_SECRET:?run hosting:setup}
+    networks: [private, ingress]
+    ports: ["127.0.0.1:${DEMO_HTTP_PORT:?run hosting:setup}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:8080/_demo/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *log
+networks:
+  private: { internal: true }
+  ingress: {}
+volumes:
+  hosted_database: {}
+  hosted_uploads: {}

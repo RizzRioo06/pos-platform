@@ -59,9 +59,10 @@ export function publicRuntimeInfo() {
   if (!env.DEMO_MODE) return { demoMode: false };
   return {
     demoMode: true,
+    deploymentId: env.DEPLOYMENT_ID,
     generation: getDemoGeneration(),
     notice:
-      "Local demo: temporary fictional data. Cash and PromptPay confirmations are simulated. Use fictional details only.",
+      "Demo: temporary fictional data. Cash and PromptPay confirmations are simulated. Use fictional details only.",
     accounts: PUBLIC_DEMO_ACCOUNTS,
     ...(env.DEMO_WORKSPACE_ID ? { workspace: readWorkspaceLease() } : {}),
   };
