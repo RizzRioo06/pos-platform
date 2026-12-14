@@ -343,7 +343,17 @@ export async function main(args = process.argv.slice(2)) {
           .join(""),
         { mode: 0o600 },
       );
-      compose(["--profile", "maintenance", "build", "demo-db", "api", "gateway", "tools"]);
+      compose([
+        "--profile",
+        "maintenance",
+        "build",
+        "--pull",
+        "--no-cache",
+        "demo-db",
+        "api",
+        "gateway",
+        "tools",
+      ]);
       return;
     }
     if (action === "stop") return stopped();

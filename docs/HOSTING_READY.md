@@ -91,7 +91,9 @@ npm run hosting:up
 npm run hosting:status
 ```
 
-Build generates a unique image release tag. If an existing deployment has a pending new
+Build pulls current base images and rebuilds without cached layers so OS security updates are
+applied; allow time and resource headroom for a fresh build. It generates a unique image release
+tag. If an existing deployment has a pending new
 build, `up`, `backup` and `reset` refuse to deploy it accidentally; use `hosting:update`. `up` verifies the generated target, creates only
 this project's database/network/volumes, runs migrations and idempotent fictional seeding,
 then waits for API/gateway health. The backend refuses the wrong database host/name/role,

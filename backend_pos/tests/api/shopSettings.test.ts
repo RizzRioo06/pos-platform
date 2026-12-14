@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test, { before, after } from "node:test";
 import { randomUUID } from "node:crypto";
-import { unlink } from "node:fs/promises";
+import { readdir, unlink } from "node:fs/promises";
+import { dirname } from "node:path";
 import { readFileSync } from "node:fs";
 import type { ShopSettings } from "@prisma/client";
 import { prisma } from "../../src/config/prisma";
@@ -261,4 +262,26 @@ test("logo upload reuses protected image storage and its saved URL is returned p
   const qr = await fetch(`${server.baseUrl}/api/v1/qr/table/${table.id}`);
   assert.equal(qr.status, 200);
   assert.ok((await qr.text()).includes(`data:image/png;base64,${file.toString("base64")}`));
+});
+
+test("rejected image uploads leave no partial files and the API remains usable", async () => {
+  const directory = dirname(resolvePublicPath("/uploads/images/unused.png"));
+  const before = (await readdir(directory)).sort();
+  for (const [field, type, size, message] of [
+    ["image", "image/svg+xml", 32, "Unsupported file type"],
+    ["image", "image/png", 5 * 1024 * 1024 + 1, "File too large"],
+    ["unexpected", "image/png", 32, "File upload error"],
+  ] as const) {
+    const form = new FormData();
+    form.append(field, new Blob([new Uint8Array(size)], { type }), "rejected-test-image.png");
+    const response = await fetch(`${server.baseUrl}/api/v1/uploads/image`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${admin()}` },
+      body: form,
+    });
+    assert.equal(response.status, 400);
+    assert.ok(((await response.json()) as any).message.includes(message));
+    assert.deepEqual((await readdir(directory)).sort(), before);
+    assert.equal((await fetch(`${server.baseUrl}/health`)).status, 200);
+  }
 });

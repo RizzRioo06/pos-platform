@@ -30,9 +30,10 @@ ENV VITE_DEMO_HOSTED=${VITE_DEMO_HOSTED}
 
 RUN npm run build
 
-FROM nginx:1.27-alpine AS web-runtime
+FROM nginx:1.30.9-alpine3.24 AS web-runtime
 
-RUN apk add --no-cache ca-certificates
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
@@ -42,6 +43,11 @@ EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
 
 FROM node:22-bookworm-slim AS hosted-gateway
+# The gateway uses Node built-ins and does not need a package manager at runtime.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY --from=build --chown=node:node /app/dist ./web
 COPY --chown=node:node scripts/hosted-gateway.mjs ./gateway.mjs
