@@ -130,3 +130,57 @@ patched Socket.IO, simulated payments, reset and restore), full build, lint, syn
 import/diff checks. Seven shell scenarios verify summary success/failure/skip/dispatch behavior.
 The GitHub-hosted run itself must be rerun by pushing the fix commit to the existing PR branch;
 local checks do not claim a successful remote Actions run or change repository settings.
+
+## Image-scan follow-up: runtime packages
+
+The first merged-main image job found 80 frontend OS findings (77 HIGH, three CRITICAL) in
+Nginx 1.27.5 / Alpine 3.21.3. Its backend scan never ran after the frontend failure. The repair
+is prepared on `fix/container-image-scan`, based on merged product main `89e37dc`.
+
+The standard frontend runtime now uses the official `nginx:1.30.9-alpine3.24` image and applies
+available Alpine package upgrades. The verified image reports Alpine 3.24.4, including patched
+zlib. The supported image tags are documented in the
+[official image manifest](https://github.com/docker-library/official-images/blob/master/library/nginx);
+Alpine's [security release notes](https://www.alpinelinux.org/posts/alpine-3.21.9-3.22.7-3.23.7-3.24.3-released/)
+cover the screenshot's zlib advisory.
+
+A local scan of the previous product API image also exposed fixable Debian packages, bundled
+global npm dependencies and the legacy Multer uploader. Debian packages are upgraded during
+build. Global npm/Corepack are removed after installation from the API, maintenance and hosted
+gateway images, which execute compiled Node programs directly. Build stages and local developer
+commands retain npm. The normal backend entrypoint still drops to the node user; argument
+forwarding now also preserves Node flags through `su --`.
+
+Multer is updated to 2.5.0 with 2.3.0 type declarations, following the
+[vendor security fixes](https://github.com/expressjs/multer/blob/main/CHANGELOG.md). Existing disk
+storage, image MIME restrictions, admin authorization, field name, URL format and 5 MiB file
+limit remain. A regression test verifies unsupported MIME types, over-limit files and unexpected
+fields return errors without retaining partial files, and the API remains usable afterward.
+Prisma, migrations, Android and hardware protocol identifiers are unchanged.
+
+The image job now runs on PRs as well as main/manual runs. It pulls base images, bypasses the
+frontend/backend runtime security-update layer caches, and runs each scan when its own build
+succeeds even if the other scan fails. The HIGH/CRITICAL threshold, fixed-only filtering and
+failing exit code remain unchanged; no vulnerability exceptions or scan bypasses were added.
+Operator `hosting:build` also pulls and rebuilds without cached layers so release builds apply
+available package updates. This requires the fresh-build resource headroom described in the guide.
+
+Final local verification uses Trivy 0.70.0 (the action's version), a freshly downloaded vendor
+database, default vulnerability/secret scanners and the CI HIGH/CRITICAL/ignore-unfixed gate:
+
+| Image, linux/amd64 | Fixable HIGH/CRITICAL findings | Secret findings |
+| --- | --- | --- |
+| Final standard frontend | 0 | 0 |
+| Final standard backend | 0 | 0 |
+
+Both images build successfully. Nginx syntax, SPA fallback and robots routes pass inside an
+isolated container. The backend entrypoint runs Node unprivileged and preserves command flags.
+All 96 backend regression tests pass against the dedicated product test DB, including the new
+upload rejection/cleanup check. Five hosting-tool tests, the seven hosted container scenarios
+(migrations, HTTPS, Socket.IO, simulated payments, reset and database/upload restoration), full
+build, lint, workflow/shell syntax and import/diff checks pass. Scan reports remain local under
+`/private/tmp/pos-image-scan/`; they are not deployed or committed.
+
+These are local results. Push this fix branch and require the PR image checks to succeed before
+merging. Public hosting, production continuity and hardware acceptance remain the operator's
+responsibility; no VPS, client domain, database or deployed API was accessed.

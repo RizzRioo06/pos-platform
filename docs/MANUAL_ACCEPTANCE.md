@@ -146,3 +146,10 @@ Then perform a demo-only backup, reset and restore; check stale staff logins/car
 restored data/uploads, HTTPS and QR destinations. Confirm production health before/after.
 Inspect print/PDF DEMO labels; use only an explicitly selected nonproduction printer.
 The existing local debug Android demo remains local-only. No physical printing is automatic.
+
+### Image-update check
+
+After deploying this release, upload a fictional PNG/JPEG logo or menu photo and confirm it
+loads. An image larger than 5 MiB must show an error, after which normal POS actions must still
+work. Keep existing DEMO print-preview checks; send a ticket only to an explicitly selected
+nonproduction printer/Android test device.

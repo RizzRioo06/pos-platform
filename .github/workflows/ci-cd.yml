@@ -142,7 +142,6 @@ jobs:
       - frontend-tests
       - secret-scan
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
 
     steps:
       - name: Checkout repository
@@ -152,9 +151,11 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build frontend Docker image
+        id: build_frontend_image
         working-directory: frontend_pos
         run: |
           docker buildx build --platform linux/amd64 \
+            --pull --no-cache-filter web-runtime \
             -f Dockerfile \
             --cache-from type=gha,scope=frontend \
             --cache-to type=gha,mode=max,scope=frontend \
@@ -168,9 +169,11 @@ jobs:
             -t pos-platform-frontend:ci .
 
       - name: Build backend Docker image
+        id: build_backend_image
         working-directory: backend_pos
         run: |
           docker buildx build --platform linux/amd64 \
+            --pull --no-cache-filter runtime-base \
             -f Dockerfile \
             --cache-from type=gha,scope=backend \
             --cache-to type=gha,mode=max,scope=backend \
@@ -178,6 +181,7 @@ jobs:
             -t pos-platform-backend:ci .
 
       - name: Scan frontend image
+        if: ${{ !cancelled() && steps.build_frontend_image.outcome == 'success' }}
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: pos-platform-frontend:ci
@@ -187,6 +191,7 @@ jobs:
           ignore-unfixed: true
 
       - name: Scan backend image
+        if: ${{ !cancelled() && steps.build_backend_image.outcome == 'success' }}
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: pos-platform-backend:ci
