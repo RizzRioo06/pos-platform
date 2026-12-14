@@ -208,6 +208,8 @@ npm run test:unit
 npm test --prefix frontend_pos
 npm run test:hosting
 npm run test:hosting:containers
+npm audit --prefix backend_pos --audit-level=high
+npm audit --prefix frontend_pos --audit-level=high
 ```
 
 The container check creates a randomly named local `pos-platform-hosted-test-*` project with

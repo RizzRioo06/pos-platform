@@ -84,3 +84,49 @@ The root reference checkout remains read-only. Private visitor hosting remains a
 adapter; its local implementation is preserved. Backups must be copied off-host and retained with
 matching images by the operator. Crash recovery intentionally fails closed for missing ownership
 proofs or incomplete database/upload restoration; the guide describes operator review.
+
+## CI follow-up: PR permissions and dependency audit
+
+The first PR run exposed two gaps in the original local readiness checks: the change detector
+lacked permission to read PR file changes, and the backend dependency audit reported eight
+high-severity findings. These checks were not covered by the earlier build/regression results.
+
+`.github/workflows/ci.yml` now grants `contents: read` by default and adds `pull-requests: read`
+only to the change-detection job, as required by the
+[action documentation](https://github.com/dorny/paths-filter/tree/v3#supported-workflows).
+Hosted Compose, deployment and script changes now trigger the app checks. The CI summary fails
+when change detection fails, a required job is skipped, or a job fails/is cancelled; genuinely
+unaffected jobs may still be skipped. It no longer reports success after failed detection.
+
+Compatible backend dependency updates are locked as follows:
+
+| Component | Previous | Updated |
+| --- | --- | --- |
+| Socket.IO | 4.8.3 | 4.8.4 |
+| Engine.IO | 6.6.11 | 6.6.13 |
+| Socket.IO adapter | 2.5.8 | 2.5.9 |
+| ws | 8.21.0 | 8.23.2 |
+| body-parser | 2.3.0 | 2.4.0 |
+| Zod | 4.4.3 | 4.6.7 |
+| Effect, pinned by Prisma config | 3.21.0 | 3.22.1 override scoped to `@prisma/config` |
+
+The updates address the reported
+[Engine.IO](https://github.com/advisories/GHSA-c8pq-854x-25q2),
+[ws](https://github.com/advisories/GHSA-37g9-w4hg-h9qr),
+[body-parser](https://github.com/advisories/GHSA-27r3-jxmh-p828),
+[Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) and
+[Effect](https://github.com/advisories/GHSA-7589-6fvf-x4pw) advisories. Prisma/client stay at
+6.19.3; there is no forced audit upgrade/downgrade, migration edit or weakened audit threshold.
+The existing Deepmerge override remains. No frontend dependency versions changed: its audit
+has zero high/critical findings, with ten moderate tooling findings outside this CI repair.
+
+A fresh `npm ci` succeeds, Prisma client generation succeeds and the backend audit reports
+zero vulnerabilities. Release verification in `HOSTING_READY.md` now explicitly includes both
+backend and frontend audits at the same high-severity threshold used by GitHub CI.
+
+Follow-up verification passed: 95 backend regression tests against the dedicated local test
+DB, five gateway/operator tests, all seven real hosted container scenarios (including HTTPS,
+patched Socket.IO, simulated payments, reset and restore), full build, lint, syntax parsing and
+import/diff checks. Seven shell scenarios verify summary success/failure/skip/dispatch behavior.
+The GitHub-hosted run itself must be rerun by pushing the fix commit to the existing PR branch;
+local checks do not claim a successful remote Actions run or change repository settings.

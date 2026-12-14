@@ -7,9 +7,15 @@ on:
       - main
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -22,6 +28,9 @@ jobs:
             backend:
               - 'backend_pos/**'
               - 'docker-compose.yml'
+              - 'compose.hosted.yml'
+              - 'deploy/hosted/**'
+              - 'scripts/**'
               - 'package.json'
               - 'package-lock.json'
               - '.env.example'
@@ -30,6 +39,9 @@ jobs:
             frontend:
               - 'frontend_pos/**'
               - 'docker-compose.yml'
+              - 'compose.hosted.yml'
+              - 'deploy/hosted/**'
+              - 'scripts/**'
               - 'package.json'
               - 'package-lock.json'
               - '.env.example'
@@ -143,14 +155,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check CI result
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BACKEND_CHANGED: ${{ needs.changes.outputs.backend }}
+          FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend }}
+          BACKEND_RESULT: ${{ needs.backend-checks.result }}
+          FRONTEND_RESULT: ${{ needs.frontend-checks.result }}
         run: |
-          echo "Backend changes: ${{ needs.changes.outputs.backend }}"
-          echo "Frontend changes: ${{ needs.changes.outputs.frontend }}"
-          echo "Backend checks: ${{ needs.backend-checks.result }}"
-          echo "Frontend checks: ${{ needs.frontend-checks.result }}"
-          if [ "${{ needs.backend-checks.result }}" = "failure" ] || [ "${{ needs.frontend-checks.result }}" = "failure" ]; then
+          echo "Change detection: $CHANGES_RESULT"
+          echo "Backend changes: $BACKEND_CHANGED; checks: $BACKEND_RESULT"
+          echo "Frontend changes: $FRONTEND_CHANGED; checks: $FRONTEND_RESULT"
+          if [ "$CHANGES_RESULT" != "success" ]; then
             exit 1
           fi
-          if [ "${{ needs.backend-checks.result }}" = "cancelled" ] || [ "${{ needs.frontend-checks.result }}" = "cancelled" ]; then
-            exit 1
+          for result in "$BACKEND_RESULT" "$FRONTEND_RESULT"; do
+            case "$result" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$BACKEND_CHANGED" = "true" ]; then
+            [ "$BACKEND_RESULT" = "success" ] || exit 1
+          fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$FRONTEND_CHANGED" = "true" ]; then
+            [ "$FRONTEND_RESULT" = "success" ] || exit 1
           fi
