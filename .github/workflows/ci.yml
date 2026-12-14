@@ -1,0 +1,183 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend_pos/**'
+              - 'docker-compose.yml'
+              - 'compose.hosted.yml'
+              - 'deploy/hosted/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.env.example'
+              - '.env.test.example'
+              - '.github/workflows/**'
+            frontend:
+              - 'frontend_pos/**'
+              - 'docker-compose.yml'
+              - 'compose.hosted.yml'
+              - 'deploy/hosted/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.env.example'
+              - '.github/workflows/**'
+
+  backend-checks:
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pos_reprint_test
+          POSTGRES_USER: pos_platform_test
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U pos_platform_test -d pos_reprint_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://pos_platform_test:test_password@localhost:5434/pos_reprint_test?schema=public
+      REDIS_URL: redis://localhost:6380
+      JWT_SECRET: test_jwt_secret
+      CORS_ORIGIN: http://localhost:5173
+      QR_BASE_URL: http://localhost:5173
+      SHOP_TIME_ZONE: Asia/Bangkok
+      MENU_CACHE_RESTAURANT_ID: test-restaurant
+      MENU_CACHE_BRANCH_ID: test-branch
+      PRINT_BRANCH_ID: test-branch
+      KITCHEN_PRINTER_ID: test-kitchen
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend_pos/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend_pos
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: backend_pos
+        run: npm run prisma:generate
+
+      - name: Validate migrations on test database
+        working-directory: backend_pos
+        run: npm run prisma:deploy
+
+      - name: Backend build
+        working-directory: backend_pos
+        run: npm run build
+
+      - name: Backend tests
+        working-directory: backend_pos
+        run: REDIS_URL= npm test
+
+  frontend-checks:
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      VITE_DEPLOYMENT_MODE: local
+      VITE_DEPLOYMENT_ID: ci-product
+      VITE_API_BASE_URL: http://127.0.0.1:4000
+      VITE_SOCKET_URL: http://127.0.0.1:4000
+      VITE_CUSTOMER_BASE_URL: http://localhost:5173
+      VITE_ADMIN_HOST: localhost
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend_pos/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend_pos
+        run: npm ci
+
+      - name: Frontend typecheck
+        working-directory: frontend_pos
+        run: npm run test:frontend
+
+      - name: Frontend build
+        working-directory: frontend_pos
+        run: npm run build
+
+  ci-summary:
+    needs:
+      - changes
+      - backend-checks
+      - frontend-checks
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check CI result
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BACKEND_CHANGED: ${{ needs.changes.outputs.backend }}
+          FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend }}
+          BACKEND_RESULT: ${{ needs.backend-checks.result }}
+          FRONTEND_RESULT: ${{ needs.frontend-checks.result }}
+        run: |
+          echo "Change detection: $CHANGES_RESULT"
+          echo "Backend changes: $BACKEND_CHANGED; checks: $BACKEND_RESULT"
+          echo "Frontend changes: $FRONTEND_CHANGED; checks: $FRONTEND_RESULT"
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            exit 1
+          fi
+          for result in "$BACKEND_RESULT" "$FRONTEND_RESULT"; do
+            case "$result" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$BACKEND_CHANGED" = "true" ]; then
+            [ "$BACKEND_RESULT" = "success" ] || exit 1
+          fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$FRONTEND_CHANGED" = "true" ]; then
+            [ "$FRONTEND_RESULT" = "success" ] || exit 1
+          fi

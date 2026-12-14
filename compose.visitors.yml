@@ -1,0 +1,23 @@
+name: pos-platform-visitors
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pos_visitor_control
+      POSTGRES_USER: pos_allocator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run npm run visitors:setup first}
+    ports:
+      - "127.0.0.1:55435:5432"
+    volumes:
+      - visitor_data:/var/lib/postgresql/data
+    command: [postgres, -c, max_connections=70, -c, shared_buffers=64MB]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U pos_allocator -d pos_visitor_control"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+volumes:
+  visitor_data:

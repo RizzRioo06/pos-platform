@@ -1,0 +1,19 @@
+name: pos-platform-test
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?test database required}
+      POSTGRES_USER: ${POSTGRES_USER:?test user required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?test password required}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55433}:5432"
+    volumes:
+      - test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+volumes:
+  test_data:

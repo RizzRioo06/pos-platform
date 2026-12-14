@@ -1,0 +1,89 @@
+name: Frontend CI
+
+on:
+  push:
+    paths:
+      - "frontend_pos/**"
+      - "docker-compose.yml"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    paths:
+      - "frontend_pos/**"
+      - "docker-compose.yml"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_dispatch: {}
+
+jobs:
+  build-frontend:
+    name: Build and package frontend only
+    runs-on: ubuntu-latest
+    env:
+      VITE_DEPLOYMENT_MODE: local
+      VITE_DEPLOYMENT_ID: ci-product
+      VITE_API_BASE_URL: http://127.0.0.1:4000
+      VITE_SOCKET_URL: http://127.0.0.1:4000
+      VITE_CUSTOMER_BASE_URL: http://localhost:5173
+      VITE_ADMIN_HOST: localhost
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend_pos/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend_pos
+        run: npm ci
+
+      - name: Run frontend build
+        working-directory: frontend_pos
+        run: npm run build
+
+      - name: Build frontend Docker image
+        if: ${{ github.event_name != 'workflow_dispatch' }}
+        working-directory: frontend_pos
+        run: |
+          docker buildx build --platform linux/amd64 \
+            -f Dockerfile \
+            --cache-from type=gha,scope=frontend \
+            --cache-to type=gha,mode=max,scope=frontend \
+            --build-arg VITE_DEPLOYMENT_MODE=local \
+            --build-arg VITE_DEPLOYMENT_ID=ci-product \
+            --build-arg VITE_ADMIN_HOST=localhost \
+            --build-arg VITE_API_BASE_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_SOCKET_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_CUSTOMER_BASE_URL=http://localhost:5173 \
+            --load .
+
+      - name: Build frontend Docker image tar
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        working-directory: frontend_pos
+        run: |
+          docker buildx build --platform linux/amd64 \
+            -f Dockerfile \
+            --cache-from type=gha,scope=frontend \
+            --cache-to type=gha,mode=max,scope=frontend \
+            --build-arg VITE_DEPLOYMENT_MODE=local \
+            --build-arg VITE_DEPLOYMENT_ID=ci-product \
+            --build-arg VITE_ADMIN_HOST=localhost \
+            --build-arg VITE_API_BASE_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_SOCKET_URL=http://127.0.0.1:4000 \
+            --build-arg VITE_CUSTOMER_BASE_URL=http://localhost:5173 \
+            --output type=tar,dest=./pos-platform-frontend.tar .
+
+      - name: Upload frontend Docker tar artifact
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-docker-image
+          path: frontend_pos/pos-platform-frontend.tar
+          retention-days: 1
+          compression-level: 0

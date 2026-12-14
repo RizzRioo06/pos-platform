@@ -1,0 +1,86 @@
+name: ${DEPLOYMENT_ID:?set a unique DEPLOYMENT_ID}
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  db:
+    image: postgres:16-alpine
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    logging: *default-logging
+    restart: unless-stopped
+    profiles: [cache]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
+    command: [redis-server, --appendonly, "yes"]
+    volumes:
+      - redis_data:/data
+  backend:
+    image: pos-platform-backend:${RELEASE_TAG:-local}
+    logging: *default-logging
+    restart: unless-stopped
+    build:
+      context: ./backend_pos
+      target: clean-runtime
+    environment:
+      NODE_ENV: ${NODE_ENV:?set NODE_ENV}
+      DEPLOYMENT_ID: ${DEPLOYMENT_ID}
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}
+      QR_BASE_URL: ${QR_BASE_URL:-${PUBLIC_BASE_URL}}
+      SHOP_TIME_ZONE: ${SHOP_TIME_ZONE:-Asia/Bangkok}
+      UPLOAD_DIR: /app/public/uploads
+      REDIS_URL: ${REDIS_URL:-}
+      MENU_CACHE_RESTAURANT_ID: ${DEPLOYMENT_ID}
+      MENU_CACHE_BRANCH_ID: ${MENU_CACHE_BRANCH_ID:-main}
+      PRINT_BRANCH_ID: ${PRINT_BRANCH_ID:-${DEPLOYMENT_ID}}
+      KITCHEN_PRINTER_ID: ${KITCHEN_PRINTER_ID:-kitchen}
+    ports:
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+    volumes:
+      - uploads_data:/app/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+  frontend:
+    image: pos-platform-frontend:${RELEASE_TAG:-local}
+    logging: *default-logging
+    restart: unless-stopped
+    build:
+      context: ./frontend_pos
+      args:
+        VITE_DEPLOYMENT_MODE: ${VITE_DEPLOYMENT_MODE:?set frontend deployment mode}
+        VITE_DEPLOYMENT_ID: ${DEPLOYMENT_ID}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?set browser API origin}
+        VITE_SOCKET_URL: ${VITE_SOCKET_URL:-${VITE_API_BASE_URL}}
+        VITE_CUSTOMER_BASE_URL: ${PUBLIC_BASE_URL}
+        VITE_ADMIN_HOST: ${VITE_ADMIN_HOST:?set staff hostname}
+        VITE_PUBLIC_INDEXING: ${VITE_PUBLIC_INDEXING:-false}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+volumes:
+  postgres_data:
+  uploads_data:
+  redis_data:

@@ -1,0 +1,58 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  width: 100%;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Retain 16px fields on legacy screens to avoid mobile focus zoom. */
+input,
+textarea,
+select {
+  font-size: var(--ui-font-control, 1rem);
+}
+
+@layer base {
+  button {
+    font-size: 16px;
+  }
+}
+
+button {
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
+}
+
+button:not(:disabled):hover {
+  filter: brightness(0.97);
+}
+
+body.keyboard-open .customer-fixed-footer {
+  display: none;
+}
+
+@supports (min-height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+}

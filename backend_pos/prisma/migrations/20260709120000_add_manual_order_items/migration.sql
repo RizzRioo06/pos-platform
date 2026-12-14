@@ -1,0 +1,4 @@
+ALTER TABLE "OrderItem"
+ADD COLUMN "manualName" TEXT,
+ADD COLUMN "manualReason" TEXT,
+ALTER COLUMN "menuItemId" DROP NOT NULL;
