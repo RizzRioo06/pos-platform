@@ -91,3 +91,9 @@ When changing branches locally, regenerate the Prisma client for the selected br
 Safari reported `504 Outdated Optimize Dep` for React Hook Form, Capacitor, clsx and Tailwind Merge, followed by a failed lazy route import. The same stale URLs reproduced locally. The LAN dev server now uses a cache separate from localhost, scans lazy screens/utilities up front, explicitly prebundles those dependencies, and forces optimization on LAN startup. A React error boundary offers a manual reload after render/lazy-load failures instead of an empty root; it does not clear browser or shop data and never replays an order.
 
 Verification: the actual served development-module graphs rendered both login and the authenticated kitchen board in local DOM startup diagnostics. The new rejected-lazy-import test verifies visible recovery and retained browser data. Shared UI tests, frontend build/lint and diff/import checks pass. Safari/phone visual confirmation requires reloading the existing stale page once.
+
+## Managed-hosting preparation
+
+The shared hosted-demo flag now enables staff login and authenticated kitchen routes on the same hostname as the customer homepage. This corrects an existing frontend routing blocker; normal public-only deployments retain their original route restrictions. Focused route tests cover the customer root, login, unauthenticated kitchen redirect, administrator/waiter kitchen access and normal public-host behavior; typecheck/lint pass.
+
+Render deployment is a separate adapter from the existing Compose target. Its database identity, uploads, gateway protection, health checks and maintenance workflow must be adapted and validated before deployment. No managed-hosting resources have been created. The paused, uncommitted sound experiment is excluded from the release preparation.

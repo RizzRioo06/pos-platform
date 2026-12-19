@@ -194,3 +194,91 @@ test("the English showcase ignores staff language preferences and keeps shop con
     assert.match(html, /href="#top"/);
   }
 });
+
+test("a shared hosted demo exposes staff login and authenticated kitchen routes while retaining the customer homepage", async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "https://demo.product.test/" });
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    act: globalThis.IS_REACT_ACT_ENVIRONMENT,
+  };
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    for (const [path, hostedDemo, role, expected] of [
+      ["/", true, null, "Customer homepage"],
+      ["/login", true, null, "Staff login"],
+      ["/admin/kitchen", true, null, "Staff login"],
+      ["/admin/kitchen", true, "ADMIN", "Kitchen page"],
+      ["/admin/kitchen", true, "WAITER", "Kitchen page"],
+      ["/login", false, null, "Customer ordering"],
+    ]) {
+      const state = {
+        user: role ? { role } : null,
+        token: role ? "test-token" : null,
+        status: role ? "authenticated" : "unauthenticated",
+        bootstrap() {},
+        clearAuth() {},
+      };
+      const useAuthStore = (selector) => selector(state);
+      useAuthStore.getState = () => state;
+      const passthrough = ({ children }) => children;
+      const dependencies = (name) => {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsx;
+        if (name === "react-router-dom")
+          return {
+            ...router,
+            BrowserRouter: ({ children }) =>
+              React.createElement(router.MemoryRouter, { initialEntries: [path] }, children),
+          };
+        if (name === "react-hot-toast") return { Toaster: () => null };
+        if (name.includes("CustomerCartContext")) return { CustomerCartProvider: passthrough };
+        if (name.includes("CustomerOrderStatusListener"))
+          return { CustomerOrderStatusListener: () => null };
+        if (name.includes("RequireAuth"))
+          return load("../src/routes/RequireAuth.tsx", dependencies);
+        if (name.includes("HomeRoute"))
+          return { HomeRoute: () => React.createElement("p", null, "Customer homepage") };
+        if (name.includes("publicMenu")) return { PUBLIC_MENU_ENABLED: true };
+        if (name.includes("adminAccess")) return { getDefaultAdminPath: () => "/admin/orders" };
+        if (name.includes("api/client")) return { setUnauthorizedHandler() {} };
+        if (name.includes("authStore")) return { useAuthStore };
+        if (name.includes("config/runtime")) return { deployment: { hostedDemo, workspaceId: "" } };
+        if (name.includes("AdminLayout"))
+          return { AdminLayout: () => React.createElement(router.Outlet) };
+        if (name.includes("LoginPage"))
+          return { LoginPage: () => React.createElement("p", null, "Staff login") };
+        if (name.includes("KitchenPage"))
+          return { KitchenPage: () => React.createElement("p", null, "Kitchen page") };
+        if (name.includes("CustomerOrderModePage"))
+          return {
+            CustomerOrderModePage: () => React.createElement("p", null, "Customer ordering"),
+          };
+        if (name.includes("Skeleton")) return { Skeleton: () => null };
+        throw Error(`Unexpected hosted route dependency ${name}`);
+      };
+      const { default: App } = load("../src/app/App.tsx", dependencies, {
+        window: dom.window,
+        localStorage: dom.window.localStorage,
+      });
+      const root = createRoot(document.getElementById("root"));
+      try {
+        await act(async () => root.render(React.createElement(App)));
+        assert.equal(
+          document.getElementById("root").textContent,
+          expected,
+          `${path}: hosted=${hostedDemo}, role=${role}`,
+        );
+      } finally {
+        await act(() => root.unmount());
+      }
+    }
+  } finally {
+    globalThis.window = previous.window;
+    globalThis.document = previous.document;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = previous.act;
+    dom.window.close();
+  }
+});

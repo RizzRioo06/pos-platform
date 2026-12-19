@@ -171,9 +171,9 @@ const isAdminHost =
   window.location.hostname === import.meta.env.VITE_ADMIN_HOST?.trim().toLowerCase() ||
   envForceAdmin ||
   storageForceAdmin;
+const staffRoutesEnabled = isAdminHost || Boolean(deployment.workspaceId) || deployment.hostedDemo;
 const getDefaultLandingPath = () => (isAdminHost ? "/admin" : "/");
-const getUnauthorizedRedirectPath = () =>
-  isAdminHost || deployment.workspaceId ? "/login" : "/waiter";
+const getUnauthorizedRedirectPath = () => (staffRoutesEnabled ? "/login" : "/waiter");
 
 const AdminHomeRedirect = () => {
   const user = useAuthStore((state) => state.user);
@@ -234,7 +234,7 @@ const AppRoutes = () => {
           <Route path="/customer/order/success/:id" element={<CustomerOrderSuccessPage />} />
           <Route path="/customer/orders" element={<CustomerOrdersPage />} />
           <Route path="/customer/more" element={<CustomerMorePage />} />
-          {isAdminHost || deployment.workspaceId ? (
+          {staffRoutesEnabled ? (
             <>
               <Route path="/login" element={<LoginPage />} />
               <Route element={<RequireAuth />}>
