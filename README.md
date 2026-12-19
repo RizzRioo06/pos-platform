@@ -8,6 +8,10 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
+A kitchen service screen is available on the feature branch for local demo trials: optional
+paper or screen routing, live preparation/ready/handover progress, added-item tickets and
+cancellation acknowledgement. See [the kitchen workflow and acceptance guide](docs/KITCHEN_SERVICE_SCREEN.md).
+
 Phase 8 adds a protected shared hosted demo with dedicated containers/database/uploads,
 generated secrets and HTTPS proxy configuration, guarded reset, backup and restore tooling.
 Start with [the hosting guide](docs/HOSTING_READY.md); validation is recorded in

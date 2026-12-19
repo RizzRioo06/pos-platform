@@ -43,6 +43,7 @@ import {
   type NativeKitchenPrintServiceStatus,
 } from "../../../utils/nativeKitchenPrintService";
 
+import { KitchenModeCard } from "../../kitchen/KitchenModeCard";
 import { KitchenPrintLanguageStatus } from "../components/KitchenPrintLanguageStatus";
 import { ShopProfileCard } from "../components/ShopProfileCard";
 import { ShowcaseSettingsCard } from "../components/ShowcaseSettingsCard";
@@ -562,6 +563,7 @@ export function SettingsPage() {
       </div>
 
       <ShowcaseSettingsCard />
+      <KitchenModeCard />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-card shadow-sm">

@@ -1,0 +1,125 @@
+.kitchen-board {
+  padding: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.kitchen-board:fullscreen {
+  padding: 1.5rem;
+  overflow: auto;
+  background: var(--background, #f7f8f5);
+  color: var(--foreground, #15251d);
+}
+.kitchen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.kitchen-logo {
+  border-radius: 1rem;
+  padding: 0.75rem;
+  color: #fff;
+  background: #176b4b;
+}
+.kitchen-columns,
+.kitchen-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.kitchen-column {
+  border: 1px solid var(--border, #dce4dd);
+  background: var(--muted, #eef2ed);
+  border-radius: 1rem;
+  padding: 0.85rem;
+  min-height: 19rem;
+}
+.kitchen-column-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.3rem 0.2rem 1rem;
+  border-top: 4px solid #6b7c93;
+}
+.kitchen-column-preparing .kitchen-column-title {
+  border-color: #cd8c24;
+}
+.kitchen-column-ready .kitchen-column-title {
+  border-color: #19835c;
+}
+.kitchen-count {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font-weight: 700;
+  border-radius: 50%;
+  background: var(--card, white);
+}
+.kitchen-ticket {
+  background: var(--card, white);
+  border: 1px solid var(--border, #dce4dd);
+  border-radius: 0.85rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  box-shadow: 0 2px 5px #142c1910;
+  overflow-wrap: anywhere;
+}
+.kitchen-ticket-alert {
+  border: 2px solid #df5353;
+}
+.kitchen-ticket-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.kitchen-age {
+  white-space: nowrap;
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.8rem;
+  background: #edf3ef;
+  color: #275c40;
+  font-variant-numeric: tabular-nums;
+}
+.kitchen-age-late {
+  background: #fff0d5;
+  color: #8d4c09;
+  font-weight: 700;
+}
+.kitchen-quantity {
+  min-width: 1.75rem;
+  color: #21704d;
+}
+.kitchen-empty {
+  padding: 3rem 0.5rem;
+  text-align: center;
+  color: var(--muted-foreground, #657369);
+  font-size: 0.9rem;
+}
+@media (min-width: 1600px) {
+  .kitchen-ticket {
+    padding: 1.25rem;
+  }
+}
+@media (max-width: 1050px) {
+  .kitchen-columns,
+  .kitchen-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .kitchen-columns,
+  .kitchen-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kitchen-board:fullscreen {
+    padding: 0.75rem;
+  }
+}

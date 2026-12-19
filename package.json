@@ -46,6 +46,7 @@
     "hosting:reset": "node scripts/hosting.mjs reset",
     "hosting:restore": "node scripts/hosting.mjs restore",
     "test:hosting": "node --test scripts/tests/hosting.test.mjs",
-    "test:hosting:containers": "node scripts/test-hosted-containers.mjs"
+    "test:hosting:containers": "node scripts/test-hosted-containers.mjs",
+    "test:kitchen": "node scripts/run-tests.mjs --kitchen && npm run test:kitchen --prefix frontend_pos"
   }
 }

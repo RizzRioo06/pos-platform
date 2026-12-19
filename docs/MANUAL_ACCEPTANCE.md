@@ -153,3 +153,9 @@ After deploying this release, upload a fictional PNG/JPEG logo or menu photo and
 loads. An image larger than 5 MiB must show an error, after which normal POS actions must still
 work. Keep existing DEMO print-preview checks; send a ticket only to an explicitly selected
 nonproduction printer/Android test device.
+
+## Kitchen service screen trial
+
+Use the focused two-tab, cancellation, reconnect, mode-switch and printer/Android checks in
+[KITCHEN_SERVICE_SCREEN.md](KITCHEN_SERVICE_SCREEN.md). The feature is introduced in the
+fictional local demo first; physical hardware and public rollout are not claimed.

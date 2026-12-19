@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
+import { KitchenReadyNotice } from "../../kitchen/KitchenReadyNotice";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
 import { KitchenAutoPrintListener } from "../components/KitchenAutoPrintListener";
@@ -27,6 +28,7 @@ export const AdminLayout = () => {
         }`}
       >
         <Navbar onMobileMenuClick={() => setMobileSidebarOpen((prev) => !prev)} />
+        <KitchenReadyNotice />
         <main className="min-h-0 flex-1 overflow-y-auto p-6">
           <Outlet />
         </main>

@@ -11,7 +11,8 @@ const { parse } = require("dotenv");
 const unit = process.argv.includes("--unit"),
   api = process.argv.includes("--api");
 const coverage = process.argv.includes("--coverage");
-const backendOnly = process.argv.includes("--backend") || coverage;
+const kitchen = process.argv.includes("--kitchen");
+const backendOnly = process.argv.includes("--backend") || coverage || kitchen;
 const envFile = resolve(root, "backend_pos/.env.test");
 if (!unit && !existsSync(envFile))
   throw new Error("Run npm run setup:local and prepare the isolated test database first.");
@@ -32,8 +33,10 @@ if (
   throw new Error("Refusing tests: .env.test must select a loopback PostgreSQL test database.");
 }
 const backend = spawnSync(
-  "npm",
-  ["run", unit ? "test:unit" : api ? "test:api" : coverage ? "test:coverage" : "test"],
+  kitchen ? process.execPath : "npm",
+  kitchen
+    ? ["--test", "-r", "ts-node/register/transpile-only", "tests/api/kitchenService.test.ts"]
+    : ["run", unit ? "test:unit" : api ? "test:api" : coverage ? "test:coverage" : "test"],
   {
     cwd: resolve(root, "backend_pos"),
     env,

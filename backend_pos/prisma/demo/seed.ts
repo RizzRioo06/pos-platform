@@ -19,6 +19,9 @@ import { PUBLIC_DEMO_ACCOUNTS } from "../../src/demo/credentials";
 
 // Explicit list: a new application table must be reviewed before it joins demo reset.
 const TABLES = [
+  "KitchenTicketEvent",
+  "KitchenTicketItem",
+  "KitchenTicket",
   "OrderItemModifier",
   "OrderItemAddOn",
   "OrderIdempotencyKey",

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { getShopSettings } from "../../../api/settingsApi";
+import { getKitchenSettings } from "../../../api/kitchenApi";
 import type { Order } from "../../../types/domain";
 import { getErrorMessage } from "../../../utils/errors";
 import {
@@ -57,6 +58,11 @@ export const KitchenAutoPrintListener = () => {
         .catch(() => undefined)
         .then(async () => {
           try {
+            if ((await getKitchenSettings()).mode === "SCREEN") {
+              printedOrderIds.current.add(payload.id);
+              toast.success("Order sent to kitchen screen");
+              return;
+            }
             const skip = await shouldSkipForegroundPrint();
             if (skip) {
               printedOrderIds.current.add(payload.id);

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import authRoutes from "./auth.routes";
+import kitchenRoutes from "./kitchen.routes";
 import menuRoutes from "./menu.routes";
 import categoryRoutes from "./category.routes";
 import inventoryRoutes from "./inventory.routes";
@@ -25,6 +26,7 @@ import printJobRoutes from "./printJob.routes";
 const router = Router();
 
 router.use("/auth", authRoutes);
+router.use("/kitchen", kitchenRoutes);
 router.use("/menu", menuRoutes);
 router.use("/menu/daily", dailyMenuRoutes);
 router.use("/categories", categoryRoutes);

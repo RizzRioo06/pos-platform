@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { Prisma, PrintJobStatus, PrintJobType } from "@prisma/client";
 import { prisma } from "../config/prisma";
+import { createScreenTicket, kitchenMode, lockKitchenRouting } from "./kitchen.service";
 import { env } from "../config/env";
 import { emitStaffEvent } from "../socket";
 import { ApiError } from "../utils/errors";
@@ -44,22 +45,30 @@ export const createKitchenPrintJobForOrder = async (order: any) => {
   const branchId = env.PRINT_BRANCH_ID;
   const idempotencyKey = getKitchenIdempotencyKey(order.id, printerId);
 
-  const job = await prisma.printJob.upsert({
-    where: { idempotencyKey },
-    update: {},
-    create: {
-      orderId: order.id,
-      printerId,
-      branchId,
-      printType: "KITCHEN",
-      status: "QUEUED",
-      priority: 0,
-      maxAttempts: env.PRINT_JOB_MAX_ATTEMPTS,
-      idempotencyKey,
-      queuedAt: new Date(),
-      payload: serializeOrderPayload(order) as Prisma.InputJsonValue,
-    },
+  const job = await prisma.$transaction(async (tx) => {
+    await lockKitchenRouting(tx);
+    if ((await kitchenMode(tx)) === "SCREEN") {
+      await createScreenTicket(tx, order, idempotencyKey);
+      return null;
+    }
+    return tx.printJob.upsert({
+      where: { idempotencyKey },
+      update: {},
+      create: {
+        orderId: order.id,
+        printerId,
+        branchId,
+        printType: "KITCHEN",
+        status: "QUEUED",
+        priority: 0,
+        maxAttempts: env.PRINT_JOB_MAX_ATTEMPTS,
+        idempotencyKey,
+        queuedAt: new Date(),
+        payload: serializeOrderPayload(order) as Prisma.InputJsonValue,
+      },
+    });
   });
+  if (!job) return null;
 
   console.info(
     JSON.stringify({
@@ -153,47 +162,59 @@ export const listAvailablePrintJobs = async (params: {
   androidDeviceId?: string | undefined;
   limit?: number | undefined;
 }) => {
-  const now = new Date();
-  const limit = Math.min(Math.max(params.limit ?? env.PRINT_JOB_BATCH_SIZE, 1), 50);
-  const printerId = params.printerId?.trim() || env.KITCHEN_PRINTER_ID;
-  const branchId = params.branchId?.trim() || env.PRINT_BRANCH_ID;
-  const androidDeviceId = params.androidDeviceId?.trim() || null;
+  return prisma.$transaction(async (tx) => {
+    await lockKitchenRouting(tx);
+    const screen = (await kitchenMode(tx)) === "SCREEN";
+    const now = new Date();
+    const limit = Math.min(Math.max(params.limit ?? env.PRINT_JOB_BATCH_SIZE, 1), 50);
+    const printerId = params.printerId?.trim() || env.KITCHEN_PRINTER_ID;
+    const branchId = params.branchId?.trim() || env.PRINT_BRANCH_ID;
+    const androidDeviceId = params.androidDeviceId?.trim() || null;
 
-  const jobs = await prisma.printJob.findMany({
-    where: {
-      printerId,
-      branchId,
-      status: { in: ["QUEUED", "RETRYING", "DISPATCHED", "RECEIVED"] },
-      attemptCount: { lt: env.PRINT_JOB_MAX_ATTEMPTS + 1 },
-    },
-    orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
-    take: limit,
-  });
-
-  const dispatchableIds = jobs
-    .filter((job) => job.status === "QUEUED" || job.status === "RETRYING")
-    .map((job) => job.id);
-
-  if (dispatchableIds.length > 0) {
-    await prisma.printJob.updateMany({
-      where: { id: { in: dispatchableIds }, status: { in: ["QUEUED", "RETRYING"] } },
-      data: {
-        status: "DISPATCHED",
-        dispatchedAt: now,
-        androidDeviceId,
-        claimedBy: androidDeviceId,
-        claimedAt: now,
-        leaseExpiresAt: new Date(now.getTime() + PRINT_JOB_LEASE_SECONDS * 1000),
+    const jobs = await tx.printJob.findMany({
+      where: {
+        printerId,
+        branchId,
+        ...(screen
+          ? {
+              OR: [
+                { printType: { not: "KITCHEN" as const } },
+                { payload: { path: ["isReprint"], equals: true } },
+              ],
+            }
+          : {}),
+        status: { in: ["QUEUED", "RETRYING", "DISPATCHED", "RECEIVED"] },
+        attemptCount: { lt: env.PRINT_JOB_MAX_ATTEMPTS + 1 },
       },
+      orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+      take: limit,
     });
-  }
 
-  const refreshed = await prisma.printJob.findMany({
-    where: { id: { in: jobs.map((job) => job.id) } },
-    orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+    const dispatchableIds = jobs
+      .filter((job) => job.status === "QUEUED" || job.status === "RETRYING")
+      .map((job) => job.id);
+
+    if (dispatchableIds.length > 0) {
+      await tx.printJob.updateMany({
+        where: { id: { in: dispatchableIds }, status: { in: ["QUEUED", "RETRYING"] } },
+        data: {
+          status: "DISPATCHED",
+          dispatchedAt: now,
+          androidDeviceId,
+          claimedBy: androidDeviceId,
+          claimedAt: now,
+          leaseExpiresAt: new Date(now.getTime() + PRINT_JOB_LEASE_SECONDS * 1000),
+        },
+      });
+    }
+
+    const refreshed = await tx.printJob.findMany({
+      where: { id: { in: jobs.map((job) => job.id) } },
+      orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+    });
+
+    return refreshed;
   });
-
-  return refreshed;
 };
 
 export const claimPrintJobs = async (params: {
@@ -207,14 +228,16 @@ export const claimPrintJobs = async (params: {
   const branchId = params.branchId?.trim() || env.PRINT_BRANCH_ID;
   const androidDeviceId = params.androidDeviceId.trim();
 
-  const jobs = await prisma.$transaction(
-    async (tx) =>
-      tx.$queryRaw<any[]>`
+  const jobs = await prisma.$transaction(async (tx) => {
+    await lockKitchenRouting(tx);
+    const screen = (await kitchenMode(tx)) === "SCREEN";
+    return tx.$queryRaw<any[]>`
       WITH candidate AS (
         SELECT id
         FROM "PrintJob"
         WHERE "printerId" = ${printerId}
           AND "branchId" = ${branchId}
+          AND (NOT ${screen} OR "printType" <> 'KITCHEN'::"PrintJobType" OR payload->>'isReprint' = 'true')
           AND status IN ('PENDING'::"PrintJobStatus", 'QUEUED'::"PrintJobStatus", 'RETRYING'::"PrintJobStatus")
           AND "attemptCount" < "maxAttempts" + 1
           AND (
@@ -238,8 +261,8 @@ export const claimPrintJobs = async (params: {
       FROM candidate
       WHERE pj.id = candidate.id
       RETURNING pj.*
-    `,
-  );
+    `;
+  });
 
   return jobs;
 };
@@ -252,10 +275,21 @@ export const getIncompletePrintJobs = async (params: {
   const printerId = params.printerId?.trim() || env.KITCHEN_PRINTER_ID;
   const branchId = params.branchId?.trim() || env.PRINT_BRANCH_ID;
 
+  const screen = (await kitchenMode(prisma)) === "SCREEN";
   return prisma.printJob.findMany({
     where: {
       printerId,
       branchId,
+      AND: screen
+        ? [
+            {
+              OR: [
+                { printType: { not: "KITCHEN" } },
+                { payload: { path: ["isReprint"], equals: true } },
+              ],
+            },
+          ]
+        : [],
       status: { in: INCOMPLETE_PRINT_JOB_STATUSES },
       ...(params.androidDeviceId
         ? { OR: [{ androidDeviceId: null }, { androidDeviceId: params.androidDeviceId }] }

@@ -147,6 +147,10 @@ const OrderDetailPage = lazy(() =>
     default: module.OrderDetailPage,
   })),
 );
+const KitchenPage = lazy(() =>
+  import("../features/kitchen/KitchenPage").then((module) => ({ default: module.KitchenPage })),
+);
+
 const DailySpecialsPage = lazy(() => import("../features/admin/pages/DailySpecialsPage.tsx"));
 
 const RouteLoadingFallback = () => (
@@ -245,6 +249,7 @@ const AppRoutes = () => {
                     }
                   />
                   <Route path="orders" element={<OrdersPage />} />
+                  <Route path="kitchen" element={<KitchenPage />} />
                   <Route path="manual-order" element={<ManualOrderPage />} />
                   <Route path="order-detail" element={<OrderDetailPage />} />
                   <Route path="tables" element={<TablesPage />} />

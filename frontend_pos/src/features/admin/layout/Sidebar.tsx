@@ -4,6 +4,7 @@ import {
   BookOpen,
   ClipboardList,
   Coffee,
+  ChefHat,
   LayoutDashboard,
   Layers,
   Package,
@@ -26,6 +27,7 @@ import { RestaurantSwitchControl } from "../components/RestaurantSwitchControl";
 const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/admin/dashboard", adminOnly: true },
   { icon: ShoppingBag, label: "Orders", path: "/admin/orders" },
+  { icon: ChefHat, label: "Kitchen", path: "/admin/kitchen" },
   { icon: ShoppingCart, label: "New Order", path: "/admin/manual-order" },
   { icon: Table2, label: "Tables", path: "/admin/tables" },
   { icon: Coffee, label: "Menu", path: "/admin/menu" },

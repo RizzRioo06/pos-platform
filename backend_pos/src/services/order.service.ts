@@ -11,6 +11,12 @@ import type { OrderStatus, PaymentStatus } from "@prisma/client";
 import { env } from "../config/env";
 import { demoPrintPayload } from "../demo/presentation";
 import { prisma } from "../config/prisma";
+import {
+  createScreenTicket,
+  kitchenMode,
+  lockKitchenRouting,
+  syncKitchenCancellation,
+} from "./kitchen.service";
 import { ApiError } from "../utils/errors";
 
 import {
@@ -88,7 +94,10 @@ const canonicalize = (value: unknown): unknown => {
 };
 
 const getRequestHash = (value: unknown) =>
-  crypto.createHash("sha256").update(JSON.stringify(canonicalize(value))).digest("hex");
+  crypto
+    .createHash("sha256")
+    .update(JSON.stringify(canonicalize(value)))
+    .digest("hex");
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -99,8 +108,8 @@ const isUniqueConstraintFor = (error: unknown, field: string) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === "P2002" &&
   Array.isArray(error.meta?.target) &&
-  error.meta.target.some((target) =>
-    typeof target === "string" && target.replace(/"/g, "") === field,
+  error.meta.target.some(
+    (target) => typeof target === "string" && target.replace(/"/g, "") === field,
   );
 
 const getKitchenIdempotencyKey = (orderId: string, printerId: string) =>
@@ -109,6 +118,12 @@ const getKitchenIdempotencyKey = (orderId: string, printerId: string) =>
 const serializeOrderPayload = (order: any) => JSON.parse(JSON.stringify(demoPrintPayload(order)));
 
 const createKitchenPrintJobRecord = async (tx: any, order: any) => {
+  if ((await kitchenMode(tx)) === "SCREEN")
+    return createScreenTicket(
+      tx,
+      order,
+      getKitchenIdempotencyKey(order.id, env.KITCHEN_PRINTER_ID),
+    );
   const printerId = env.KITCHEN_PRINTER_ID;
   const branchId = env.PRINT_BRANCH_ID;
   const idempotencyKey = getKitchenIdempotencyKey(order.id, printerId);
@@ -138,8 +153,9 @@ const createKitchenPrintJobForOrderItemsRecord = async (
 ) => {
   const printerId = env.KITCHEN_PRINTER_ID;
   const branchId = env.PRINT_BRANCH_ID;
-  const printableItems = (order?.items ?? []).filter((item: { id?: string; status?: string }) =>
-    Boolean(item?.id) && orderItemIds.includes(item.id!) && item.status !== "CANCELLED",
+  const printableItems = (order?.items ?? []).filter(
+    (item: { id?: string; status?: string }) =>
+      Boolean(item?.id) && orderItemIds.includes(item.id!) && item.status !== "CANCELLED",
   );
 
   if (printableItems.length === 0) {
@@ -152,6 +168,8 @@ const createKitchenPrintJobForOrderItemsRecord = async (
   };
 
   const lastItemId = printableItems[printableItems.length - 1]?.id ?? "supplemental";
+  if ((await kitchenMode(tx)) === "SCREEN")
+    return createScreenTicket(tx, payload, `screen:order:${order.id}:item:${lastItemId}`);
   return tx.printJob.create({
     data: {
       orderId: order.id,
@@ -168,7 +186,9 @@ const createKitchenPrintJobForOrderItemsRecord = async (
   });
 };
 
-function sumActiveSubtotal(items: Array<{ status?: string; lineTotal: Prisma.Decimal | number }>): number {
+function sumActiveSubtotal(
+  items: Array<{ status?: string; lineTotal: Prisma.Decimal | number }>,
+): number {
   return items.reduce(
     (sum, item) => (item.status === "CANCELLED" ? sum : sum + Number(item.lineTotal)),
     0,
@@ -221,11 +241,13 @@ async function rebalanceDeliverySessionFee(
   }
 
   const currentCarrier =
-    sessionOrders.find((entry: { deliveryFee: Prisma.Decimal | number }) => Number(entry.deliveryFee) > 0) ??
-    null;
+    sessionOrders.find(
+      (entry: { deliveryFee: Prisma.Decimal | number }) => Number(entry.deliveryFee) > 0,
+    ) ?? null;
   const preferredOrder =
     options?.preferredOrderId != null
-      ? sessionOrders.find((entry: { id: string }) => entry.id === options.preferredOrderId) ?? null
+      ? (sessionOrders.find((entry: { id: string }) => entry.id === options.preferredOrderId) ??
+        null)
       : null;
   const carrier = preferredOrder ?? currentCarrier ?? sessionOrders[0];
   const sessionFee =
@@ -396,11 +418,11 @@ async function throwStockConflictError(
   throwStockConflicts([stockConflict]);
 }
 
-async function assertTrackedStockAvailable(tx: any, calculatedLines: CalculatedLine[]): Promise<void> {
-  const requestedByMenuItem = new Map<
-    string,
-    { name: string; requestedQuantity: number }
-  >();
+async function assertTrackedStockAvailable(
+  tx: any,
+  calculatedLines: CalculatedLine[],
+): Promise<void> {
+  const requestedByMenuItem = new Map<string, { name: string; requestedQuantity: number }>();
 
   for (const line of calculatedLines) {
     const menuItem = line.validatedItem.menuItem;
@@ -477,6 +499,7 @@ async function createOrderInTransaction(
 
   // Create order and items in transaction
   return prisma.$transaction(async (tx: any) => {
+    await lockKitchenRouting(tx);
     // Allocation stays locked until this order and its kitchen job commit.
     // Independent customer intents are never deduplicated by table or content.
     const orderNumber = await generateOrderNumber(tx);
@@ -1037,6 +1060,7 @@ export async function updateOrderDeliveryFee(id: string, deliveryFee: number): P
  */
 export async function addOrderItem(id: string, input: AddOrderItemInput): Promise<any> {
   return prisma.$transaction(async (tx: any) => {
+    await lockKitchenRouting(tx);
     const order = await tx.order.findUnique({
       where: { id },
       select: {
@@ -1190,6 +1214,7 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
   }
 
   return prisma.$transaction(async (tx: any) => {
+    await lockKitchenRouting(tx);
     const order = await tx.order.findUnique({
       where: { id },
       include: {
@@ -1244,6 +1269,8 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
       data: { status: "CANCELLED" },
     });
 
+    await syncKitchenCancellation(tx, id);
+
     const quantityByMenuItem = new Map<string, number>();
     for (const item of itemsToCancel) {
       if (!item.menuItemId) {
@@ -1289,7 +1316,11 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
       },
     });
 
-    if (nextStatus === "CANCELLED" && order.deliverySessionId && Number(order.deliveryFee ?? 0) > 0) {
+    if (
+      nextStatus === "CANCELLED" &&
+      order.deliverySessionId &&
+      Number(order.deliveryFee ?? 0) > 0
+    ) {
       await rebalanceDeliverySessionFee(tx, order.deliverySessionId, {
         preferredFee: Number(order.deliveryFee ?? 0),
       });
@@ -1307,6 +1338,7 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
  */
 export async function cancelOrder(id: string): Promise<any> {
   const cancelledOrder = await prisma.$transaction(async (tx: any) => {
+    await lockKitchenRouting(tx);
     const order = await tx.order.findUnique({
       where: { id },
       include: {
@@ -1374,6 +1406,8 @@ export async function cancelOrder(id: string): Promise<any> {
       },
       data: { status: "CANCELLED" },
     });
+
+    await syncKitchenCancellation(tx, id);
 
     const quantityByMenuItem = new Map<string, number>();
     for (const item of activeItems) {

@@ -118,6 +118,8 @@ model DemoState {
 
 model ShopSettings {
   id           String   @id @default("shop")
+  kitchenMode KitchenMode @default(PRINT)
+  kitchenModeVersion Int @default(0)
   showPublicPrices Boolean @default(true)
   name         String   @default("Your shop")
   logoUrl      String?
@@ -470,6 +472,7 @@ model Order {
 
   items OrderItem[]
   printJobs PrintJob[]
+  kitchenTickets KitchenTicket[]
   idempotencyKey OrderIdempotencyKey?
   table Table?      @relation(fields: [tableId], references: [id], onDelete: SetNull)
 
@@ -555,6 +558,7 @@ model OrderItem {
 
   addOns    OrderItemAddOn[]
   modifiers OrderItemModifier[]
+  kitchenTicketItem KitchenTicketItem?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -562,6 +566,59 @@ model OrderItem {
   @@index([orderId])
   @@index([menuItemId])
   @@index([status])
+}
+
+enum KitchenMode {
+  PRINT
+  SCREEN
+}
+
+enum KitchenTicketStatus {
+  NEW
+  PREPARING
+  READY
+  SERVED
+  CANCELLED
+}
+
+model KitchenTicket {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @db.Uuid
+  sourceKey String @unique
+  status KitchenTicketStatus @default(NEW)
+  version Int @default(0)
+  cancellationPending Boolean @default(false)
+  snapshot Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  items KitchenTicketItem[]
+  events KitchenTicketEvent[]
+
+  @@index([status, createdAt])
+  @@index([orderId])
+}
+
+model KitchenTicketItem {
+  id String @id @default(uuid()) @db.Uuid
+  ticketId String @db.Uuid
+  orderItemId String @unique @db.Uuid
+  ticket KitchenTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+}
+
+model KitchenTicketEvent {
+  id String @id @default(uuid()) @db.Uuid
+  ticketId String @db.Uuid
+  version Int
+  action String
+  actorId String? @db.Uuid
+  createdAt DateTime @default(now())
+  ticket KitchenTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, version])
 }
 
 model OrderItemAddOn {

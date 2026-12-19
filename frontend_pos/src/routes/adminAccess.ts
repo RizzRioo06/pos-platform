@@ -2,6 +2,7 @@ import type { AuthUser } from "../types/auth";
 
 export const WAITER_ADMIN_PATHS = [
   "/admin/orders",
+  "/admin/kitchen",
   "/admin/manual-order",
   "/admin/order-detail",
   "/admin/tables",
