@@ -5,6 +5,7 @@ export const DEMO_OWNER = "pos-platform-demo-v1";
 export const DEMO_LOCK = 1950448125;
 export const DEMO_DATABASE = "pos_platform_demo";
 export const HOSTED_DEMO_DATABASE = "pos_platform_hosted_demo";
+export const RENDER_DEMO_DATABASE = "pos_platform_render_demo";
 
 export function assertDemoTarget(
   input: {
@@ -13,6 +14,10 @@ export function assertDemoTarget(
     DATABASE_URL?: string;
     DEMO_MODE?: boolean | string;
     DEMO_HOSTED?: boolean | string;
+    DEMO_RENDER?: boolean | string;
+    RENDER?: string;
+    RENDER_SERVICE_ID?: string;
+    RENDER_EXTERNAL_URL?: string;
     HOST?: string;
     PORT?: number | string;
     UPLOAD_DIR?: string;
@@ -37,6 +42,46 @@ export function assertDemoTarget(
     url = new URL(input.DATABASE_URL || "");
   } catch {
     return refuse();
+  }
+  if ([true, "true"].includes(input.DEMO_RENDER!)) {
+    let origin: URL;
+    try {
+      origin = new URL(input.PUBLIC_BASE_URL || "");
+    } catch {
+      return refuse();
+    }
+    if (
+      input.NODE_ENV !== "production" ||
+      ![true, "true"].includes(input.DEMO_MODE!) ||
+      ![true, "true"].includes(input.DEMO_HOSTED!) ||
+      input.DEPLOYMENT_ID !== "pos-platform-render-demo" ||
+      input.RENDER !== "true" ||
+      !/^srv-[a-z0-9]+$/.test(input.RENDER_SERVICE_ID || "") ||
+      input.RENDER_EXTERNAL_URL !== origin.origin ||
+      origin.origin !== input.PUBLIC_BASE_URL ||
+      origin.protocol !== "https:" ||
+      !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.onrender\.com$/.test(origin.hostname) ||
+      input.HOST !== "127.0.0.1" ||
+      Number(input.PORT) !== 4000 ||
+      url.protocol !== "postgresql:" ||
+      !/^dpg-[a-z0-9]+-a(?:\.[a-z0-9-]+-postgres\.render\.com)?$/.test(url.hostname) ||
+      !["", "5432"].includes(url.port) ||
+      url.pathname !== `/${RENDER_DEMO_DATABASE}` ||
+      url.username !== "pos_render_demo" ||
+      !/^[a-f0-9]{64}$/.test(url.password) ||
+      !["", "?sslmode=require"].includes(url.search) ||
+      url.hash ||
+      input.QR_BASE_URL !== origin.origin ||
+      input.CORS_ORIGIN !== origin.origin ||
+      path.resolve(cwd, input.UPLOAD_DIR || "") !== "/app/demo/uploads" ||
+      input.REDIS_URL ||
+      input.DEMO_WORKSPACE_ID ||
+      input.DEMO_GATEWAY_SECRET ||
+      input.DEMO_LEASE_FILE ||
+      input.DEMO_LAN_HOST
+    )
+      refuse();
+    return { database: RENDER_DEMO_DATABASE, workspace: "" };
   }
   const workspace = input.DEMO_WORKSPACE_ID || "";
   const lan = input.DEMO_LAN_HOST || "";

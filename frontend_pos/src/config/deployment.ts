@@ -86,6 +86,10 @@ export const readFrontendDeployment = (input: Input) => {
   const demoSetting = text(input, "VITE_DEMO_MODE") || "false";
   if (!["true", "false"].includes(demoSetting)) invalid("VITE_DEMO_MODE", "must be true or false");
   const demoMode = demoSetting === "true";
+  const renderSetting = text(input, "VITE_DEMO_RENDER") || "false";
+  if (!["true", "false"].includes(renderSetting))
+    invalid("VITE_DEMO_RENDER", "must be true or false");
+  const renderDemo = renderSetting === "true";
   const hostedSetting = text(input, "VITE_DEMO_HOSTED") || "false";
   if (!["true", "false"].includes(hostedSetting))
     invalid("VITE_DEMO_HOSTED", "must be true or false");
@@ -94,7 +98,7 @@ export const readFrontendDeployment = (input: Input) => {
     hostedDemo &&
     (!demoMode ||
       mode !== "production" ||
-      id !== "pos-platform-hosted-demo" ||
+      id !== (renderDemo ? "pos-platform-render-demo" : "pos-platform-hosted-demo") ||
       apiUrl !== publicUrl ||
       socketUrl !== publicUrl ||
       adminHost ||
@@ -103,6 +107,13 @@ export const readFrontendDeployment = (input: Input) => {
       text(input, "VITE_DEMO_WORKSPACE_ID"))
   )
     invalid("VITE_DEMO_HOSTED", "requires the isolated same-origin HTTPS demo");
+  if (
+    renderDemo &&
+    (!hostedDemo || !/^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.onrender\.com$/.test(publicUrl))
+  )
+    invalid("VITE_DEMO_RENDER", "requires its same-origin Render hosted demo");
+  if (!renderDemo && id === "pos-platform-render-demo")
+    invalid("VITE_DEMO_RENDER", "is required for the Render demo deployment");
   if (!hostedDemo && id === "pos-platform-hosted-demo")
     invalid("VITE_DEMO_HOSTED", "is required for the hosted demo deployment");
   const workspaceId = text(input, "VITE_DEMO_WORKSPACE_ID");
@@ -170,6 +181,7 @@ export const readFrontendDeployment = (input: Input) => {
     defaultShop,
     demoMode,
     hostedDemo,
+    renderDemo,
     workspaceId,
     publicIndexing:
       !demoMode && mode === "production" && text(input, "VITE_PUBLIC_INDEXING") === "true",

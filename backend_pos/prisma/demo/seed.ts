@@ -110,6 +110,8 @@ async function assertEmptyDatabase(tx: Tx) {
         if (key === "name") return value !== "Your shop";
         if (key === "showPublicPrices") return value !== true;
         if (key === "publishGuestWifi") return value !== false;
+        if (key === "kitchenMode") return value !== "PRINT";
+        if (key === "kitchenModeVersion") return value !== 0;
         return value !== null;
       }),
     )

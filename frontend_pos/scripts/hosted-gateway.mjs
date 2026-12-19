@@ -2,7 +2,7 @@
 import http from "node:http";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { stat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -36,6 +36,8 @@ export function createGateway({
   upstream = "http://api:4000",
   webRoot = "/app/web",
   now = Date.now,
+  healthCheck,
+  transformIndex,
 }) {
   const publicUrl = new URL(origin);
   if (
@@ -112,6 +114,14 @@ export function createGateway({
   }
   const server = http.createServer(async (req, res) => {
     try {
+      if (healthCheck && req.url === "/health" && ["GET", "HEAD"].includes(req.method)) {
+        const healthy = await healthCheck().catch(() => false);
+        return reply(
+          res,
+          healthy ? 200 : 503,
+          req.method === "HEAD" ? "" : healthy ? "OK" : "Unavailable",
+        );
+      }
       if (req.url === "/_demo/health" && req.method === "GET") return reply(res, 200, "OK");
       if (!isHost(req)) return reply(res, 421, "Use the configured HTTPS demo hostname.");
       if (limited(req, "all", 600))
@@ -212,6 +222,15 @@ export function createGateway({
       }
       const ext = path.extname(file);
       if (!TYPES[ext]) return reply(res, 404, "Not found");
+      if (ext === ".html" && transformIndex) {
+        const html = transformIndex(await readFile(file, "utf8"));
+        res.writeHead(200, {
+          ...headers,
+          "Content-Type": TYPES[ext],
+          "Content-Length": Buffer.byteLength(html),
+        });
+        return res.end(req.method === "HEAD" ? "" : html);
+      }
       res.writeHead(200, { ...headers, "Content-Type": TYPES[ext], "Content-Length": info.size });
       if (req.method === "HEAD") return res.end();
       createReadStream(file)

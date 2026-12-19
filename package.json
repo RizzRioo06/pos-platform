@@ -48,6 +48,8 @@
     "test:hosting": "node --test scripts/tests/hosting.test.mjs",
     "test:hosting:containers": "node scripts/test-hosted-containers.mjs",
     "test:kitchen": "node scripts/run-tests.mjs --kitchen && npm run test:kitchen --prefix frontend_pos",
-    "demo:lan": "node scripts/demo-lan.mjs"
+    "demo:lan": "node scripts/demo-lan.mjs",
+    "test:render": "node --test scripts/tests/render.test.mjs",
+    "test:render:containers": "node scripts/test-render-containers.mjs"
   }
 }

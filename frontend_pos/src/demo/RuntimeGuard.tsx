@@ -123,7 +123,9 @@ export function RuntimeGuard({ children }: { children: ReactNode }) {
               {deployment.hostedDemo ? "DEMO" : "LOCAL DEMO"} · FICTIONAL TEMPORARY DATA
             </strong>
             <span>
-              Cash and PromptPay are simulated. Changes can be reset. Use fictional details only.
+              {deployment.renderDemo
+                ? "Temporary free demo: uploads can disappear on restart; the database expires after 30 days. Payments are simulated."
+                : "Cash and PromptPay are simulated. Changes can be reset. Use fictional details only."}
             </span>
             {deployment.hostedDemo && (
               <span>

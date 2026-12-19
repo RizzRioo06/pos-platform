@@ -1,0 +1,12 @@
+.git
+.local
+ahnyarhouse_pos
+**/node_modules
+**/dist
+**/.env*
+.env*
+**/*.log
+**/coverage
+frontend_pos/android
+frontend_pos/ios
+.DS_Store

@@ -1,6 +1,11 @@
 import path from "node:path";
 import { isIP } from "node:net";
-import { assertDemoTarget, DEMO_DATABASE, HOSTED_DEMO_DATABASE } from "../demo/target";
+import {
+  assertDemoTarget,
+  DEMO_DATABASE,
+  HOSTED_DEMO_DATABASE,
+  RENDER_DEMO_DATABASE,
+} from "../demo/target";
 
 type Input = Record<string, string | undefined>;
 const invalid = (key: string, rule: string): never => {
@@ -141,10 +146,16 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
     invalid("DEMO_MODE", "must be true or false");
   if (input.DEMO_HOSTED !== undefined && !["true", "false"].includes(input.DEMO_HOSTED))
     invalid("DEMO_HOSTED", "must be true or false");
+  if (input.DEMO_RENDER !== undefined && !["true", "false"].includes(input.DEMO_RENDER))
+    invalid("DEMO_RENDER", "must be true or false");
   const configuration = {
     NODE_ENV: mode,
     DEMO_MODE: input.DEMO_MODE === "true",
     DEMO_HOSTED: input.DEMO_HOSTED === "true",
+    DEMO_RENDER: input.DEMO_RENDER === "true",
+    RENDER: input.RENDER || "",
+    RENDER_SERVICE_ID: input.RENDER_SERVICE_ID || "",
+    RENDER_EXTERNAL_URL: input.RENDER_EXTERNAL_URL || "",
     DEMO_WORKSPACE_ID: input.DEMO_WORKSPACE_ID || "",
     DEMO_LAN_HOST: input.DEMO_LAN_HOST || "",
     DEMO_GATEWAY_SECRET: input.DEMO_GATEWAY_SECRET || "",
@@ -181,6 +192,9 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
   else if (
     new URL(configuration.DATABASE_URL).pathname === `/${DEMO_DATABASE}` ||
     new URL(configuration.DATABASE_URL).pathname === `/${HOSTED_DEMO_DATABASE}` ||
+    new URL(configuration.DATABASE_URL).pathname === `/${RENDER_DEMO_DATABASE}` ||
+    configuration.DEMO_RENDER ||
+    id === "pos-platform-render-demo" ||
     configuration.DEMO_HOSTED ||
     id === "pos-platform-hosted-demo" ||
     id === "pos-platform-demo" ||

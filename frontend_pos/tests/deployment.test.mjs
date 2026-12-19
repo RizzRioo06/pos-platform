@@ -259,3 +259,51 @@ test("LAN demo launch aligns browser API, socket and QR origins and refuses mixe
   ])
     assert.throws(() => demoLanOverrides(host), /private IPv4/);
 });
+
+test("Render browser configuration requires an injected matching protected same-origin demo", async () => {
+  const { frontendConfiguration, injectDeployment, BUILD_ORIGIN } =
+    await import("../../deploy/render/config.mjs");
+  const origin = "https://pos-demo-abc.onrender.com",
+    config = frontendConfiguration(origin);
+  assert.equal(read(config).renderDemo, true);
+  for (const changes of [
+    { VITE_DEMO_RENDER: "false" },
+    { VITE_DEMO_RENDER: "yes" },
+    { VITE_DEMO_HOSTED: "false" },
+    { VITE_DEMO_MODE: "false" },
+    { VITE_DEPLOYMENT_ID: "normal-shop" },
+    { VITE_API_BASE_URL: "https://other.onrender.com" },
+    { VITE_CUSTOMER_BASE_URL: "https://shop.example.test" },
+  ])
+    assert.throws(() => read({ ...config, ...changes }), /Invalid configuration/);
+  const html = injectDeployment(
+    `<html><head><link href="${BUILD_ORIGIN}/"></head><body></body></html>`,
+    origin,
+  );
+  assert.match(html, /pos-render-deployment/);
+  assert.equal(html.includes(BUILD_ORIGIN), false);
+  const injected = JSON.parse(html.match(/id="pos-render-deployment">(.*?)<\/script>/)[1]);
+  assert.equal(injected.VITE_API_BASE_URL, origin);
+  assert.equal(
+    Object.keys(injected).every((key) => key.startsWith("VITE_")),
+    true,
+  );
+  const source = ts.transpileModule(
+    readFileSync(new URL("../src/config/runtime.ts", import.meta.url), "utf8").replaceAll(
+      "import.meta.env",
+      "__env",
+    ),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  const run = (data, actualOrigin = origin) =>
+    vm.runInNewContext(source, {
+      exports: {},
+      __env: { VITE_DEMO_RENDER_BUILD: "true" },
+      document: { getElementById: () => ({ textContent: JSON.stringify(data) }) },
+      window: { location: { origin: actualOrigin } },
+      require: () => exports,
+    });
+  assert.doesNotThrow(() => run(injected));
+  assert.throws(() => run(null), /Render demo build/);
+  assert.throws(() => run(injected, "https://other.onrender.com"), /origin mismatch/);
+});
