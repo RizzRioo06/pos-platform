@@ -41,6 +41,7 @@ try {
     origin: config.origin,
     password: config.accessPassword,
     secret: config.cookieSecret,
+    publicEntry: true,
     upstream: "http://127.0.0.1:4000",
     webRoot: path.join(root, "frontend_pos/dist"),
     transformIndex: (html) => injectDeployment(html, config.origin),
@@ -52,7 +53,7 @@ try {
     },
   });
   server.listen(config.port, "0.0.0.0", () =>
-    console.log("Temporary protected Render demo gateway is listening."),
+    console.log("Temporary public Render demo gateway is listening."),
   );
   server.on("error", () => void stop(1));
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void stop(0));

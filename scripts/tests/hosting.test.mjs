@@ -150,6 +150,10 @@ test("access gate protects pages, APIs, uploads and bearer tokens; uses expiring
       (await request(base, "/_demo/access", { method: "POST", data: "password=wrong" })).status,
       401,
     );
+    assert.equal(
+      (await request(base, "/_demo/access", { method: "POST", data: "action=enter" })).status,
+      401,
+    );
     const login = await request(base, "/_demo/access", {
       method: "POST",
       data: `password=${password}`,

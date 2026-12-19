@@ -27,7 +27,8 @@ const TYPES = {
   ".txt": "text/plain",
   ".xml": "application/xml",
 };
-const LOGIN = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>POS Demo Access</title><style>body{font:16px system-ui;background:#f6f5f1;color:#282b25;max-width:28rem;margin:12vh auto;padding:24px}form{display:grid;gap:16px}input,button{font:inherit;padding:12px}button{background:#364b35;color:white;border:0;border-radius:6px}</style><h1>POS Platform Demo</h1><p>A shared demonstration with fictional data and simulated payments. Visitors can see each other's changes. Use fictional details only.</p><form method="post" action="/_demo/access"><label for="password">Demo access password</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128"><button>Open demo</button></form></html>`;
+const accessPage = (publicEntry) =>
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>POS Demo Access</title><style>body{font:16px system-ui;background:#f6f5f1;color:#282b25;max-width:28rem;margin:12vh auto;padding:24px}form{display:grid;gap:16px}input,button{font:inherit;padding:12px}button{background:#364b35;color:white;border:0;border-radius:6px}</style><h1>POS Platform Demo</h1><p>A shared demonstration with fictional data and simulated payments. Visitors can see each other's changes. Use fictional details only.</p>${publicEntry ? "<p>No access password needed. Public demo logins are shown on the next page.</p>" : ""}<form method="post" action="/_demo/access">${publicEntry ? '<input type="hidden" name="action" value="enter"><button>Enter demo</button>' : '<label for="password">Demo access password</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128"><button>Open demo</button>'}</form></html>`;
 
 export function createGateway({
   origin,
@@ -38,11 +39,14 @@ export function createGateway({
   now = Date.now,
   healthCheck,
   transformIndex,
+  publicEntry = false,
 }) {
   const publicUrl = new URL(origin);
   if (
     publicUrl.protocol !== "https:" ||
     publicUrl.origin !== origin ||
+    typeof publicEntry !== "boolean" ||
+    (publicEntry && !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.onrender\.com$/.test(publicUrl.hostname)) ||
     password.length < 24 ||
     secret.length < 64
   )
@@ -129,7 +133,7 @@ export function createGateway({
       const pathname = new URL(req.url, origin).pathname;
       if (pathname === "/_demo/access") {
         if (req.method === "GET")
-          return reply(res, 200, LOGIN, {
+          return reply(res, 200, accessPage(publicEntry), {
             "Content-Type": "text/html; charset=utf-8",
             "Content-Security-Policy":
               "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -145,7 +149,10 @@ export function createGateway({
           body += chunk;
           if (Buffer.byteLength(body) > 1024) return reply(res, 413, "Form too large.");
         }
-        if (!equal(new URLSearchParams(body).get("password") || "", password))
+        const form = new URLSearchParams(body);
+        if (publicEntry && form.get("action") !== "enter")
+          return reply(res, 400, "Use Enter demo on the demo access page.");
+        if (!publicEntry && !equal(form.get("password") || "", password))
           return reply(
             res,
             401,
@@ -153,7 +160,7 @@ export function createGateway({
           );
         const value = `${now() + 43200000}.${randomBytes(16).toString("hex")}`;
         return reply(res, 303, "", {
-          Location: "/",
+          Location: publicEntry ? "/login" : "/",
           "Set-Cookie": `${COOKIE}=${value}.${sign(value, secret)}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=43200`,
         });
       }

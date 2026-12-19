@@ -43,7 +43,7 @@ test("Render launcher refuses normal databases, public hosts, incomplete metadat
   ])
     assert.throws(() => renderConfiguration({ ...input, ...override }), /configuration refused/);
 });
-test("Render gateway health reflects dependencies and HTML injection preserves the existing access gate", async () => {
+async function withGateway(publicEntry, run) {
   const directory = await mkdtemp(join(tmpdir(), "pos-render-gateway-"));
   await writeFile(
     join(directory, "index.html"),
@@ -55,6 +55,7 @@ test("Render gateway health reflects dependencies and HTML injection preserves t
     origin: config.origin,
     password: config.accessPassword,
     secret: config.cookieSecret,
+    publicEntry,
     webRoot: directory,
     healthCheck: async () => healthy,
     transformIndex: (html) => injectDeployment(html, config.origin),
@@ -62,7 +63,7 @@ test("Render gateway health reflects dependencies and HTML injection preserves t
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const port = server.address().port;
-  function request(path, { cookie, method = "GET", body = "" } = {}) {
+  function request(path, { cookie, method = "GET", body = "", headers = {} } = {}) {
     return new Promise((resolve, reject) => {
       const req = http.request(
         {
@@ -81,6 +82,7 @@ test("Render gateway health reflects dependencies and HTML injection preserves t
                   "Content-Length": Buffer.byteLength(body),
                 }
               : {}),
+            ...headers,
           },
         },
         (res) => {
@@ -94,8 +96,17 @@ test("Render gateway health reflects dependencies and HTML injection preserves t
     });
   }
   try {
+    await run({ config, request, setHealthy: (value) => (healthy = value) });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await rm(directory, { recursive: true });
+  }
+}
+test("Render gateway health reflects dependencies and HTML injection preserves the default password gate", () =>
+  withGateway(false, async ({ config, request, setHealthy }) => {
     assert.equal((await request("/health")).status, 503);
-    healthy = true;
+    setHealthy(true);
     assert.equal((await request("/health")).status, 200);
     assert.equal((await request("/api/v1/runtime")).status, 401);
     assert.equal((await request("/admin/kitchen")).status, 303);
@@ -110,8 +121,68 @@ test("Render gateway health reflects dependencies and HTML injection preserves t
     assert.equal(page.text.includes(config.apiEnv.JWT_SECRET), false);
     assert.equal(page.text.includes(config.appPassword), false);
     assert.equal(Number(page.headers["content-length"]), Buffer.byteLength(page.text));
-  } finally {
-    await new Promise((resolve) => server.close(resolve));
-    await rm(directory, { recursive: true });
-  }
+  }));
+test("public Render demo entry needs no password and retains origin, cookie and POS session boundaries", () =>
+  withGateway(true, async ({ config, request }) => {
+    const entrance = await request("/_demo/access");
+    assert.equal(entrance.status, 200);
+    assert.match(entrance.text, /<button>Enter demo<\/button>/);
+    assert.match(entrance.text, /Public demo logins are shown on the next page/);
+    assert.doesNotMatch(entrance.text, /type="password"/);
+    assert.equal(entrance.text.includes(config.accessPassword), false);
+    assert.equal(entrance.headers["set-cookie"], undefined);
+    assert.match(entrance.headers["content-security-policy"], /form-action 'self'/);
+    assert.equal((await request("/api/v1/orders")).status, 401);
+    assert.equal((await request("/uploads/menu/demo/photo.jpg")).status, 401);
+    assert.equal(
+      (await request("/_demo/access", { method: "POST", body: "password=anything" })).status,
+      400,
+    );
+    for (const origin of ["https://other.test", "null", ""]) {
+      assert.equal(
+        (
+          await request("/_demo/access", {
+            method: "POST",
+            body: "action=enter",
+            headers: { Origin: origin },
+          })
+        ).status,
+        403,
+      );
+    }
+    assert.equal(
+      (
+        await request("/_demo/access", {
+          method: "POST",
+          body: "action=enter",
+          headers: { Host: "other.onrender.com" },
+        })
+      ).status,
+      421,
+    );
+    const entered = await request("/_demo/access", { method: "POST", body: "action=enter" });
+    assert.equal(entered.status, 303);
+    assert.equal(entered.headers.location, "/login");
+    assert.match(
+      entered.headers["set-cookie"][0],
+      /__Host-pos_demo_access=.*Secure; HttpOnly; SameSite=Strict; Max-Age=43200/,
+    );
+    const cookie = entered.headers["set-cookie"][0].split(";")[0];
+    assert.equal((await request("/login", { cookie })).status, 200);
+    assert.equal((await request("/login", { cookie: cookie + "tampered" })).status, 303);
+    const logout = await request("/_demo/logout", { method: "POST", cookie });
+    assert.equal(logout.status, 303);
+    assert.match(logout.headers["set-cookie"][0], /Max-Age=0/);
+  }));
+test("public entry cannot be enabled on the separate hosted adapter's hostname", () => {
+  assert.throws(
+    () =>
+      createGateway({
+        origin: "https://demo.example.test",
+        password: input.DEMO_ACCESS_PASSWORD,
+        secret: "a".repeat(64),
+        publicEntry: true,
+      }),
+    /Invalid hosted gateway configuration/,
+  );
 });

@@ -9,8 +9,8 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 ## Current status
 
 For a disposable free Render trial, use [the Render deployment guide](docs/RENDER_TEMPORARY_DEMO.md).
-It packages the built frontend and API into one protected service, with a separate temporary
-PostgreSQL database. Custom uploads are ephemeral; the existing VPS deployment remains available.
+It packages the built frontend and API into one service with a public demo entrance and a separate
+temporary PostgreSQL database. Custom uploads are ephemeral; the existing VPS deployment remains available.
 
 A kitchen service screen is available on the feature branch for local demo trials: optional
 paper or screen routing, live preparation/ready/handover progress, added-item tickets and

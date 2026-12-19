@@ -154,7 +154,7 @@ function startApp() {
   ]);
 }
 try {
-  console.log("Building the committed-source Render image for a disposable local test…");
+  console.log("Building the Render image for a disposable local test…");
   docker(["build", "-f", "deploy/render/Dockerfile", "-t", image, "."]);
   docker(["network", "create", project]);
   docker([
@@ -193,13 +193,19 @@ try {
   await waitForReady();
   assert.equal((await request("/api/v1/runtime", { gated: false })).status, 401);
   assert.equal((await request("/admin/kitchen", { gated: false })).status, 303);
+  const entrance = await request("/_demo/access", { gated: false });
+  assert.equal(entrance.status, 200);
+  assert.ok(entrance.text.includes("Enter demo"));
+  assert.equal(entrance.text.includes('type="password"'), false);
   const gate = await request("/_demo/access", {
     method: "POST",
-    data: `password=${access}`,
+    data: "action=enter",
     contentType: "application/x-www-form-urlencoded",
   });
   assert.equal(gate.status, 303);
+  assert.equal(gate.headers.location, "/login");
   cookie = gate.headers["set-cookie"][0].split(";")[0];
+  assert.equal((await request("/api/v1/kitchen/board")).status, 401);
   const html = await request("/admin/kitchen");
   assert.equal(html.status, 200);
   assert.ok(html.text.includes("pos-render-deployment"));
@@ -282,7 +288,7 @@ try {
   ]);
   assert.equal(role.trim(), "f|f|f|f");
   console.log(
-    "PASS: protected frontend, runtime injection, staff login, kitchen progress, live socket and restricted app role.",
+    "PASS: password-free demo entry, session-protected frontend, runtime injection, staff login, kitchen progress, live socket and restricted app role.",
   );
   const boundary = "PosRenderUploadBoundary";
   const png = Buffer.from(
