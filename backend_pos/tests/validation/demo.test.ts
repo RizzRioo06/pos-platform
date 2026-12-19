@@ -124,3 +124,31 @@ test("reviewed demo fixture contains valid references, required/linked modifiers
     !/ah\s*nyar|ahnyar|postgres(?:ql)?:\/\/|BEGIN .*PRIVATE KEY/i.test(JSON.stringify(fixture)),
   );
 });
+
+test("LAN demo is an explicit private-interface opt-in and retains its database/upload boundaries", () => {
+  const lan = {
+    ...demo,
+    DEMO_LAN_HOST: "192.168.1.20",
+    HOST: "192.168.1.20",
+    PUBLIC_BASE_URL: "http://192.168.1.20:5175",
+    QR_BASE_URL: "http://192.168.1.20:5175",
+    CORS_ORIGIN: "http://127.0.0.1:5175,http://localhost:5175,http://192.168.1.20:5175",
+  };
+  assert.equal(readDeployment(lan).DEMO_LAN_HOST, "192.168.1.20");
+  for (const override of [
+    { DEMO_LAN_HOST: "" },
+    { DEMO_LAN_HOST: "8.8.8.8" },
+    { DEMO_LAN_HOST: "192.168.1.999" },
+    { HOST: "0.0.0.0" },
+    { HOST: "127.0.0.1" },
+    { DATABASE_URL: "postgresql://pos_demo:unused@192.168.1.20:55434/pos_platform_demo" },
+    { UPLOAD_DIR: "public/uploads" },
+    { DEMO_HOSTED: "true" },
+    { DEMO_WORKSPACE_ID: "a".repeat(32) },
+    { DEMO_MODE: "false" },
+  ])
+    assert.throws(
+      () => readDeployment({ ...lan, ...override }),
+      /Refusing demo|Invalid configuration/,
+    );
+});

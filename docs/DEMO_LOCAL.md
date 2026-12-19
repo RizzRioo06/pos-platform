@@ -127,6 +127,20 @@ It refuses an already running demo API. It covers fixture/FIFO balances, marker 
 seed, login roles, payment/print labels, live reset locking, stale JWTs/sockets and upload cleanup.
 It stops its API and leaves clean fixtures ready. Browser/hardware acceptance is manual.
 
+## Phone or tablet on the same Wi-Fi
+
+Run the API and website together using the explicit LAN launcher instead of the two localhost commands:
+
+```sh
+npm run demo:lan
+# If more than one network address is available, select your computer's Wi-Fi IP:
+npm run demo:lan -- --host=192.168.1.119
+```
+
+The launcher prints the current phone login/kitchen links. Use that address on both the computer and phone while LAN mode is running. Both devices must be on the same Wi-Fi/LAN with device-to-device access. Sign in again on the IP-based origin; its browser session is separate from localhost.
+
+This opt-in binds only the selected assigned private IPv4 interface (website 5175, API/socket 4002). Browser API/socket URLs, CORS, staff hostname and table QR origins agree. The PostgreSQL database remains on loopback 55434 with the same ownership and upload guards. No configuration files are rewritten, no data is reset, and normal localhost startup remains the default. Stop with Ctrl-C before returning to the two localhost commands. No router forwarding or public deployment is required.
+
 ## Optional Android demo
 
 ```sh

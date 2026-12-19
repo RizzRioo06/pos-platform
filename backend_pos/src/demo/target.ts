@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isIP } from "node:net";
 
 export const DEMO_OWNER = "pos-platform-demo-v1";
 export const DEMO_LOCK = 1950448125;
@@ -22,6 +23,7 @@ export function assertDemoTarget(
     DEMO_WORKSPACE_ID?: string;
     DEMO_GATEWAY_SECRET?: string;
     DEMO_LEASE_FILE?: string;
+    DEMO_LAN_HOST?: string;
   },
   cwd = process.cwd(),
 ) {
@@ -37,6 +39,15 @@ export function assertDemoTarget(
     return refuse();
   }
   const workspace = input.DEMO_WORKSPACE_ID || "";
+  const lan = input.DEMO_LAN_HOST || "";
+  if (
+    lan &&
+    (workspace ||
+      [true, "true"].includes(input.DEMO_HOSTED!) ||
+      isIP(lan) !== 4 ||
+      !/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(lan))
+  )
+    refuse();
   if ([true, "true"].includes(input.DEMO_HOSTED!)) {
     let origin: URL;
     try {
@@ -76,7 +87,9 @@ export function assertDemoTarget(
   }
   const slot = Number(input.PORT) - 4200;
   const database = workspace ? `pos_ws_${workspace}` : DEMO_DATABASE;
-  const publicUrl = workspace ? `http://127.0.0.1:${5200 + slot}` : "http://127.0.0.1:5175";
+  const publicUrl = workspace
+    ? `http://127.0.0.1:${5200 + slot}`
+    : `http://${lan || "127.0.0.1"}:5175`;
   if (
     workspace &&
     (!/^[a-f0-9]{32}$/.test(workspace) ||
@@ -93,7 +106,7 @@ export function assertDemoTarget(
     input.NODE_ENV !== "development" ||
     input.DEPLOYMENT_ID !== (workspace ? `visitor-${workspace}` : "pos-platform-demo") ||
     ![true, "true"].includes(input.DEMO_MODE!) ||
-    input.HOST !== "127.0.0.1" ||
+    input.HOST !== (lan || "127.0.0.1") ||
     (!workspace && Number(input.PORT) !== 4002) ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     url.hostname !== "127.0.0.1" ||
@@ -106,7 +119,10 @@ export function assertDemoTarget(
     Boolean(input.REDIS_URL) ||
     input.PUBLIC_BASE_URL !== publicUrl ||
     input.QR_BASE_URL !== input.PUBLIC_BASE_URL ||
-    input.CORS_ORIGIN !== (workspace ? publicUrl : "http://127.0.0.1:5175,http://localhost:5175") ||
+    input.CORS_ORIGIN !==
+      (workspace
+        ? publicUrl
+        : `http://127.0.0.1:5175,http://localhost:5175${lan ? `,${publicUrl}` : ""}`) ||
     path.resolve(cwd, input.UPLOAD_DIR || "") !==
       path.resolve(
         cwd,

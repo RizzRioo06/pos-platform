@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { demoLanOverrides } from "./demo-lan.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(resolve(root, "backend_pos/package.json"));
@@ -13,9 +14,19 @@ const { assertDemoTarget } = (() => {
   return require(resolve(root, "backend_pos/src/demo/target.ts"));
 })();
 const backend = resolve(root, "backend_pos");
-const values = parse(readFileSync(resolve(backend, ".env.demo")));
+let values = parse(readFileSync(resolve(backend, ".env.demo")));
 assertDemoTarget(values, backend);
 const [action, ...extra] = process.argv.slice(2);
+let frontendValues = {};
+if (process.env.DEMO_LAN_HOST && ["api", "web"].includes(action)) {
+  const overrides = demoLanOverrides(process.env.DEMO_LAN_HOST);
+  values = { ...values, ...overrides.backend };
+  assertDemoTarget(values, backend);
+  frontendValues = {
+    ...parse(readFileSync(resolve(root, "frontend_pos/.env.demo.local"))),
+    ...overrides.frontend,
+  };
+}
 const commands = {
   migrate: ["npm", ["run", "prisma:deploy"], backend],
   seed: [
@@ -34,7 +45,8 @@ const commands = {
 if (!commands[action]) throw new Error("Unknown demo command.");
 const [command, args, cwd] = commands[action];
 // dotenv never replaces these explicitly supplied process values with the normal .env.
-const env = action === "web" ? { ...process.env } : { ...process.env, ...values };
+const env =
+  action === "web" ? { ...process.env, ...frontendValues } : { ...process.env, ...values };
 const child = spawn(command, args, { cwd, env, stdio: "inherit" });
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => child.kill(signal));
 child.once("error", () => {

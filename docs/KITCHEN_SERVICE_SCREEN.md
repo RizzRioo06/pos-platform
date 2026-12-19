@@ -81,3 +81,7 @@ Physical hardware, a newly packaged Android release, and public hosting acceptan
 - Browser automation was unavailable in this session, so no live-browser visual acceptance is claimed. The board was exercised through component tests and local REST checks. Physical printer/Android tests and guarded reset acceptance remain manual.
 
 When changing branches locally, regenerate the Prisma client for the selected branch. The migration is additive; do not delete or rewrite an applied migration to switch back.
+
+## Phone testing follow-up
+
+`npm run demo:lan` starts both demo processes on the computer's selected private Wi-Fi/LAN address; `-- --host=<private-ip>` selects explicitly. See `DEMO_LOCAL.md`. Existing localhost defaults/configuration files and fictional records are preserved. The LAN opt-in keeps the database loopback-only and rejects public addresses, wildcard binds, mixed origins and visitor/hosted configurations. Validation: 45 backend unit tests, 21 frontend configuration/demo tests, build and lint passed; local LAN HTTP/CORS/login/board and authenticated Socket.IO checks passed. Connectivity from the physical phone remains a manual check.

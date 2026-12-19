@@ -225,3 +225,37 @@ test("hosted demo browser uses one HTTPS origin and cannot silently become a nor
   ])
     assert.throws(() => read({ ...hosted, ...override }));
 });
+
+test("LAN demo launch aligns browser API, socket and QR origins and refuses mixed or public targets", async () => {
+  const { demoLanOverrides } = await import("../../scripts/demo-lan.mjs");
+  const overrides = demoLanOverrides("192.168.1.20");
+  const lan = {
+    ...input,
+    VITE_DEMO_MODE: "true",
+    VITE_DEPLOYMENT_ID: "pos-platform-demo",
+    ...overrides.frontend,
+  };
+  assert.equal(read(lan).apiUrl, "http://192.168.1.20:4002");
+  assert.equal(read(lan).publicUrl, overrides.backend.QR_BASE_URL);
+  assert.equal(overrides.backend.HOST, "192.168.1.20");
+  assert.equal("DATABASE_URL" in overrides.backend, false);
+  for (const override of [
+    { VITE_DEMO_LAN_HOST: "" },
+    { VITE_DEMO_LAN_HOST: "8.8.8.8" },
+    { VITE_DEMO_MODE: "false" },
+    { VITE_DEMO_HOSTED: "true" },
+    { VITE_API_BASE_URL: "http://127.0.0.1:4002" },
+    { VITE_SOCKET_URL: "http://192.168.1.21:4002" },
+    { VITE_CUSTOMER_BASE_URL: "http://192.168.1.21:5175" },
+  ])
+    assert.throws(() => read({ ...lan, ...override }), /Invalid configuration/);
+  for (const host of [
+    "0.0.0.0",
+    "127.0.0.1",
+    "8.8.8.8",
+    "192.168.1.999",
+    "localhost",
+    "192.168.01.20",
+  ])
+    assert.throws(() => demoLanOverrides(host), /private IPv4/);
+});

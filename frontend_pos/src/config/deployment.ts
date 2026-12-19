@@ -106,6 +106,17 @@ export const readFrontendDeployment = (input: Input) => {
   if (!hostedDemo && id === "pos-platform-hosted-demo")
     invalid("VITE_DEMO_HOSTED", "is required for the hosted demo deployment");
   const workspaceId = text(input, "VITE_DEMO_WORKSPACE_ID");
+  const demoLanHost = text(input, "VITE_DEMO_LAN_HOST");
+  if (
+    demoLanHost &&
+    (!demoMode ||
+      hostedDemo ||
+      workspaceId ||
+      mode !== "local" ||
+      !localHost(demoLanHost) ||
+      !/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(demoLanHost))
+  )
+    invalid("VITE_DEMO_LAN_HOST", "requires a private IPv4 address for the local demo");
   if (workspaceId) {
     const port = Number(new URL(publicUrl).port);
     if (
@@ -142,9 +153,9 @@ export const readFrontendDeployment = (input: Input) => {
     !workspaceId &&
     (mode !== "local" ||
       id !== "pos-platform-demo" ||
-      apiUrl !== "http://127.0.0.1:4002" ||
+      apiUrl !== `http://${demoLanHost || "127.0.0.1"}:4002` ||
       socketUrl !== apiUrl ||
-      publicUrl !== "http://127.0.0.1:5175" ||
+      publicUrl !== `http://${demoLanHost || "127.0.0.1"}:5175` ||
       catalogue.some((shop) => shop.apiUrl !== apiUrl))
   )
     invalid("VITE_DEMO_MODE", "requires the dedicated local demo URLs and deployment");
