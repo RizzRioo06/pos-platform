@@ -27,7 +27,7 @@
     "android:prepare": "npm run build && npm run android:sync",
     "android:check": "npm run android:prepare && node scripts/android-gradle.mjs :app:testDebugUnitTest :app:assembleDebug",
     "android:demo:check": "node scripts/demo-android.mjs",
-    "test:ui": "node --test tests/sharedUi.test.mjs",
+    "test:ui": "node --test tests/sharedUi.test.mjs tests/appRecovery.test.mjs",
     "test:kitchen": "node --test tests/kitchen.test.mjs"
   },
   "dependencies": {

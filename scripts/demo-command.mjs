@@ -40,7 +40,11 @@ const commands = {
     backend,
   ],
   api: [process.execPath, ["-r", "ts-node/register/transpile-only", "src/server.ts"], backend],
-  web: ["npm", ["run", "dev", "--", "--mode", "demo"], resolve(root, "frontend_pos")],
+  web: [
+    "npm",
+    ["run", "dev", "--", "--mode", "demo", ...(process.env.DEMO_LAN_HOST ? ["--force"] : [])],
+    resolve(root, "frontend_pos"),
+  ],
 };
 if (!commands[action]) throw new Error("Unknown demo command.");
 const [command, args, cwd] = commands[action];

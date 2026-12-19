@@ -13,6 +13,20 @@ export default defineConfig(({ mode }) => {
     config.catalogue.map((shop) => shop.id),
   );
   return {
+    // Keep LAN and localhost optimizers independent; scan lazy screens up front.
+    cacheDir: values.VITE_DEMO_LAN_HOST
+      ? `node_modules/.vite-demo-lan-${values.VITE_DEMO_LAN_HOST}`
+      : undefined,
+    optimizeDeps: {
+      entries: [
+        "index.html",
+        "src/app/App.tsx",
+        "src/features/**/*.tsx",
+        "src/shared/ui/**/*.tsx",
+        "src/utils/**/*.ts",
+      ],
+      include: ["react-hook-form", "@capacitor/core", "clsx", "tailwind-merge"],
+    },
     plugins: [
       react(),
       tailwindcss(),

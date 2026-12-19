@@ -85,3 +85,9 @@ When changing branches locally, regenerate the Prisma client for the selected br
 ## Phone testing follow-up
 
 `npm run demo:lan` starts both demo processes on the computer's selected private Wi-Fi/LAN address; `-- --host=<private-ip>` selects explicitly. See `DEMO_LOCAL.md`. Existing localhost defaults/configuration files and fictional records are preserved. The LAN opt-in keeps the database loopback-only and rejects public addresses, wildcard binds, mixed origins and visitor/hosted configurations. Validation: 45 backend unit tests, 21 frontend configuration/demo tests, build and lint passed; local LAN HTTP/CORS/login/board and authenticated Socket.IO checks passed. Connectivity from the physical phone remains a manual check.
+
+## LAN blank-screen repair
+
+Safari reported `504 Outdated Optimize Dep` for React Hook Form, Capacitor, clsx and Tailwind Merge, followed by a failed lazy route import. The same stale URLs reproduced locally. The LAN dev server now uses a cache separate from localhost, scans lazy screens/utilities up front, explicitly prebundles those dependencies, and forces optimization on LAN startup. A React error boundary offers a manual reload after render/lazy-load failures instead of an empty root; it does not clear browser or shop data and never replays an order.
+
+Verification: the actual served development-module graphs rendered both login and the authenticated kitchen board in local DOM startup diagnostics. The new rejected-lazy-import test verifies visible recovery and retained browser data. Shared UI tests, frontend build/lint and diff/import checks pass. Safari/phone visual confirmation requires reloading the existing stale page once.
