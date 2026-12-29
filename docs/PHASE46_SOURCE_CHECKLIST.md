@@ -1,6 +1,8 @@
 # Source review before handover
 
-**Hold the release from commit `894419e`.** Its 51 migration scripts match the existing history. The tested working tree has 68. A clone or source archive of that commit omits the following 17 scripts, along with application changes. The new safeguards also need to be included in the candidate.
+**Historical review of `894419e`.** Its 51 migrations omitted the following 17
+scripts and associated application changes. Commit `515d379` includes them.
+See [Phase 47](PHASE47_RELEASE.md) for verification of the new candidate.
 
 ## 1. Review the complete migration chain
 
@@ -48,6 +50,6 @@ npm run check:handover
 ```
 
 - **Working copy.** The migration check compares the exact directory list and SHA-256 hashes of the SQL, lock and schema with the reviewed manifest. It also runs before the backend build, the backend `prisma:deploy` script and the recovery drill. A missing or changed file stops that command. For a deliberately added migration, review the new SQL and schema, append its checksum and update the schema checksum as needed. Never rewrite an applied migration or refresh old checksums to silence a failure.
-- **Git candidate.** The handover check compares required paths with HEAD and reports pending product changes, including staged and untracked source. It is expected to fail here. Once a reviewed candidate exists, rerun it in that clean checkout. Do not use a working-tree build as evidence that the commit contains all files.
+- **Git candidate.** The handover check compares required paths with HEAD and reports pending product changes, including staged and untracked source. Rerun it in the clean candidate checkout. A working-tree build alone cannot establish which files the commit contains.
 - **Actual delivery copy.** Run `npm run check:migrations` again inside the extracted source before installation. In a backend-only copy use `node prisma/verify-migrations.mjs`. Missing guard files or commands are a failed check. A raw Git archive or a direct Prisma command can bypass npm checks. The manifest checks reviewed bytes. Verify the source revision separately.
 - **Acceptance.** Repeat the [clean installation and isolated regression checks](LOCAL_DEVELOPMENT.md) on that revision. Complete [phone, desktop and printer checks](PHASE44_ADMIN_NAVIGATION.md#manual-acceptance-pending) and [two-register reconciliation](PHASE43_BUSINESS_OPERATIONS.md#manual-checks-still-pending) before sign-off. These manual checks remain pending.

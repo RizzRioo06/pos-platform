@@ -9,6 +9,11 @@ The user will perform UI end-to-end and physical hardware checks to keep AI usag
 Record pass/fail, the product commit, device/browser, and a short reproduction for failures.
 Use fictional records in any screenshots or exported files.
 
+## Phase 47 release sign-off
+
+Use the [prioritized run sheet](PHASE47_RELEASE.md#manual-sign-off) to record
+the exact candidate, environment, device details and remaining manual results.
+
 ## Phase 44 and handover
 
 Run the [staff navigation checks](PHASE44_ADMIN_NAVIGATION.md#manual-acceptance-pending)

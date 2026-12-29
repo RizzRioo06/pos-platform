@@ -5,6 +5,7 @@
     "check:migrations": "node backend_pos/prisma/verify-migrations.mjs",
     "check:handover": "node scripts/check-handover.mjs",
     "test:handover": "node --test scripts/tests/handover.test.mjs",
+    "test:install": "node scripts/test-local-install.mjs",
     "audit:health": "node scripts/audit-health.mjs",
     "audit:product": "node scripts/audit-product.mjs",
     "build": "npm run build --prefix backend_pos && npm run build --prefix frontend_pos",

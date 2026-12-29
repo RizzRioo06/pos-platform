@@ -65,6 +65,16 @@ See `PHASE3_SHOP_PROFILE.md` for the API boundaries and remaining receipt/brandi
 
 ## Automated checks
 
+For a first-install rehearsal, run `npm run test:install` from a clean source
+copy with Node 22, local Docker and the `postgres:16-alpine` image available.
+It generates temporary private settings and runs the migration, first-admin
+and workflow checks inside an isolated network. It does not need the development
+or test database running. See the [release checklist](PHASE47_RELEASE.md).
+
+For the full regression suite, verify the generated test settings and local
+Docker context first. Use a separate Compose project and a free port 55433
+when checking a new candidate alongside another installation.
+
 ```sh
 docker compose -f compose.test.yml --env-file .env.test.local up -d --wait db
 npm run db:migrate:test

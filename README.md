@@ -8,13 +8,15 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
-Before packaging, follow the [source review checklist](docs/PHASE46_SOURCE_CHECKLIST.md).
-Run `npm run check:migrations` on the source copy and `npm run check:handover`
-on the proposed Git revision. Neither command changes the database or stages files.
+Start with [Phase 47 installation and release validation](docs/PHASE47_RELEASE.md).
+The reviewed source at `515d379` includes all 68 migrations. Run
+`npm run check:handover` on each Git candidate and `npm run check:migrations`
+on the extracted copy. Use `npm run test:install` for a disposable first login
+and workflow check. Manual acceptance is still pending.
 
-[Phase 46 verification](docs/PHASE46_STABILIZATION.md) records the automated checks
-and remaining release blockers. Review the candidate source and complete the
-manual device checks before distributing a package.
+[Phase 46 verification](docs/PHASE46_STABILIZATION.md) and the
+[source review checklist](docs/PHASE46_SOURCE_CHECKLIST.md) document the earlier
+packaging issue and the files required for handover.
 
 [Phase 45 handover](docs/PHASE45_HANDOVER.md) includes a first-login command for
 a new local development shop. It leaves existing staff accounts untouched.

@@ -1,6 +1,8 @@
 # Phase 46 · Local verification and release hold
 
-The working tree passed automated checks. Publishing a package remains on hold. These results apply to the local files tested on Node 26.12.1. Repeat the clean installation using the project's Node 22 CI runtime and the exact candidate revision before handover.
+This historical record covers the working tree based on `894419e` and Node 26.12.1.
+Commit `515d379` resolved the missing-source issue. See [Phase 47](PHASE47_RELEASE.md)
+for the Node 22 installation results and remaining manual checks.
 
 ## Verification record
 
@@ -15,11 +17,11 @@ The working tree passed automated checks. Publishing a package remains on hold. 
 
 The database checks used only test targets. The new local administrator command was checked against settings generated in memory. Its transaction and login were exercised on the dedicated test shop. The command was never run against a development or live shop.
 
-## Before packaging
+## Before packaging at the Phase 46 checkpoint
 
 Use the [17-migration checklist and companion file inventory](PHASE46_SOURCE_CHECKLIST.md)
 for this working tree. The local checksum check passed and all six packaging tests passed.
-The Git handover check correctly blocked the current commit.
+The Git handover check correctly blocked `894419e` at that point.
 
 1. **Review the source revision.** At verification, 17 of the 68 migration files in the working tree were missing from the current commit. Other runtime, test and handover files were also untracked. A Git archive of that commit would omit them. Review the required product files and include them in a candidate revision without changing applied migration bytes. Exclude private configuration, uploads, backups, generated binaries and the reference checkout. Preserve notices and license files.
 2. **Verify the exact candidate.** From a clean copy, repeat the [installation and first login](PHASE45_HANDOVER.md) and [isolated checks](LOCAL_DEVELOPMENT.md#automated-checks). Confirm the complete migration list, operational settings and login. Preserve a matching backup and prove that it restores in isolation. The synthetic restore covers database behavior only.
