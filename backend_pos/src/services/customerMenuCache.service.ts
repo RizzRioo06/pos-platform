@@ -103,7 +103,7 @@ export const getCustomerMenuCacheKey = (
   dayOfWeek?: string,
 ) =>
   [
-    `pos:${env.DEPLOYMENT_ID}:customer-menu:restaurant:${restaurantId}:branch:${branchId}:v2`,
+    `pos:${env.DEPLOYMENT_ID}:customer-menu:restaurant:${restaurantId}:branch:${branchId}:v5`,
     dayOfWeek ? `day:${dayOfWeek}` : null,
   ]
     .filter(Boolean)

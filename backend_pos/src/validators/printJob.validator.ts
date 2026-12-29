@@ -9,6 +9,8 @@ export const listPrintJobsQuerySchema = z.object({
 });
 
 export const claimPrintJobsSchema = z.object({
+  refundReceipts: z.boolean().optional(),
+  splitReceipts: z.boolean().optional(),
   printerId: z.string().trim().min(1).optional(),
   branchId: z.string().trim().min(1).optional(),
   androidDeviceId: z.string().trim().min(1),

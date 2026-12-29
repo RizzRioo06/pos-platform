@@ -466,6 +466,27 @@ dbTest(
   },
 );
 
+dbTest(
+  "identical settlement timestamps cannot merge different payments or unverified legacy orders",
+  async () => {
+    const tableId = (await table()).id;
+    const paid = { paymentStatus: "PAID", paidAt: new Date(fixtureTime) };
+    const first = await order(tableId, 1, { ...paid, paymentId: randomUUID() });
+    const second = await order(tableId, 1, { ...paid, paymentId: randomUUID() });
+    const ids = [first.id, second.id];
+    const preview = () => post("/kitchen-reprints/preview", { orderIds: ids });
+    assert.equal((await preview()).status, 409);
+    await prisma.order.updateMany({ where: { id: { in: ids } }, data: { paymentId: null } });
+    assert.equal((await preview()).status, 409);
+    assert.equal((await post("/kitchen-reprints/preview", { orderIds: [first.id] })).status, 200);
+    await prisma.order.updateMany({
+      where: { id: { in: ids } },
+      data: { paymentId: randomUUID() },
+    });
+    assert.equal((await preview()).status, 200);
+  },
+);
+
 dbTest("stale or tampered previews and missing confirmation never create jobs", async () => {
   const source = await order((await table()).id);
   const preview = await review([source.id]);

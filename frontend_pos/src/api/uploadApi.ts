@@ -1,3 +1,4 @@
+import { prepareImage, type ImagePurpose } from "../shared/imageUpload";
 import { api } from "./client";
 import type { ApiResponse } from "../types/api";
 
@@ -6,9 +7,9 @@ export interface UploadResponse {
   path?: string;
 }
 
-export const uploadImage = async (file: File) => {
+export const uploadImage = async (file: File, purpose: ImagePurpose = "item") => {
   const formData = new FormData();
-  formData.append("image", file);
+  formData.append("image", await prepareImage(file, purpose));
 
   const response = await api.post<ApiResponse<UploadResponse>>(
     "/api/v1/uploads/image",

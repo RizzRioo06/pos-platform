@@ -1,3 +1,4 @@
+import { LEGACY_BOX_FEE } from "../../../shared/legacyBoxFee";
 import { useOrderingShop } from "../usePublicShop";
 import { CustomerDraftReview } from "../components/CustomerDraftReview";
 import { Globe, Search, ShoppingCart } from "lucide-react";
@@ -27,16 +28,6 @@ import { getCustomerText } from "../customerI18n";
 import { invalidateCustomerMenuCache, loadCustomerMenu } from "../customerMenuStore";
 
 const TODAY_SPECIALS_CATEGORY_ID = "__today_specials__";
-const SPECIAL_MENU_CATEGORY_NAMES = new Set([
-  "daily special",
-  "daily specials",
-  "special menu",
-  "specials",
-]);
-
-const isSpecialMenuCategory = (name?: string | null) =>
-  SPECIAL_MENU_CATEGORY_NAMES.has((name ?? "").trim().toLowerCase());
-
 const buildMenuItemSearchText = (item: MenuItem, category?: Category) =>
   [
     item.nameEn,
@@ -119,7 +110,7 @@ export function CustomerMenuPage() {
       setDailySpecialIds(new Set(menuData.dailySpecialIds ?? []));
       setCategories(
         (menuData.categories ?? []).filter(
-          (item) => item.isActive !== false && !isSpecialMenuCategory(item.nameEn),
+          (item) => item.isActive !== false,
         ),
       );
       setMenuItems((menuData.items ?? []).filter((item) => item.isActive !== false));
@@ -262,7 +253,9 @@ export function CustomerMenuPage() {
               : getCustomerText(language, "takeaway")));
   const getDisplayPrice = (item: MenuItem) =>
     Number(item.price) +
-    (shouldApplyBoxFee(orderMode) && item.boxFeeEnabled ? Number(item.boxFee ?? 5) : 0);
+    (shouldApplyBoxFee(orderMode) && item.boxFeeEnabled
+      ? Number(item.boxFee ?? LEGACY_BOX_FEE)
+      : 0);
 
   return (
     <CustomerShell>
@@ -349,7 +342,18 @@ export function CustomerMenuPage() {
       </header>
       {tableId && table && !table.isActive && (
         <div className="mx-4 mt-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {getCustomerText(language, "unavailableTableHours", { table: table.name })}
+          {table.availabilitySource === "AUTO" && table.schedule?.opensAt
+            ? getCustomerText(language, "unavailableTableHours", {
+                table: table.name,
+                hours:
+                  table.schedule.opensAt +
+                  " – " +
+                  table.schedule.closesAt +
+                  " (" +
+                  table.schedule.timeZone +
+                  ")",
+              })
+            : getCustomerText(language, "tableClosedOrdering", { table: table.name })}
         </div>
       )}
 

@@ -5,6 +5,8 @@
  * Handles CRUD operations and table availability management.
  */
 
+import { getOrderingSettings } from "./orderingDefaults.service";
+import { lockShopOrders } from "./orderLock";
 import { prisma } from "../config/prisma";
 import { ApiError } from "../utils/errors";
 import {
@@ -12,7 +14,7 @@ import {
   type TableAvailabilityMode,
   withTableAvailability,
 } from "../utils/tableAvailability";
-import { logEntityDeleted } from "./auditLog.service";
+import { recordAuditEvent } from "./auditLog.service";
 
 const parseId = (value: string, fieldName: string): string => {
   if (!value || typeof value !== "string") {
@@ -52,8 +54,9 @@ export const getAllTables = async () => {
   const tables = await prisma.table.findMany({
     orderBy: { name: "asc" },
   });
+  const schedule = await getOrderingSettings();
   const now = new Date();
-  return tables.map((table) => withTableAvailability(table, now));
+  return tables.map((table) => withTableAvailability(table, schedule, now));
 };
 
 /**
@@ -70,18 +73,21 @@ export const getTableById = async (id: string) => {
     throw new ApiError(404, "Table not found");
   }
 
-  return withTableAvailability(table);
+  return withTableAvailability(table, await getOrderingSettings());
 };
 
 /**
  * Create a new table
  */
 export const createTable = async (data: {
+  deliveryLink?: boolean;
   name: string;
   isActive?: boolean;
   availabilityMode?: TableAvailabilityMode;
 }) => {
   const name = normalizeString(data.name, "Table name");
+  if (data.deliveryLink !== undefined && typeof data.deliveryLink !== "boolean")
+    throw new ApiError(400, "Choose a table or delivery link.");
 
   // Check for duplicate table name
   const existing = await prisma.table.findFirst({
@@ -99,11 +105,12 @@ export const createTable = async (data: {
   const table = await prisma.table.create({
     data: {
       name,
+      deliveryLink: data.deliveryLink ?? false,
       isActive: availabilityMode !== "MANUAL_CLOSED",
       availabilityMode,
     },
   });
-  return withTableAvailability(table);
+  return withTableAvailability(table, await getOrderingSettings());
 };
 
 /**
@@ -157,7 +164,7 @@ export const updateTable = async (
         availabilityMode,
       },
     });
-    return withTableAvailability(table);
+    return withTableAvailability(table, await getOrderingSettings());
   }
 
   if (data.isActive !== undefined || data.availabilityMode !== undefined) {
@@ -172,34 +179,38 @@ export const updateTable = async (
         availabilityMode,
       },
     });
-    return withTableAvailability(table);
+    return withTableAvailability(table, await getOrderingSettings());
   }
 
-  return withTableAvailability(existingTable);
+  return withTableAvailability(existingTable, await getOrderingSettings());
 };
 
 /**
  * Delete a table
  */
-export const deleteTable = async (id: string) => {
+export const deleteTable = async (id: string, actorId?: string) => {
   const tableId = parseId(id, "Table id");
 
-  const table = await prisma.table.findUnique({
-    where: { id: tableId },
+  return prisma.$transaction(async (tx) => {
+    // Deleting a table clears its foreign keys, changing checkout membership.
+    await lockShopOrders(tx);
+    const table = await tx.table.findUnique({ where: { id: tableId }, select: { id: true } });
+    if (!table) throw new ApiError(404, "Table not found");
+    const unpaid = await tx.order.findFirst({
+      where: { tableId, paymentStatus: "UNPAID", status: { not: "CANCELLED" } },
+      select: { splitBillId: true },
+    });
+    if (unpaid)
+      throw new ApiError(
+        409,
+        unpaid.splitBillId
+          ? "Finish or return the split payment and resolve the unpaid bill before deleting this table."
+          : "Settle or cancel unpaid orders before deleting this table.",
+      );
+    const deleted = await tx.table.delete({ where: { id: tableId } });
+    await recordAuditEvent(tx, actorId, tableId, { entityType: "Table", action: "DELETED" });
+    return deleted;
   });
-
-  if (!table) {
-    throw new ApiError(404, "Table not found");
-  }
-
-  const deleted = await prisma.table.delete({
-    where: { id: tableId },
-  });
-
-  // Log the deletion
-  await logEntityDeleted("Table", tableId, undefined, deleted);
-
-  return deleted;
 };
 
 /**
@@ -216,7 +227,8 @@ export const toggleTableStatus = async (id: string) => {
     throw new ApiError(404, "Table not found");
   }
 
-  const currentlyOpen = isTableOpen(table);
+  const schedule = await getOrderingSettings();
+  const currentlyOpen = isTableOpen(table, schedule);
   const availabilityMode = currentlyOpen ? "MANUAL_CLOSED" : "MANUAL_OPEN";
   const updated = await prisma.table.update({
     where: { id: tableId },
@@ -225,5 +237,5 @@ export const toggleTableStatus = async (id: string) => {
       availabilityMode,
     },
   });
-  return withTableAvailability(updated);
+  return withTableAvailability(updated, schedule);
 };

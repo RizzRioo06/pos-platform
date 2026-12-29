@@ -1,3 +1,4 @@
+import { CURRENCY_SYMBOL } from "../../../utils/format";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useLanguage } from "../../../contexts/LanguageContext";
@@ -7,7 +8,7 @@ import {
   removeItemFromDay,
   type DailySpecialResponse,
 } from "../../../api/dailySpecialApi";
-import { listMenu } from "../../../api/menuApi";
+import { listMenuAdmin } from "../../../api/menuApi";
 import type { MenuItem } from "../../../types/domain";
 import { getErrorMessage } from "../../../utils/errors";
 import { X, Loader, Plus } from "lucide-react";
@@ -39,16 +40,6 @@ const DAY_DISPLAY: Record<string, Record<string, string>> = {
   SUNDAY: { EN: "Sunday", MM: "တနင်္ဂနွေ", TH: "อาทิตย์" },
 };
 
-const DAILY_SPECIAL_CATEGORY_NAMES = new Set([
-  "daily special",
-  "daily specials",
-  "special menu",
-  "specials",
-]);
-
-const isDailySpecialCategory = (name?: string | null) =>
-  DAILY_SPECIAL_CATEGORY_NAMES.has((name ?? "").trim().toLowerCase());
-
 const getLocalizedMenuItemName = (
   item: Pick<MenuItem, "nameEn" | "nameMy" | "nameTh">,
   language: "EN" | "MM" | "TH",
@@ -70,12 +61,13 @@ export default function DailySpecialsPage() {
     const loadData = async () => {
       try {
         // Load active, available items from the category reserved for daily specials.
-        const items = await listMenu();
+        const items = await listMenuAdmin();
         const availableMenuItems = items.filter(
           (item) =>
             item.isActive &&
             item.isAvailable &&
-            isDailySpecialCategory(item.category?.nameEn)
+            item.category?.isActive !== false &&
+            item.category?.scheduledOnly === true
         );
         setMenuItems(availableMenuItems);
 
@@ -244,7 +236,7 @@ export default function DailySpecialsPage() {
                             : ""}
                         </p>
                         <p className="text-sm text-gray-600">
-                          ฿{Number(item.menuItem?.price || 0).toFixed(2)}
+                          {CURRENCY_SYMBOL}{Number(item.menuItem?.price || 0).toFixed(2)}
                         </p>
                       </div>
                       <button
@@ -290,7 +282,7 @@ export default function DailySpecialsPage() {
                       return (
                         <option key={item.id} value={item.id}>
                           {getLocalizedMenuItemName(item, language)}{" "}
-                          (฿{Number(item.price).toFixed(2)})
+                          ({CURRENCY_SYMBOL}{Number(item.price).toFixed(2)})
                         </option>
                       );
                     })}
@@ -333,7 +325,7 @@ export default function DailySpecialsPage() {
         {/* Info Box */}
         <div className="mt-8 p-4 bg-blue-50 border border-blue-200 rounded-lg">
           <p className="text-sm text-gray-700">
-            Add multiple items as daily specials for each day. Only items from the Daily Special or Special Menu category are available.
+            Add multiple items as daily specials for each day. Use Categories to mark a category for scheduled sales.
           </p>
         </div>
       </div>

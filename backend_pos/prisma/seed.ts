@@ -69,6 +69,7 @@ const seedCategories = async () => {
     },
     {
       nameEn: "Special Menu",
+      scheduledOnly: true,
       nameMy: "မီနူးအထူး",
       nameTh: "เมนูพิเศษ",
       description: "Weekly special menu",
@@ -695,6 +696,8 @@ const main = async () => {
   await seedAdmin();
   await seedWaiter();
 
+  // Normal setup provisions users only. Samples are always an explicit choice.
+  if (process.env.SEED_SAMPLE_CATALOG !== "true" && !SEED_DEMO_OPERATIONAL_DATA) return;
   await seedTables();
 
   await seedCategories();

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { JSDOM } from "jsdom";
 import ts from "typescript";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -226,6 +227,7 @@ function directPrinter(
   const printer = load(
     "../src/utils/printOrder.ts",
     (name) => {
+      if (name.endsWith("/legacyBoxFee")) return load("../src/shared/legacyBoxFee.ts", () => ({}));
       if (name.endsWith("/config/runtime")) return { deployment: { demoMode } };
       if (name.endsWith("api/settingsApi")) return { getReceiptProfile: async () => profile };
       if (name.endsWith("api/client")) return { API_BASE_URL: "https://api.example.test" };
@@ -402,6 +404,32 @@ test("browser receipt escapes profile content and uses only the deployment's upl
   assert.ok(!fixture.html().includes("<b>Bye</b>"));
 });
 
+test("browser print measures the slip after removing only failed logos", async () => {
+  const fixture = directPrinter("browser", "EN", "EN", {
+    ...printProfile,
+    logoUrl: "/uploads/images/store.png",
+  });
+  await fixture.printer.printPaymentReceipt({ orders: [directOrder], paymentMethod: "CASH" });
+  for (const width of [0, 96]) {
+    const dom = new JSDOM(fixture.html());
+    const { document } = dom.window;
+    try {
+      Object.defineProperty(document.querySelector("img"), "naturalWidth", { value: width });
+      const window = {};
+      vm.runInNewContext(document.querySelector("script").textContent, {
+        window,
+        document,
+        setTimeout() {},
+      });
+      window.onload();
+      assert.equal(document.images.length, width ? 1 : 0);
+      assert.ok(document.body.textContent.includes(printProfile.name));
+    } finally {
+      dom.window.close();
+    }
+  }
+});
+
 test("Unicode profile selects raster without changing English item names", async () => {
   const fixture = directPrinter("usb", "EN", "EN", { ...printProfile, name: "Maple ဆိုင်" });
   await fixture.printer.printPaymentReceipt({ orders: [directOrder], paymentMethod: "CASH" });
@@ -429,4 +457,42 @@ test("demo labels survive custom receipt messages through every direct transport
     assert.ok(output.includes("PAYMENTS ARE SIMULATED"), mode);
     assert.ok(output.includes("Custom message"), mode);
   }
+});
+
+test("receipt and delivery outputs subtract the saved discount once per line", async () => {
+  const order = {
+    ...directOrder,
+    grandTotal: 41.45,
+    items: [{ ...directOrder.items[0], quantity: 2, discountAmount: "2.55", lineTotal: 41.45 }],
+  };
+  for (const mode of ["browser", "usb", "medium_app"]) {
+    for (const delivery of [true, false]) {
+      const fixture = directPrinter(mode, "EN");
+      if (delivery) await fixture.printer.printDeliverySlip([order]);
+      else await fixture.printer.printPaymentReceipt({ orders: [order], paymentMethod: "CASH" });
+      const output =
+        mode === "browser" ? fixture.html() : fixture.calls.map((c) => c.value).join("\n");
+      assert.equal(output.match(/Discount/g)?.length, 1, mode);
+      assert.match(output, /-2\.55/);
+      assert.match(output, /41\.45/);
+    }
+  }
+});
+
+test("combined split receipt shows each method and rejects a missing share", async () => {
+  const fixture = directPrinter("browser", "EN");
+  const input = {
+    orders: [{ ...directOrder, grandTotal: 22 }],
+    paymentMethod: "SPLIT",
+    splitTenders: [
+      { method: "CASH", amount: 1000, received: 2000 },
+      { method: "CARD", amount: 1200, received: 1200, online: true },
+    ],
+  };
+  await fixture.printer.printPaymentReceipt(input);
+  for (const label of ["Split payment", "1. Cash", "2. Card (Sandbox)", ">32<"])
+    assert.ok(fixture.html().includes(label), label);
+  await assert.rejects(
+    fixture.printer.printPaymentReceipt({ ...input, splitTenders: input.splitTenders.slice(0, 1) }),
+  );
 });

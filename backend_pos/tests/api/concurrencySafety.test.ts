@@ -173,46 +173,82 @@ databaseTest("two workers simultaneously claim one print job: one success only",
   }
 });
 
-databaseTest("a second worker cannot acknowledge a valid lease owned by another worker", async () => {
-  assertSafeTestDatabase();
-  await clearConcurrencyFixtures();
-  const token = await createAdminToken();
-  const order = await createOrderRecord();
-  const job = await prisma.printJob.create({
-    data: {
-      orderId: order.id,
-      printerId: "concurrency-test-kitchen",
-      branchId: env.PRINT_BRANCH_ID,
-      printType: "KITCHEN",
-      payload: { orderId: order.id },
-      status: "DISPATCHED",
-      idempotencyKey: `concurrency-test-print-${order.id}`,
-      queuedAt: new Date(),
-      dispatchedAt: new Date(),
-      claimedBy: "device-a",
-      claimedAt: new Date(),
-      leaseExpiresAt: new Date(Date.now() + 120_000),
-      androidDeviceId: "device-a",
-    },
-  });
-  const server = await startTestServer();
-
-  try {
-    const response = await patchJson(
-      `${server.baseUrl}/api/v1/print-jobs/${job.id}/ack`,
-      {
-        printerId: "concurrency-test-kitchen",
-        androidDeviceId: "device-b",
-        status: "PRINTED",
-      },
-      token,
-    );
-    assert.equal(response.status, 409);
-  } finally {
-    await server.close();
+databaseTest(
+  "a second worker cannot acknowledge a valid lease owned by another worker",
+  async () => {
+    assertSafeTestDatabase();
     await clearConcurrencyFixtures();
-  }
-});
+    const token = await createAdminToken();
+    const order = await createOrderRecord();
+    const job = await prisma.printJob.create({
+      data: {
+        orderId: order.id,
+        printerId: "concurrency-test-kitchen",
+        branchId: env.PRINT_BRANCH_ID,
+        printType: "KITCHEN",
+        payload: { orderId: order.id },
+        status: "DISPATCHED",
+        idempotencyKey: `concurrency-test-print-${order.id}`,
+        queuedAt: new Date(),
+        dispatchedAt: new Date(),
+        claimedBy: "device-a",
+        claimedAt: new Date(),
+        leaseExpiresAt: new Date(Date.now() + 120_000),
+        androidDeviceId: "device-a",
+      },
+    });
+    const server = await startTestServer();
+
+    try {
+      const poll = async (device: string) => {
+        const result = await fetch(
+          server.baseUrl +
+            "/api/v1/print-jobs?printerId=concurrency-test-kitchen" +
+            (device ? "&androidDeviceId=" + device : ""),
+          {
+            headers: { Authorization: "Bearer " + token },
+          },
+        );
+        assert.equal(result.status, 200);
+        return (await result.json()).data.map((j: { id: string }) => j.id);
+      };
+      assert.deepEqual(await poll("device-b"), []);
+      assert.deepEqual(await poll(""), []);
+      assert.deepEqual(await poll("device-a"), [job.id]);
+      // The printer may have written paper already. Expiration alone must
+      // never transfer a dispatched ticket to a different device.
+      await prisma.printJob.update({
+        where: { id: job.id },
+        data: { leaseExpiresAt: new Date(0) },
+      });
+      assert.deepEqual(await poll("device-b"), []);
+      assert.deepEqual(await poll("device-a"), [job.id]);
+      await prisma.printJob.update({
+        where: { id: job.id },
+        data: { status: "RETRYING", leaseExpiresAt: new Date(Date.now() + 120000) },
+      });
+      assert.deepEqual(await poll("device-b"), []);
+      assert.equal(
+        (await prisma.printJob.findUniqueOrThrow({ where: { id: job.id } })).claimedBy,
+        "device-a",
+      );
+      assert.deepEqual(await poll("device-a"), [job.id]);
+      const response = await patchJson(
+        `${server.baseUrl}/api/v1/print-jobs/${job.id}/ack`,
+        {
+          printerId: "concurrency-test-kitchen",
+          androidDeviceId: "device-b",
+          status: "PRINTED",
+        },
+        token,
+      );
+      assert.equal(response.status, 409);
+    } finally {
+      await server.close();
+      await clearConcurrencyFixtures();
+    }
+  },
+);
 
 databaseTest("an expired print-job lease can be reclaimed by another worker", async () => {
   assertSafeTestDatabase();

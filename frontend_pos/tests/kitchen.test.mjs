@@ -50,6 +50,7 @@ const load = (file, dependencies = {}) => {
   return exports;
 };
 const display = load("kitchenDisplay.ts");
+const kitchenSound = load("kitchenSound.ts");
 const sample = () => ({
   id: "ticket-1",
   orderId: "order-1",
@@ -86,6 +87,7 @@ const act = (fn) =>
 async function mountPage(state, update = async () => {}, onRefresh = async () => {}) {
   const { KitchenPage } = load("KitchenPage.tsx", {
     "./kitchenDisplay": display,
+    "./kitchenSound": kitchenSound,
     "./useKitchenBoard": { useKitchenBoard: () => ({ ...state, refresh: onRefresh }) },
     "../../api/kitchenApi": { updateKitchenTicket: update },
   });
@@ -307,4 +309,16 @@ test("reconnect reloads before enabling actions and late responses cannot overwr
     host.remove();
   }
   assert.equal(destroyed, true);
+});
+
+test("kitchen notifications and reprints skip retail, cancelled and suppressed work", () => {
+  const { hasKitchenWork } = load("../admin/lib/kitchenRouting.ts");
+  const goods = { menuItemId: "watch", sendToKitchen: false };
+  const dish = { menuItemId: "dish", sendToKitchen: true };
+  assert.equal(hasKitchenWork({ items: [goods] }), false);
+  assert.equal(hasKitchenWork({ items: [dish, goods] }), true);
+  assert.equal(hasKitchenWork({ items: [dish], automaticKitchen: false }), false);
+  assert.equal(hasKitchenWork({ items: [{ ...dish, status: "CANCELLED" }, goods] }), false);
+  assert.equal(hasKitchenWork({ items: [{ manualPrintToKitchen: true }] }), true);
+  assert.equal(hasKitchenWork({ items: [dish], status: "CANCELLED" }), false);
 });

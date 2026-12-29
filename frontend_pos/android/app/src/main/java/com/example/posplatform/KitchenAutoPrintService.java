@@ -392,6 +392,8 @@ public class KitchenAutoPrintService extends Service {
         requestBody.put("printerId", printerId);
         requestBody.put("androidDeviceId", androidDeviceId);
         requestBody.put("limit", limit);
+        requestBody.put("refundReceipts", true);
+        requestBody.put("splitReceipts", true);
         byte[] bytes = requestBody.toString().getBytes(StandardCharsets.UTF_8);
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setRequestMethod("POST");
@@ -471,6 +473,12 @@ public class KitchenAutoPrintService extends Service {
 
         int responseCode = connection.getResponseCode();
         connection.disconnect();
+        if (responseCode == 410 && "RECEIPT".equals(job.optString("printType"))) {
+            // The admin closed an expired claim or the provider reversed the refund.
+            // Drop late acknowledgements but never start a physical print.
+            if ("PRINTING".equals(status)) throw new IllegalArgumentException("Receipt closed before printing.");
+            return;
+        }
         if (responseCode < 200 || responseCode >= 300) {
             throw new Exception("Print job acknowledgement failed with HTTP " + responseCode);
         }

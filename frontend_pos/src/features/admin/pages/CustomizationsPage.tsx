@@ -1,15 +1,7 @@
-import {
-  Edit,
-  Eye,
-  EyeOff,
-  GripVertical,
-  Plus,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from "lucide-react";
+import { useAuthStore } from "../../../stores/authStore";
+import { Edit, Eye, EyeOff, GripVertical, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
   assignAddOnsToMenuItem,
@@ -19,7 +11,7 @@ import {
   listAddOns,
   updateAddOn,
 } from "../../../api/addonApi";
-import { listMenu, updateMenu } from "../../../api/menuApi";
+import { listMenu, listMenuAdmin, updateMenu } from "../../../api/menuApi";
 import {
   assignModifierGroupsToMenuItem,
   createModifierGroup,
@@ -42,7 +34,7 @@ import type {
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
 import { EmptyState } from "../../../shared/ui/EmptyState";
 import { Skeleton } from "../../../shared/ui/Skeleton";
-import { formatCurrency } from "../../../utils/format";
+import { CURRENCY_CODE, formatCurrency } from "../../../utils/format";
 import { getErrorMessage } from "../../../utils/errors";
 import { useLanguage } from "../../../contexts/LanguageContext";
 
@@ -104,6 +96,11 @@ const getLocalizedName = (
 };
 
 export function CustomizationsPage() {
+  const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
+  return <CustomizationsView key={String(isAdmin)} isAdmin={isAdmin} />;
+}
+
+function CustomizationsView({ isAdmin }: { isAdmin: boolean }) {
   const { language } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabKey>("addons");
   const [loading, setLoading] = useState(true);
@@ -149,13 +146,13 @@ export function CustomizationsPage() {
     [menuItems, selectedMenuId],
   );
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [addOnData, modifierData, menuData] = await Promise.all([
         listAddOns(),
         listModifierGroups(true),
-        listMenu(),
+        isAdmin ? listMenuAdmin() : listMenu(),
       ]);
       setAddOns(addOnData ?? []);
       setModifierGroups(modifierData ?? []);
@@ -166,11 +163,11 @@ export function CustomizationsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isAdmin]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+  }, [loadData]);
 
   useEffect(() => {
     const loadAssignments = async () => {
@@ -309,9 +306,7 @@ export function CustomizationsPage() {
         const updated = await updateModifierGroup(editingGroup.id, payload);
         setModifierGroups((prev) =>
           prev.map((group) =>
-            group.id === updated.id
-              ? { ...updated, options: group.options ?? [] }
-              : group,
+            group.id === updated.id ? { ...updated, options: group.options ?? [] } : group,
           ),
         );
         toast.success("Modifier group updated");
@@ -330,12 +325,8 @@ export function CustomizationsPage() {
     if (!deleteGroupTarget) return;
     try {
       await deleteModifierGroup(deleteGroupTarget.id);
-      setModifierGroups((prev) =>
-        prev.filter((group) => group.id !== deleteGroupTarget.id),
-      );
-      setSelectedModifierGroupIds((prev) =>
-        prev.filter((id) => id !== deleteGroupTarget.id),
-      );
+      setModifierGroups((prev) => prev.filter((group) => group.id !== deleteGroupTarget.id));
+      setSelectedModifierGroupIds((prev) => prev.filter((id) => id !== deleteGroupTarget.id));
       toast.success("Modifier group deleted");
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to delete modifier group"));
@@ -406,9 +397,7 @@ export function CustomizationsPage() {
           return {
             ...group,
             options: editingOption
-              ? existingOptions.map((option) =>
-                  option.id === saved.id ? saved : option,
-                )
+              ? existingOptions.map((option) => (option.id === saved.id ? saved : option))
               : [...existingOptions, saved],
           };
         }),
@@ -427,9 +416,7 @@ export function CustomizationsPage() {
       setModifierGroups((prev) =>
         prev.map((group) => ({
           ...group,
-          options: (group.options ?? []).filter(
-            (option) => option.id !== deleteOptionTarget.id,
-          ),
+          options: (group.options ?? []).filter((option) => option.id !== deleteOptionTarget.id),
         })),
       );
       toast.success("Option deleted");
@@ -450,9 +437,7 @@ export function CustomizationsPage() {
           if (group.id !== groupId) return group;
           return {
             ...group,
-            options: (group.options ?? []).map((item) =>
-              item.id === updated.id ? updated : item,
-            ),
+            options: (group.options ?? []).map((item) => (item.id === updated.id ? updated : item)),
           };
         }),
       );
@@ -462,11 +447,7 @@ export function CustomizationsPage() {
     }
   };
 
-  const reorderOptions = (
-    options: ModifierOption[],
-    sourceId: string,
-    targetId: string,
-  ) => {
+  const reorderOptions = (options: ModifierOption[], sourceId: string, targetId: string) => {
     const nextOptions = [...options];
     const sourceIndex = nextOptions.findIndex((option) => option.id === sourceId);
     const targetIndex = nextOptions.findIndex((option) => option.id === targetId);
@@ -484,16 +465,12 @@ export function CustomizationsPage() {
     const previousGroups = modifierGroups;
 
     setModifierGroups((current) =>
-      current.map((group) =>
-        group.id === groupId ? { ...group, options: nextOptions } : group,
-      ),
+      current.map((group) => (group.id === groupId ? { ...group, options: nextOptions } : group)),
     );
 
     try {
       await Promise.all(
-        nextOptions.map((option, index) =>
-          updateModifierOption(option.id, { orderIndex: index }),
-        ),
+        nextOptions.map((option, index) => updateModifierOption(option.id, { orderIndex: index })),
       );
       toast.success("Option order updated");
     } catch (error) {
@@ -522,11 +499,13 @@ export function CustomizationsPage() {
   };
 
   const getAssignmentConfig = (modifierGroupId: string): AssignmentConfigFormValues => {
-    return modifierAssignmentConfigs[modifierGroupId] ?? {
-      minSelection: 0,
-      maxSelection: 1,
-      defaultModifierOptionId: null,
-    };
+    return (
+      modifierAssignmentConfigs[modifierGroupId] ?? {
+        minSelection: 0,
+        maxSelection: 1,
+        defaultModifierOptionId: null,
+      }
+    );
   };
 
   const updateAssignmentConfig = (
@@ -631,7 +610,7 @@ export function CustomizationsPage() {
         );
       }
 
-      const refreshedMenu = await listMenu();
+      const refreshedMenu = await listMenuAdmin();
       setMenuItems(refreshedMenu ?? []);
       toast.success("Menu customizations assigned");
     } catch (error) {
@@ -653,7 +632,7 @@ export function CustomizationsPage() {
         <div>
           <h2>Customizations</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage add-ons, modifier choices, and menu item assignments
+            {isAdmin ? "Manage" : "View"} add-ons, modifier choices, and item assignments
           </p>
         </div>
       </div>
@@ -686,19 +665,21 @@ export function CustomizationsPage() {
             <section className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3>Add-ons</h3>
-                <button
-                  type="button"
-                  onClick={openAddOnCreate}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Add-on
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={openAddOnCreate}
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Add-on
+                  </button>
+                )}
               </div>
               {addOns.length === 0 ? (
                 <EmptyState
                   title="No add-ons"
-                  description="Create optional extras like pearl, egg, or extra milk."
+                  description={isAdmin ? "Create optional extras for your items." : undefined}
                 />
               ) : (
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -714,22 +695,24 @@ export function CustomizationsPage() {
                             {formatCurrency(Number(addOn.price))}
                           </p>
                         </div>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openAddOnEdit(addOn)}
-                            className="rounded-lg bg-primary/10 p-2 text-primary hover:bg-primary/20"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteAddOnTarget(addOn)}
-                            className="rounded-lg bg-destructive/10 p-2 text-destructive hover:bg-destructive/20"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
+                        {isAdmin && (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openAddOnEdit(addOn)}
+                              className="rounded-lg bg-primary/10 p-2 text-primary hover:bg-primary/20"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteAddOnTarget(addOn)}
+                              className="rounded-lg bg-destructive/10 p-2 text-destructive hover:bg-destructive/20"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -742,19 +725,21 @@ export function CustomizationsPage() {
             <section className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3>Modifier Groups</h3>
-                <button
-                  type="button"
-                  onClick={openGroupCreate}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Group
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={openGroupCreate}
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Group
+                  </button>
+                )}
               </div>
               {modifierGroups.length === 0 ? (
                 <EmptyState
                   title="No modifier groups"
-                  description="Create groups like sugar level, ice level, size, or spice level."
+                  description={isAdmin ? "Create groups of choices for your items." : undefined}
                 />
               ) : (
                 <div className="grid gap-4 xl:grid-cols-2">
@@ -774,38 +759,40 @@ export function CustomizationsPage() {
                             {[group.nameTh, group.nameMy].filter(Boolean).join(" / ")}
                           </p>
                         </div>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => toggleGroupActive(group)}
-                            className={`rounded-lg p-2 ${
-                              group.isActive === false
-                                ? "bg-warning/10 text-warning hover:bg-warning/20"
-                                : "bg-success/10 text-success hover:bg-success/20"
-                            }`}
-                            title={group.isActive === false ? "Enable group" : "Disable group"}
-                          >
-                            {group.isActive === false ? (
-                              <Eye className="h-4 w-4" />
-                            ) : (
-                              <EyeOff className="h-4 w-4" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openGroupEdit(group)}
-                            className="rounded-lg bg-primary/10 p-2 text-primary hover:bg-primary/20"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteGroupTarget(group)}
-                            className="rounded-lg bg-destructive/10 p-2 text-destructive hover:bg-destructive/20"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
+                        {isAdmin && (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => toggleGroupActive(group)}
+                              className={`rounded-lg p-2 ${
+                                group.isActive === false
+                                  ? "bg-warning/10 text-warning hover:bg-warning/20"
+                                  : "bg-success/10 text-success hover:bg-success/20"
+                              }`}
+                              title={group.isActive === false ? "Enable group" : "Disable group"}
+                            >
+                              {group.isActive === false ? (
+                                <Eye className="h-4 w-4" />
+                              ) : (
+                                <EyeOff className="h-4 w-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openGroupEdit(group)}
+                              className="rounded-lg bg-primary/10 p-2 text-primary hover:bg-primary/20"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteGroupTarget(group)}
+                              className="rounded-lg bg-destructive/10 p-2 text-destructive hover:bg-destructive/20"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="mt-4 space-y-2">
@@ -814,7 +801,7 @@ export function CustomizationsPage() {
                             key={option.id}
                             onDragOver={(event) => event.preventDefault()}
                             onDrop={() => {
-                              if (draggingOptionId) {
+                              if (isAdmin && draggingOptionId) {
                                 handleOptionDrop(group.id, draggingOptionId, option.id);
                               }
                             }}
@@ -825,16 +812,18 @@ export function CustomizationsPage() {
                             } ${draggingOptionId === option.id ? "opacity-50" : ""}`}
                           >
                             <div className="flex min-w-0 items-center gap-3">
-                              <button
-                                type="button"
-                                draggable
-                                onDragStart={() => setDraggingOptionId(option.id)}
-                                onDragEnd={() => setDraggingOptionId(null)}
-                                className="rounded p-1 text-muted-foreground transition hover:bg-muted-foreground/10 hover:text-foreground active:cursor-grabbing"
-                                aria-label={`Reorder ${getLocalizedName(option, language)}`}
-                              >
-                                <GripVertical className="h-4 w-4" />
-                              </button>
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  draggable
+                                  onDragStart={() => setDraggingOptionId(option.id)}
+                                  onDragEnd={() => setDraggingOptionId(null)}
+                                  className="rounded p-1 text-muted-foreground transition hover:bg-muted-foreground/10 hover:text-foreground active:cursor-grabbing"
+                                  aria-label={`Reorder ${getLocalizedName(option, language)}`}
+                                >
+                                  <GripVertical className="h-4 w-4" />
+                                </button>
+                              )}
                               <div className="min-w-0">
                                 <p className="text-sm font-medium">
                                   {getLocalizedName(option, language)}
@@ -847,48 +836,54 @@ export function CustomizationsPage() {
                                 </p>
                               </div>
                             </div>
-                            <div className="flex gap-1">
-                              <button
-                                type="button"
-                                onClick={() => toggleOptionActive(group.id, option)}
-                                className={`rounded p-1 ${
-                                  option.isActive === false
-                                    ? "text-warning hover:bg-warning/20"
-                                    : "text-success hover:bg-success/20"
-                                }`}
-                                title={option.isActive === false ? "Enable option" : "Disable option"}
-                              >
-                                {option.isActive === false ? (
-                                  <Eye className="h-3.5 w-3.5" />
-                                ) : (
-                                  <EyeOff className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openOptionEdit(group, option)}
-                                className="rounded p-1 text-primary hover:bg-primary/20"
-                              >
-                                <Edit className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteOptionTarget(option)}
-                                className="rounded p-1 text-destructive hover:bg-destructive/20"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                            {isAdmin && (
+                              <div className="flex gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleOptionActive(group.id, option)}
+                                  className={`rounded p-1 ${
+                                    option.isActive === false
+                                      ? "text-warning hover:bg-warning/20"
+                                      : "text-success hover:bg-success/20"
+                                  }`}
+                                  title={
+                                    option.isActive === false ? "Enable option" : "Disable option"
+                                  }
+                                >
+                                  {option.isActive === false ? (
+                                    <Eye className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <EyeOff className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openOptionEdit(group, option)}
+                                  className="rounded p-1 text-primary hover:bg-primary/20"
+                                >
+                                  <Edit className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteOptionTarget(option)}
+                                  className="rounded p-1 text-destructive hover:bg-destructive/20"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         ))}
-                        <button
-                          type="button"
-                          onClick={() => openOptionCreate(group)}
-                          className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/80"
-                        >
-                          <Plus className="h-4 w-4" />
-                          Add Option
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => openOptionCreate(group)}
+                            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/80"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Add Option
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -918,9 +913,11 @@ export function CustomizationsPage() {
                       <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
                       <span>{getLocalizedName(selectedMenuItem, language)}</span>
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Add-ons and modifiers will be enabled automatically when assigned.
-                    </p>
+                    {isAdmin && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Add-ons and modifiers will be enabled automatically when assigned.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -929,7 +926,7 @@ export function CustomizationsPage() {
                 {assignmentLoading ? (
                   <Skeleton className="h-48" />
                 ) : (
-                  <div className="grid gap-6 lg:grid-cols-2">
+                  <fieldset disabled={!isAdmin} className="grid min-w-0 gap-6 lg:grid-cols-2">
                     <div>
                       <h4>Assign Add-ons</h4>
                       <div className="mt-3 space-y-2">
@@ -939,7 +936,9 @@ export function CustomizationsPage() {
                             className="flex items-center justify-between rounded-lg border border-border p-3 text-sm"
                           >
                             <span>
-                              <span className="block font-medium">{getLocalizedName(addOn, language)}</span>
+                              <span className="block font-medium">
+                                {getLocalizedName(addOn, language)}
+                              </span>
                               <span className="text-xs text-muted-foreground">
                                 {formatCurrency(Number(addOn.price))}
                               </span>
@@ -959,10 +958,15 @@ export function CustomizationsPage() {
                       <h4>Assign Modifier Groups</h4>
                       <div className="mt-3 space-y-2">
                         {modifierGroups.map((group) => (
-                          <div key={group.id} className="rounded-lg border border-border p-3 text-sm">
+                          <div
+                            key={group.id}
+                            className="rounded-lg border border-border p-3 text-sm"
+                          >
                             <label className="flex items-center justify-between">
                               <span>
-                                <span className="block font-medium">{getLocalizedName(group, language)}</span>
+                                <span className="block font-medium">
+                                  {getLocalizedName(group, language)}
+                                </span>
                                 <span className="text-xs text-muted-foreground">
                                   {(group.options ?? []).length} options
                                 </span>
@@ -1009,7 +1013,9 @@ export function CustomizationsPage() {
                                 <label className="text-xs text-muted-foreground">
                                   Default Option
                                   <select
-                                    value={getAssignmentConfig(group.id).defaultModifierOptionId ?? ""}
+                                    value={
+                                      getAssignmentConfig(group.id).defaultModifierOptionId ?? ""
+                                    }
                                     onChange={(event) =>
                                       updateAssignmentConfig(group.id, {
                                         defaultModifierOptionId: event.target.value || null,
@@ -1033,17 +1039,19 @@ export function CustomizationsPage() {
                         ))}
                       </div>
                     </div>
-                    <div className="lg:col-span-2">
-                      <button
-                        type="button"
-                        disabled={!selectedMenuItem || assignmentLoading}
-                        onClick={saveAssignments}
-                        className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-60"
-                      >
-                        Save Assignments
-                      </button>
-                    </div>
-                  </div>
+                    {isAdmin && (
+                      <div className="lg:col-span-2">
+                        <button
+                          type="button"
+                          disabled={!selectedMenuItem || assignmentLoading}
+                          onClick={saveAssignments}
+                          className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-60"
+                        >
+                          Save Assignments
+                        </button>
+                      </div>
+                    )}
+                  </fieldset>
                 )}
               </div>
             </section>
@@ -1057,18 +1065,13 @@ export function CustomizationsPage() {
           onCancel={() => setShowAddOnForm(false)}
           onSave={saveAddOn}
         >
-          <NameFields
-            values={addOnForm}
-            setValues={setAddOnForm}
-          />
+          <NameFields values={addOnForm} setValues={setAddOnForm} />
           <div>
-            <label className="text-sm">Price (THB)</label>
+            <label className="text-sm">Price ({CURRENCY_CODE})</label>
             <input
               type="number"
               value={addOnForm.price}
-              onChange={(event) =>
-                setAddOnForm((prev) => ({ ...prev, price: event.target.value }))
-              }
+              onChange={(event) => setAddOnForm((prev) => ({ ...prev, price: event.target.value }))}
               className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
             />
           </div>
@@ -1093,7 +1096,7 @@ export function CustomizationsPage() {
         >
           <NameFields values={optionForm} setValues={setOptionForm} />
           <div>
-            <label className="text-sm">Extra Price (THB)</label>
+            <label className="text-sm">Extra Price ({CURRENCY_CODE})</label>
             <input
               type="number"
               value={optionForm.extraPrice}
@@ -1194,9 +1197,7 @@ function NameFields<T extends { nameEn: string; nameMy: string; nameTh: string }
         <label className="text-sm">Name (English)</label>
         <input
           value={values.nameEn}
-          onChange={(event) =>
-            setValues((prev) => ({ ...prev, nameEn: event.target.value }))
-          }
+          onChange={(event) => setValues((prev) => ({ ...prev, nameEn: event.target.value }))}
           className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
         />
       </div>
@@ -1204,9 +1205,7 @@ function NameFields<T extends { nameEn: string; nameMy: string; nameTh: string }
         <label className="text-sm">Name (Thai)</label>
         <input
           value={values.nameTh}
-          onChange={(event) =>
-            setValues((prev) => ({ ...prev, nameTh: event.target.value }))
-          }
+          onChange={(event) => setValues((prev) => ({ ...prev, nameTh: event.target.value }))}
           className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
         />
       </div>
@@ -1214,9 +1213,7 @@ function NameFields<T extends { nameEn: string; nameMy: string; nameTh: string }
         <label className="text-sm">Name (Burmese)</label>
         <input
           value={values.nameMy}
-          onChange={(event) =>
-            setValues((prev) => ({ ...prev, nameMy: event.target.value }))
-          }
+          onChange={(event) => setValues((prev) => ({ ...prev, nameMy: event.target.value }))}
           className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
         />
       </div>

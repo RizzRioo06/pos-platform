@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useBrandIdentity } from "../../shared/useBrandIdentity";
+import { presentationOf } from "../../shared/presentation";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { shopLogoUrl } from "../../shared/shopProfile";
 import {
   getPublicShop,
@@ -35,6 +37,9 @@ export async function loadPublicShop(shop: PublicShop, signal: AbortSignal): Pro
   const address = text("address");
   return {
     ...shop,
+    // Older catalogue APIs predate presets and serve restaurant menus.
+    ...presentationOf({ ...data, storefrontPreset: data.storefrontPreset ?? "FOOD" }),
+    heroImageUrl: shopLogoUrl(data.heroImageUrl, shop.apiUrl),
     name: data.name.trim(),
     logoUrl: shopLogoUrl(data.logoUrl, shop.apiUrl),
     address,
@@ -75,6 +80,9 @@ function useProfiles(shops: PublicShop[]) {
 export const usePublicShops = () => useProfiles(PUBLIC_SHOPS);
 export function usePublicShop(shop = getPublicShop(null)) {
   const shops = useMemo(() => [shop], [shop]);
-  return useProfiles(shops)[0]!;
+  const profile = useProfiles(shops)[0]!;
+  useBrandIdentity(profile);
+  return profile;
 }
-export const useOrderingShop = () => usePublicShop(ORDERING_SHOP);
+export const OrderingShopContext = createContext(ORDERING_SHOP);
+export const useOrderingShop = () => useContext(OrderingShopContext);

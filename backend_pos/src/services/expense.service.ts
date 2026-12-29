@@ -1,40 +1,20 @@
+import { lockIngredient } from "./ingredientLock";
+import { inventoryId, positiveNumber, requiredText } from "../validators/inventoryFields";
+import { shopDayBounds } from "./shopDayBounds";
+import {
+  queryDateLabel,
+  shopDateLabel,
+  shiftDateLabel,
+  type dateRange,
+} from "../utils/shopCalendar";
 import { prisma } from "../config/prisma";
 import type { Prisma } from "@prisma/client";
 import { ApiError } from "../utils/errors";
 
-const parseId = (value: string, fieldName: string): number => {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new ApiError(400, `${fieldName} is invalid`);
-  }
-  return id;
-};
-
-const parseNumber = (value: unknown, fieldName: string): number => {
-  const num = typeof value === "string" ? Number(value) : Number(value);
-  if (!Number.isFinite(num)) {
-    throw new ApiError(400, `${fieldName} is invalid`);
-  }
-  return num;
-};
-
-const ensurePositive = (value: number, fieldName: string): number => {
-  if (value <= 0) {
-    throw new ApiError(400, `${fieldName} must be > 0`);
-  }
-  return value;
-};
-
-const normalizeString = (value: unknown, fieldName: string): string => {
-  const text = typeof value === "string" ? value.trim() : "";
-  if (!text) {
-    throw new ApiError(400, `${fieldName} is required`);
-  }
-  return text;
-};
-
 const parseDate = (value: unknown, fieldName: string): Date => {
-  const date = value instanceof Date ? value : new Date(String(value));
+  if (typeof value === "string") queryDateLabel(value, fieldName);
+  else if (!(value instanceof Date)) throw new ApiError(400, fieldName + " is invalid");
+  const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
     throw new ApiError(400, `${fieldName} is invalid`);
   }
@@ -65,23 +45,48 @@ const parseExpenseType = (value: unknown): "INVENTORY" | "OTHER" | undefined => 
   throw new ApiError(400, "Expense type is invalid");
 };
 
+// Manual entries store an accounting day at UTC midnight. Restocks store
+// the real purchase instant. Keep both conventions across lists and reports.
+export function expenseDay(row: { type: string; expense_date: Date }) {
+  return row.type === "INVENTORY"
+    ? shopDateLabel(row.expense_date)
+    : row.expense_date.toISOString().slice(0, 10);
+}
+
+export async function expenseDateFilter(
+  range: ReturnType<typeof dateRange>,
+  db: Prisma.TransactionClient = prisma,
+): Promise<Prisma.ExpenseWhereInput> {
+  const manual = {
+    gte: new Date(range.startDateLabel),
+    lt: new Date(shiftDateLabel(range.endDateLabel, 1)),
+  };
+  return {
+    OR: [
+      { type: "OTHER", expense_date: manual },
+      { type: "INVENTORY", expense_date: await shopDayBounds(range, db) },
+    ],
+  };
+}
+
+async function inventoryDate(value: unknown) {
+  const instant = parseDate(value, "expense_date");
+  if (typeof value !== "string" || value.length !== 10) return instant;
+  return (await shopDayBounds({ startDateLabel: value, endDateLabel: value })).gte;
+}
+
 export const getExpenses = async (filters?: { type?: unknown; date?: unknown }) => {
   const type = parseExpenseType(filters?.type);
-  let range: { gte: Date; lt: Date } | undefined;
-
+  let range: Prisma.ExpenseWhereInput | undefined;
   if (filters?.date !== undefined) {
-    const date = parseDate(filters.date, "expense_date");
-    const start = new Date(date);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
-    range = { gte: start, lt: end };
+    const label = queryDateLabel(String(filters.date), "expense_date");
+    range = await expenseDateFilter({ startDateLabel: label, endDateLabel: label });
   }
 
-  return prisma.expense.findMany({
+  const rows = await prisma.expense.findMany({
     where: {
       ...(type ? { type } : {}),
-      ...(range ? { expense_date: range } : {}),
+      ...range,
     },
     include: {
       ingredient: {
@@ -93,33 +98,10 @@ export const getExpenses = async (filters?: { type?: unknown; date?: unknown }) 
     },
     orderBy: { expense_date: "desc" },
   });
+  return rows.map((row) => ({ ...row, accountingDay: expenseDay(row) }));
 };
 
-export const getExpensesByDate = async (dateValue: string) => {
-  const date = parseDate(dateValue, "expense_date");
-  const start = new Date(date);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-
-  return prisma.expense.findMany({
-    where: {
-      expense_date: {
-        gte: start,
-        lt: end,
-      },
-    },
-    include: {
-      ingredient: {
-        select: { name_mm: true, name: true },
-      },
-      inventory_transaction: {
-        select: { quantity: true },
-      },
-    },
-    orderBy: { expense_date: "desc" },
-  });
-};
+export const getExpensesByDate = (date: string) => getExpenses({ date });
 
 export const createExpense = async (payload: {
   title?: unknown;
@@ -129,8 +111,8 @@ export const createExpense = async (payload: {
   type?: unknown;
   ingredientId?: unknown;
 }) => {
-  const title = normalizeString(payload.title, "Title");
-  const amount = ensurePositive(parseNumber(payload.amount, "Amount"), "Amount");
+  const title = requiredText(payload.title, "Title");
+  const amount = positiveNumber(payload.amount, "Amount");
   const expense_date = parseDate(payload.expense_date, "expense_date");
   const notes = normalizeNotes(payload.notes);
   const type = parseExpenseType(payload.type) ?? "OTHER";
@@ -160,7 +142,7 @@ export const updateExpense = async (
     expense_date?: unknown;
   },
 ) => {
-  const expenseId = parseId(id, "Expense id");
+  const expenseId = inventoryId(id, "Expense id");
   const existing = await prisma.expense.findUnique({
     where: { id: expenseId },
   });
@@ -177,16 +159,19 @@ export const updateExpense = async (
   } = {};
 
   if (payload.title !== undefined) {
-    data.title = normalizeString(payload.title, "Title");
+    data.title = requiredText(payload.title, "Title");
   }
   if (payload.amount !== undefined) {
-    data.amount = ensurePositive(parseNumber(payload.amount, "Amount"), "Amount");
+    data.amount = positiveNumber(payload.amount, "Amount");
   }
   if (payload.notes !== undefined) {
     data.notes = normalizeNotes(payload.notes) ?? null;
   }
   if (payload.expense_date !== undefined) {
-    data.expense_date = parseDate(payload.expense_date, "expense_date");
+    data.expense_date =
+      existing.type === "INVENTORY"
+        ? await inventoryDate(payload.expense_date)
+        : parseDate(payload.expense_date, "expense_date");
   }
 
   if (Object.keys(data).length === 0) {
@@ -199,10 +184,12 @@ export const updateExpense = async (
   });
 };
 
-const getEditableRestock = async (
-  tx: Prisma.TransactionClient,
-  expenseId: number,
-) => {
+const getEditableRestock = async (tx: Prisma.TransactionClient, expenseId: number) => {
+  const target = await tx.expense.findUnique({
+    where: { id: expenseId },
+    select: { ingredient_id: true },
+  });
+  if (target?.ingredient_id) await lockIngredient(tx, target.ingredient_id);
   const expense = await tx.expense.findUnique({
     where: { id: expenseId },
     include: {
@@ -225,7 +212,10 @@ const getEditableRestock = async (
     expense.inventory_batch.usages.length > 0 ||
     expense.inventory_batch.remaining_quantity !== expense.inventory_batch.original_quantity
   ) {
-    throw new ApiError(409, "This restock cannot be changed because some of its stock has already been used");
+    throw new ApiError(
+      409,
+      "This restock cannot be changed because some of its stock has already been used",
+    );
   }
 
   const latestTransaction = await tx.inventoryTransaction.findFirst({
@@ -244,14 +234,17 @@ export const correctInventoryExpense = async (
   id: string,
   payload: { quantity?: unknown; amount?: unknown; notes?: unknown; expense_date?: unknown },
 ) => {
-  const expenseId = parseId(id, "Expense id");
-  const quantity = ensurePositive(parseNumber(payload.quantity, "Quantity"), "Quantity");
-  const amount = ensurePositive(parseNumber(payload.amount, "Amount"), "Amount");
+  const expenseId = inventoryId(id, "Expense id");
+  const quantity = positiveNumber(payload.quantity, "Quantity");
+  const amount = positiveNumber(payload.amount, "Amount");
   const notes = normalizeNotes(payload.notes) ?? null;
-  const expenseDate = parseDate(payload.expense_date, "expense_date");
+  const requestedDate = await inventoryDate(payload.expense_date);
 
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const existing = await getEditableRestock(tx, expenseId);
+    // Editing quantity or notes must not move the purchase to midnight.
+    const expenseDate =
+      payload.expense_date === expenseDay(existing) ? existing.expense_date : requestedDate;
     const transaction = existing.inventory_transaction!;
     const batch = existing.inventory_batch!;
     const stockDelta = quantity - transaction.quantity;
@@ -295,7 +288,7 @@ export const correctInventoryExpense = async (
 };
 
 export const deleteExpense = async (id: string) => {
-  const expenseId = parseId(id, "Expense id");
+  const expenseId = inventoryId(id, "Expense id");
   const existing = await prisma.expense.findUnique({
     where: { id: expenseId },
   });

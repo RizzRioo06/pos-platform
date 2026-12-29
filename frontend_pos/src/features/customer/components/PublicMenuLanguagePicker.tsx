@@ -34,7 +34,7 @@ export function PublicMenuLanguagePicker({
 }) {
   return (
     <label className="home-menu-language">
-      Menu language
+      Language
       <select
         value={language}
         onChange={({ target }) => {

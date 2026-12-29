@@ -16,4 +16,14 @@ router.get("/shop/admin", requireAuth, requireAdmin, settingsController.handleGe
 router.get("/shop/receipt", requireAuth, settingsController.handleGetReceiptProfile);
 router.patch("/shop", requireAuth, requireAdmin, settingsController.handleUpdateShopSettings);
 
+router.get("/setup", requireAuth, requireAdmin, settingsController.handleGetShopSetup);
+router.get("/ordering", requireAuth, settingsController.handleGetOrderingSettings);
+router.patch(
+  "/ordering",
+  requireAuth,
+  requireAdmin,
+  settingsController.handleUpdateOrderingSettings,
+);
+router.get("/delivery-fee", settingsController.handleGetDeliveryQuote);
+
 export default router;

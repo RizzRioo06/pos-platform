@@ -1,3 +1,7 @@
+import { customerRef } from "../validators/customerProfile.validator";
+import { ApiError } from "../utils/errors";
+import { env } from "../config/env";
+import { invalidateRestaurantMenuCaches } from "../services/customerMenuCache.service";
 /**
  * Order Controller
  *
@@ -20,11 +24,12 @@ import {
 import { emitOrderCreated, emitOrderDeleted, emitOrderUpdated } from "../socket";
 import {
   createOrderSchema,
+  orderListQuery,
   updateOrderStatusSchema,
   updateOrderDeliveryFeeSchema,
   addOrderItemSchema,
   cancelOrderItemsSchema,
-  orderIdParamSchema, // Add this
+  orderIdParamSchema,
 } from "../validators/order.validator";
 
 // ============================================================================
@@ -37,15 +42,22 @@ import {
  */
 export async function handleCreateOrder(req: Request, res: Response, next: NextFunction) {
   try {
+    if (req.body?.customerProfile !== undefined && req.user?.role !== "ADMIN")
+      throw new ApiError(403, "Only admins can link customer profiles.");
     const validated = createOrderSchema.parse(req.body);
+    const customerProfile = customerRef.optional().parse(req.body?.customerProfile);
     const idempotencyKey = req.header("Idempotency-Key") ?? req.header("idempotency-key") ?? null;
     const result = await createOrder(validated, {
       idempotencyKey,
       publicOrder: !req.user,
+      customerProfile,
+      actorId: req.user?.id,
     });
     const { order } = result;
 
     if (result.created) {
+      if (order.items.some((item) => item.trackedAtSale))
+        await invalidateRestaurantMenuCaches();
       try {
         emitOrderCreated(order);
       } catch {
@@ -56,6 +68,7 @@ export async function handleCreateOrder(req: Request, res: Response, next: NextF
     res.status(result.created ? 201 : 200).json({
       success: true,
       data: order,
+      ...(env.stripe && !req.user && idempotencyKey ? {stripeSandbox:true} : {}),
     });
   } catch (error) {
     next(error);
@@ -68,43 +81,8 @@ export async function handleCreateOrder(req: Request, res: Response, next: NextF
  */
 export async function handleListOrders(req: Request, res: Response, next: NextFunction) {
   try {
-    const { orderType, status, paymentStatus, startDate, endDate, limit } = req.query;
-
-    const filters: any = {};
-
-    if (orderType) {
-      filters.orderType = orderType;
-    }
-
-    if (status) {
-      filters.status = status;
-    }
-
-    if (paymentStatus) {
-      filters.paymentStatus = paymentStatus;
-    }
-
-    if (startDate) {
-      filters.startDate = new Date(String(startDate));
-    }
-
-    if (endDate) {
-      filters.endDate = new Date(String(endDate));
-    }
-
-    if (limit) {
-      const parsedLimit = Number(limit);
-      if (Number.isFinite(parsedLimit)) {
-        filters.limit = parsedLimit;
-      }
-    }
-
-    const orders = await listOrders(Object.keys(filters).length > 0 ? filters : undefined);
-
-    res.json({
-      success: true,
-      data: orders,
-    });
+    const { orders, nextCursor } = await listOrders(orderListQuery.parse(req.query));
+    res.json({ success: true, data: orders, nextCursor });
   } catch (error) {
     next(error);
   }
@@ -188,7 +166,8 @@ export async function handleUpdateOrderStatus(req: Request, res: Response, next:
     const { id } = orderIdParamSchema.parse({ id: req.params.id });
     const validated = updateOrderStatusSchema.parse(req.body);
 
-    const order = await updateOrderStatus(id, validated.status as any);
+    const order = await updateOrderStatus(id, validated.status, req.user?.id);
+    if (validated.status === "CANCELLED") await invalidateRestaurantMenuCaches();
 
     try {
       emitOrderUpdated(order);
@@ -218,7 +197,7 @@ export async function handleUpdateOrderDeliveryFee(
     const { id } = orderIdParamSchema.parse({ id: req.params.id });
     const validated = updateOrderDeliveryFeeSchema.parse(req.body);
 
-    const order = await updateOrderDeliveryFee(id, validated.deliveryFee);
+    const order = await updateOrderDeliveryFee(id, validated.deliveryFee, req.user?.id);
 
     try {
       emitOrderUpdated(order);
@@ -244,7 +223,8 @@ export async function handleAddOrderItem(req: Request, res: Response, next: Next
     const { id } = orderIdParamSchema.parse({ id: req.params.id });
     const validated = addOrderItemSchema.parse(req.body);
 
-    const order = await addOrderItem(id, validated);
+    const order = await addOrderItem(id, validated, req.user?.id);
+    await invalidateRestaurantMenuCaches();
 
     try {
       emitOrderUpdated(order);
@@ -268,7 +248,8 @@ export async function handleAddOrderItem(req: Request, res: Response, next: Next
 export async function handleCancelOrder(req: Request, res: Response, next: NextFunction) {
   try {
     const { id } = orderIdParamSchema.parse({ id: req.params.id });
-    const order = await cancelOrder(id);
+    const order = await cancelOrder(id, req.user?.id);
+    await invalidateRestaurantMenuCaches();
 
     try {
       emitOrderUpdated(order);
@@ -294,7 +275,8 @@ export async function handleCancelOrderItems(req: Request, res: Response, next: 
   try {
     const { id } = orderIdParamSchema.parse({ id: req.params.id });
     const validated = cancelOrderItemsSchema.parse(req.body);
-    const order = await cancelOrderItems(id, validated.orderItemIds);
+    const order = await cancelOrderItems(id, validated.orderItemIds, req.user?.id);
+    await invalidateRestaurantMenuCaches();
 
     try {
       emitOrderUpdated(order);

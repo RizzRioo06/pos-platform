@@ -9,6 +9,75 @@ The user will perform UI end-to-end and physical hardware checks to keep AI usag
 Record pass/fail, the product commit, device/browser, and a short reproduction for failures.
 Use fictional records in any screenshots or exported files.
 
+## Phase 44 and handover
+
+Run the [staff navigation checks](PHASE44_ADMIN_NAVIGATION.md#manual-acceptance-pending)
+and [operator handover](PHASE45_HANDOVER.md#operator-handover) with a fictional shop.
+Record failures separately from the automated checks.
+
+## Phase 43
+
+Follow the [business day checklist](PHASE43_BUSINESS_OPERATIONS.md#manual-checks-still-pending)
+for table QR codes, split refunds, retail returns on two registers, Android printing
+and a balanced drawer. It includes expected amounts and stock counts for comparison.
+
+## Phase 42
+
+Use the [shop setup checks](PHASE42_SHOP_SETUP.md#manual-checks) for onboarding,
+permissions, catalog availability, workflow changes and device handover.
+
+## Phases 33–35
+
+Start with the [Phase 35 hands-on checklist](PHASE35_MANUAL.md).
+The sections below are extended checks for features in individual milestones.
+
+## Phase 22
+
+Use the [split payment checks](PHASE22_SPLIT_PAYMENTS.md#manual-checks)
+for interrupted bills, item and equal shares, Stripe Sandbox balances,
+partial refunds and the Android receipt worker.
+
+## Phase 21
+
+Use the [discount checks](PHASE21_DISCOUNTS.md#manual-checks) to verify
+admin controls, customer totals, Stripe Sandbox, reports and printed savings.
+
+## Phase 20
+
+Use the [receipt checks](PHASE20_RECEIPTS.md#manual-checks) to verify grouped
+payments, duplicate requests, refund receipts and printer failure recovery.
+
+## Phase 19
+
+Follow the [payment review checks](PHASE19_PAYMENT_REVIEW.md#manual-acceptance)
+in the isolated Stripe Sandbox. Verify a retry, a missed refund update and waiter access.
+
+## Phase 18
+
+Use the [Stripe Sandbox setup and acceptance checklist](PHASE18_STRIPE_SANDBOX.md#acceptance-checklist)
+with the isolated local demo only. Verify card receipt labels on a nonproduction
+Android device or printer and compare the original order and subsequent refund in Reports.
+
+## Phases 14–17
+
+Use the isolated local demo with its current migrations. Use simulated payments only.
+
+1. Sign in as admin in two windows. Open [Cash drawer](http://localhost:5175/admin/cash-shifts)
+   with 100 in one window. Refresh the other window and start a closing count.
+2. In the first window, settle a grouped bill of 85 in cash with 100 tendered. Record
+   a separate simulated PromptPay payment of 30. Verify the stale count cannot close
+   the drawer in the other window. Refresh and check for 185 expected cash.
+3. Record 5 in and 10 out, then count 179. Expect 180 in the drawer and a shortage of 1.
+   Close and follow the shift event in **Staff activity**. Verify its amounts and staff
+   names and confirm a waiter cannot access either admin page.
+4. In Reports, compare the shop day with the preceding day and download the CSV.
+   Verify the two payments add 115 to gross sales. The float and manual movements
+   should have no effect on sales. Check the missing-cost indication for unpriced stock.
+5. Follow the [lost-response test](PHASE17_RECOVERY.md) on a fictional manual order.
+   Confirm one order and one stock deduction after retry. On Android repeat with a
+   keyboard scanner. Check one kitchen ticket for prepared items and one payment
+   receipt with the correct total and change on a dedicated test printer.
+
 ## Shop-profile check ready now
 
 Start the API and website using the local guide and sign in as the local administrator at

@@ -19,7 +19,7 @@ export const getDishAdjustments = async (
 };
 
 export const getTodayDishAdjustments = async (
-  req: Request,
+  _req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
@@ -37,7 +37,7 @@ export const createDishAdjustment = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const data = await dishAdjustmentService.createDishAdjustment(req.body);
+    const data = await dishAdjustmentService.createDishAdjustment(req.body, req.user?.id);
     successResponse(res, "Dish adjustment created", data, 201);
   } catch (error) {
     next(error as Error);
@@ -50,7 +50,10 @@ export const deleteDishAdjustment = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const data = await dishAdjustmentService.deleteDishAdjustment(String(req.params.id ?? ""));
+    const data = await dishAdjustmentService.deleteDishAdjustment(
+      String(req.params.id ?? ""),
+      req.user?.id,
+    );
     successResponse(res, "Dish adjustment deleted", data);
   } catch (error) {
     next(error as Error);

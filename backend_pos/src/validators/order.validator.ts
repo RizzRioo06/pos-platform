@@ -1,3 +1,4 @@
+import { money } from "./money";
 import { z } from "zod";
 
 const toNumber = (value: unknown) => {
@@ -30,12 +31,16 @@ export const createOrderSchema = z.object({
   tableId: z.string().uuid("Invalid table ID").nullable().optional(),
   tableNumber: z.string().nullable().optional(),
   customerName: z.string().nullable().optional(),
-  customerPhone: z.string().max(40, "Customer phone must be max 40 characters").nullable().optional(),
+  customerPhone: z
+    .string()
+    .max(40, "Customer phone must be max 40 characters")
+    .nullable()
+    .optional(),
   orderNote: z.string().max(500, "Order note must be max 500 characters").nullable().optional(),
   deliveryAddress: z.string().nullable().optional(),
   deliverySessionId: z.string().max(80).nullable().optional(),
   deliverySessionCode: z.string().max(20).nullable().optional(),
-  deliveryFee: z.number().nonnegative("Delivery fee cannot be negative").optional(),
+  deliveryFee: money.optional(),
   items: z.array(orderItemSchema).min(1, "Order must contain at least one item"),
 });
 
@@ -62,13 +67,15 @@ export const updateOrderStatusSchema = z.object({
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
 
 export const updateOrderDeliveryFeeSchema = z.object({
-  deliveryFee: z.preprocess(toNumber, z.number().nonnegative("Delivery fee cannot be negative")),
+  deliveryFee: z.preprocess(toNumber, money),
 });
 
 export type UpdateOrderDeliveryFeeInput = z.infer<typeof updateOrderDeliveryFeeSchema>;
 
 export const cancelOrderItemsSchema = z.object({
-  orderItemIds: z.array(z.string().uuid("Invalid order item ID")).min(1, "Select at least one item"),
+  orderItemIds: z
+    .array(z.string().uuid("Invalid order item ID"))
+    .min(1, "Select at least one item"),
 });
 
 export type CancelOrderItemsInput = z.infer<typeof cancelOrderItemsSchema>;
@@ -76,6 +83,8 @@ export type CancelOrderItemsInput = z.infer<typeof cancelOrderItemsSchema>;
 export const addOrderItemSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("MENU_ITEM"),
+    addOnIds: orderItemSchema.shape.addOnIds,
+    modifierOptionIds: orderItemSchema.shape.modifierOptionIds,
     menuItemId: z.string().uuid("Invalid menu item ID"),
     quantity: z.preprocess(toNumber, z.number().int("Quantity must be an integer").min(1)),
     customerNote: z.string().trim().max(500).nullable().optional(),
@@ -84,10 +93,37 @@ export const addOrderItemSchema = z.discriminatedUnion("type", [
     type: z.literal("CUSTOM"),
     name: z.string().trim().min(1, "Custom item name is required").max(120),
     quantity: z.preprocess(toNumber, z.number().int("Quantity must be an integer").min(1)),
-    unitPrice: z.preprocess(toNumber, z.number().nonnegative("Unit price cannot be negative")),
+    unitPrice: z.preprocess(toNumber, money),
     reason: z.string().trim().max(500).nullable().optional(),
     printToKitchen: z.boolean().optional(),
   }),
 ]);
 
 export type AddOrderItemInput = z.infer<typeof addOrderItemSchema>;
+
+export const orderListQuery = z
+  .object({
+    orderType: createOrderSchema.shape.orderType.optional(),
+    status: updateOrderStatusSchema.shape.status.optional(),
+    paymentStatus: z.enum(["UNPAID", "PAID", "REFUNDED"]).optional(),
+    view: z.literal("tableSummary").optional(),
+    shopDay: z.iso
+      .date()
+      .refine((value) => !value.startsWith("0000-"))
+      .optional(),
+    startDate: z.coerce.date().optional(),
+    endDate: z.coerce.date().optional(),
+    limit: z.coerce.number().int().positive().max(1000).default(60),
+    cursor: z.string().uuid().optional(),
+    tableId: z.string().uuid().optional(),
+    deliverySessionId: z.string().min(1).max(80).optional(),
+    orderIds: z
+      .string()
+      .transform((ids) => ids.split(","))
+      .pipe(z.array(z.string().uuid()).min(1).max(200))
+      .optional(),
+  })
+  .refine((filters) => !filters.shopDay || (!filters.startDate && !filters.endDate), {
+    message: "Choose a shop day or a timestamp range",
+  });
+export type OrderListQuery = z.infer<typeof orderListQuery>;

@@ -1,8 +1,9 @@
 import { api } from "./client";
 import type { ApiResponse } from "../types/api";
-import type { MenuItem, MenuItemDetails } from "../types/domain";
+import type { CatalogFields, MenuItem, MenuItemDetails } from "../types/domain";
 
-export interface MenuPayload {
+export interface MenuPayload extends CatalogFields {
+  expectedStock?: number | null;
   categoryId: string;
   nameEn: string;
   nameMy: string;
@@ -27,8 +28,11 @@ export const listMenu = async () => {
   return response.data.data;
 };
 
-export const listMenuAdmin = async () => {
-  const response = await api.get<ApiResponse<MenuItem[]>>("/api/v1/menu/admin");
+export const listMenuAdmin = async (includeArchived = false) => {
+  const response = await api.get<ApiResponse<MenuItem[]>>(
+    "/api/v1/menu/admin",
+    includeArchived ? { params: { includeArchived } } : undefined,
+  );
   return response.data.data;
 };
 
@@ -43,10 +47,7 @@ export const createMenu = async (payload: MenuPayload) => {
 };
 
 export const updateMenu = async (id: string, payload: MenuPayload) => {
-  const response = await api.patch<ApiResponse<MenuItem>>(
-    `/api/v1/menu/${id}`,
-    payload,
-  );
+  const response = await api.patch<ApiResponse<MenuItem>>(`/api/v1/menu/${id}`, payload);
   return response.data.data;
 };
 
@@ -56,17 +57,14 @@ export const deleteMenu = async (id: string) => {
 };
 
 export const updateAvailability = async (id: string, isAvailable: boolean) => {
-  const response = await api.patch<ApiResponse<MenuItem>>(
-    `/api/v1/menu/${id}/availability`,
-    { isAvailable },
-  );
+  const response = await api.patch<ApiResponse<MenuItem>>(`/api/v1/menu/${id}/availability`, {
+    isAvailable,
+  });
   return response.data.data;
 };
 
 export const listMenuByCategory = async (categoryId: string) => {
-  const response = await api.get<ApiResponse<MenuItem[]>>(
-    `/api/v1/menu/category/${categoryId}`,
-  );
+  const response = await api.get<ApiResponse<MenuItem[]>>(`/api/v1/menu/category/${categoryId}`);
   return response.data.data;
 };
 
@@ -76,16 +74,25 @@ export const getMenuDetails = async (id: string) => {
 };
 
 export const updateMenuItemStock = async (id: string, stock: number) => {
-  const response = await api.patch<ApiResponse<MenuItem>>(
-    `/api/v1/menu/${id}/stock`,
-    { stock },
-  );
+  const response = await api.patch<ApiResponse<MenuItem>>(`/api/v1/menu/${id}/stock`, { stock });
   return response.data.data;
 };
 
 export const restockMenuItem = async (id: string) => {
-  const response = await api.patch<ApiResponse<MenuItem>>(
-    `/api/v1/menu/${id}/restock`,
+  const response = await api.patch<ApiResponse<MenuItem>>(`/api/v1/menu/${id}/restock`);
+  return response.data.data;
+};
+
+export const receiveStock = async (
+  item: MenuItem,
+  reference: string,
+  quantity: number,
+  supplierId: string | null,
+  unitCost: number | null,
+) => {
+  const response = await api.post<ApiResponse<{ item: MenuItem; duplicate: boolean }>>(
+    "/api/v1/menu/" + item.id + "/receipts",
+    { reference, quantity, sku: item.sku ?? null, supplierId, unitCost },
   );
   return response.data.data;
 };

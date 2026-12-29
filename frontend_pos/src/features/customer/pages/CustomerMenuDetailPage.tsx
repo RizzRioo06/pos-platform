@@ -1,3 +1,5 @@
+import { BrandImage } from "../../../shared/BrandImage";
+import { LEGACY_BOX_FEE } from "../../../shared/legacyBoxFee";
 import { useOrderingShop } from "../usePublicShop";
 import { useCustomerTableSelection } from "../useCustomerTableSelection";
 import { getDeliverySession } from "../deliverySession";
@@ -312,7 +314,7 @@ export function CustomerMenuDetailPage() {
       <main className="pb-28">
         <div className="h-80 bg-muted">
           {imageUrl ? (
-            <img
+            <BrandImage
               src={imageUrl}
               alt={name}
               decoding="async"
@@ -343,7 +345,7 @@ export function CustomerMenuDetailPage() {
             {orderMode !== "DINE_IN" && item.boxFeeEnabled && (
               <p className="mt-2 text-xs text-muted-foreground">
                 {getCustomerText(language, "includesBoxFee", {
-                  amount: formatCurrency(Number(item.boxFee ?? 5)),
+                  amount: formatCurrency(Number(item.boxFee ?? LEGACY_BOX_FEE)),
                 })}
               </p>
             )}

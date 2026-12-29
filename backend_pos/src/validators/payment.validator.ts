@@ -1,3 +1,4 @@
+import { money } from "./money";
 import { z } from "zod";
 
 // ============================================================================
@@ -17,7 +18,7 @@ export type OrderNumberParam = z.infer<typeof orderNumberParamSchema>;
 export const confirmPaymentSchema = z
   .object({
     paymentMethod: z.enum(["CASH", "PROMPTPAY"]),
-    receivedAmount: z.number().positive().optional(),
+    receivedAmount: money.positive().optional(),
     paymentNote: z.string().max(500).optional(),
   })
   .refine(
@@ -37,7 +38,7 @@ export type ConfirmPaymentInput = z.infer<typeof confirmPaymentSchema>;
 
 export const confirmOrderGroupPaymentSchema = confirmPaymentSchema.and(
   z.object({
-    expectedTotal: z.number().nonnegative().optional(),
+    expectedTotal: money.optional(),
     orderIds: z
       .array(z.string().uuid("Invalid order ID"))
       .min(1, "Select at least one order")

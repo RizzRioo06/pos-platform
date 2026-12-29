@@ -192,5 +192,40 @@ export const readDeployment = (input: Input, cwd = process.cwd()) => {
     configuration.DEMO_LAN_HOST
   )
     invalid("DEMO_MODE", "must be enabled for the reserved demo database and deployment");
-  return configuration;
+  for (const key of ["STRIPE_SANDBOX_ENABLED", "STRIPE_SANDBOX_PROMPTPAY"])
+    if (input[key] !== undefined && !["true", "false"].includes(input[key]!))
+      invalid(key, "must be true or false");
+  const enabled = input.STRIPE_SANDBOX_ENABLED === "true";
+  const secret = input.STRIPE_SANDBOX_SECRET_KEY?.trim() || "";
+  const webhook = input.STRIPE_SANDBOX_WEBHOOK_SECRET?.trim() || "";
+  if (enabled) {
+    const demo =
+      configuration.DEMO_MODE &&
+      !configuration.DEMO_HOSTED &&
+      !configuration.DEMO_WORKSPACE_ID &&
+      !configuration.DEMO_LAN_HOST;
+    const db = new URL(configuration.DATABASE_URL);
+    if (
+      prod ||
+      !(demo || (test && db.host === "127.0.0.1:55433" && db.pathname === "/pos_platform_test"))
+    )
+      invalid(
+        "STRIPE_SANDBOX_ENABLED",
+        "requires the isolated local demo or product test database",
+      );
+    if (!/^sk_test_[a-zA-Z0-9]+$/.test(secret))
+      invalid("STRIPE_SANDBOX_SECRET_KEY", "requires a sandbox key");
+    if (!/^whsec_[a-zA-Z0-9]+$/.test(webhook))
+      invalid("STRIPE_SANDBOX_WEBHOOK_SECRET", "requires a signing secret");
+  }
+  return {
+    ...configuration,
+    stripe: enabled
+      ? {
+          secret,
+          webhook,
+          promptPay: input.STRIPE_SANDBOX_PROMPTPAY === "true",
+        }
+      : null,
+  };
 };

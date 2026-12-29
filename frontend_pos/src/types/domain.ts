@@ -1,10 +1,14 @@
 export type LanguageCode = "EN" | "TH" | "MM";
 
 export interface DashboardSummary {
+  shopDay?: string;
+  todayRefunds?: number;
+  todayNetSales?: number;
   todayRevenue: number;
   todayOrders: number;
   pendingOrders: number;
   lowStockCount: number;
+  lowProductCount?: number;
 }
 
 export interface DashboardStatistic {
@@ -14,6 +18,7 @@ export interface DashboardStatistic {
 }
 
 export interface RecentOrder {
+  orderNumber: string;
   id: string;
   customer: string;
   itemsSummary: string;
@@ -23,6 +28,7 @@ export interface RecentOrder {
 }
 
 export interface Category {
+  scheduledOnly?: boolean;
   id: string;
   nameEn: string;
   nameMy: string;
@@ -33,12 +39,15 @@ export interface Category {
 }
 
 export interface RestaurantTable {
+  deliveryLink?: boolean;
   id: string;
   name: string;
   isActive: boolean;
   availabilityMode: "AUTO" | "MANUAL_OPEN" | "MANUAL_CLOSED";
   availabilitySource: "AUTO" | "MANUAL";
   schedule?: {
+    opensAt: string;
+    closesAt: string;
     openHour: number;
     closeHour: number;
     timeZone: string;
@@ -47,7 +56,17 @@ export interface RestaurantTable {
   updatedAt?: string;
 }
 
-export interface MenuItem {
+export interface CatalogFields {
+  sku?: string | null;
+  barcode?: string | null;
+  productCode?: string | null;
+  variantSize?: string | null;
+  variantColor?: string | null;
+  sendToKitchen?: boolean;
+}
+
+export interface MenuItem extends CatalogFields {
+  updatedAt?: string;
   id: string;
   categoryId: string;
   nameEn: string;
@@ -144,6 +163,20 @@ export interface OrderItemModifier {
 }
 
 export interface OrderItem {
+  discountAmount?: number | string;
+  soldNameEn?: string | null;
+  soldNameMy?: string | null;
+  soldNameTh?: string | null;
+  soldSku?: string | null;
+  trackedAtSale?: boolean | null;
+  sendToKitchen?: boolean;
+  returns?: Array<{
+    id: string;
+    quantity: number;
+    refund: number | string;
+    restocked: boolean;
+    replacementSku: string | null;
+  }>;
   id?: string;
   menuItemId?: string;
   menuItem?: MenuItem;
@@ -167,6 +200,11 @@ export interface OrderItem {
 }
 
 export interface Order {
+  automaticKitchen?: boolean;
+  splitBillId?:string|null;
+  splitTenders?:Array<{amount:number|string}>;
+  updatedAt?:string;
+  discountAmount?: number | string;
   id: string;
   code?: string;
   orderNumber?: string;
@@ -188,9 +226,11 @@ export interface Order {
   deliveryFee?: number;
   status?: OrderStatus | string;
   paymentStatus?: PaymentStatus | string;
-  paymentMethod?: string;
+  paymentMethod?: string | null;
+  stripePayments?: {status:string; activeOrderId:string|null}[];
   receivedAmount?: number | null;
   changeAmount?: number | null;
+  paymentId?: string | null;
   paidAt?: string | null;
   createdAt?: string;
 }
@@ -277,6 +317,7 @@ export interface RecipeDefinition {
 }
 
 export interface Expense {
+  accountingDay?: string;
   id: string | number;
   title: string;
   amount: number;
@@ -296,6 +337,15 @@ export interface Expense {
 }
 
 export interface ReportSummary {
+  discounts: number;
+  retail?: {
+    sales: number;
+    knownCost: number;
+    unknownUnits: number;
+    estimatedGrossProfit: number | null;
+  } | null;
+  refunds: number;
+  net_sales: number;
   revenue: number;
   cash_sales: number;
   bank_sales: number;
@@ -325,8 +375,17 @@ export interface HourlySalesPoint {
 }
 
 export interface MenuItemDetails extends MenuItem {
+  stockHistory?: Array<{
+    id: string;
+    actor: string;
+    action: "STOCK_ADJUSTED" | "RESTOCKED" | "STOCK_RECEIVED";
+    reference?: string;
+    createdAt: string;
+    before: number | null;
+    after: number | null;
+  }>;
   assignedAddOns?: AddOn[];
-  assignedModifierGroups?: MenuItemModifierAssignment[];
+  assignedModifierGroups?: (MenuItemModifierAssignment | ModifierGroup)[];
 }
 
 export type DishAdjustmentReason = "STAFF_CONSUMPTION";

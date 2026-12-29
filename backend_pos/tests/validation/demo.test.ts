@@ -94,7 +94,7 @@ test("public demo credentials and immutable simulation markers are exposed only 
   }
 });
 
-test("reviewed demo fixture contains valid references, required/linked modifiers, inventory and only selected local photos", () => {
+test("reviewed demo fixture contains valid references, required/linked modifiers, inventory and original demo illustrations", () => {
   const menus = new Map(fixture.menuItems.map((row) => [row.key, row]));
   const ingredients = new Set(fixture.ingredients.map((row) => row.key));
   const groups = new Set(fixture.modifierGroups.map((row) => row.key));
@@ -104,11 +104,11 @@ test("reviewed demo fixture contains valid references, required/linked modifiers
   assert.ok(fixture.menuModifierGroups.some((row) => row.minSelection > 0 && row.defaultOptionKey));
   assert.ok(fixture.modifierOptions.some((row) => row.linkedMenuKey));
   assert.ok(fixture.menuItems.some((row) => row.hasStockTracking && row.isDailyItem));
-  assert.equal(fixture.menuItems.filter((row) => row.image).length, 8);
+  assert.equal(fixture.menuItems.filter((row) => row.image).length, menus.size);
   for (const row of fixture.menuItems)
     if (row.image) {
-      assert.match(row.image, /^images\/menu-\d{3}\.jpg$/);
-      assert.ok(!["menu-013", "menu-014", "menu-015"].includes(row.key));
+      assert.match(row.image, /^images\/[a-z-]+\.svg$/);
+      assert.match(row.sku, /^DEMO-KITCHEN-\d{2}$/);
       assert.ok(existsSync(path.resolve("prisma/demo/assets", path.basename(row.image))));
     }
   for (const row of fixture.recipes) {

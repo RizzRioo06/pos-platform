@@ -1,3 +1,4 @@
+import { OrderingLayout } from "../features/customer/OrderingLayout";
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import type { ReactElement } from "react";
@@ -87,6 +88,20 @@ const ExpensesPage = lazy(() =>
     default: module.ExpensesPage,
   })),
 );
+const CashShiftsPage = lazy(() => import("../features/admin/pages/CashShiftsPage.tsx"));
+const CustomersPage = lazy(() =>
+  import("../features/admin/pages/CustomersPage.tsx").then(({ CustomersPage }) => ({
+    default: CustomersPage,
+  })),
+);
+const StaffActivityPage = lazy(() =>
+  import("../features/admin/pages/StaffActivityPage.tsx").then(({ StaffActivityPage }) => ({
+    default: StaffActivityPage,
+  })),
+);
+const ProductStockPage = lazy(() => import("../features/admin/pages/ProductStockPage.tsx"));
+const PurchaseOrdersPage = lazy(() => import("../features/admin/pages/PurchaseOrdersPage.tsx"));
+const SuppliersPage = lazy(() => import("../features/admin/pages/SuppliersPage.tsx"));
 const InventoryPage = lazy(() =>
   import("../features/admin/pages/InventoryPage.tsx").then((module) => ({
     default: module.InventoryPage,
@@ -222,18 +237,20 @@ const AppRoutes = () => {
             path="/menu"
             element={PUBLIC_MENU_ENABLED ? <PublicMenuPage /> : <Navigate to="/" replace />}
           />
-          <Route path="/waiter" element={<CustomerOrderModePage />} />
-          <Route path="/waiter/menu" element={<CustomerMenuPage />} />
-          <Route path="/waiter/menu/:id" element={<CustomerMenuDetailPage />} />
-          <Route path="/delivery" element={<CustomerOrderModePage />} />
-          <Route path="/delivery/menu" element={<CustomerMenuPage />} />
-          <Route path="/delivery/menu/:id" element={<CustomerMenuDetailPage />} />
-          <Route path="/delivery/checkout" element={<CustomerCheckoutPage />} />
-          <Route path="/customer/cart" element={<CustomerCartPage />} />
-          <Route path="/customer/checkout" element={<CustomerCheckoutPage />} />
-          <Route path="/customer/order/success/:id" element={<CustomerOrderSuccessPage />} />
-          <Route path="/customer/orders" element={<CustomerOrdersPage />} />
-          <Route path="/customer/more" element={<CustomerMorePage />} />
+          <Route element={<OrderingLayout />}>
+            <Route path="/waiter" element={<CustomerOrderModePage />} />
+            <Route path="/waiter/menu" element={<CustomerMenuPage />} />
+            <Route path="/waiter/menu/:id" element={<CustomerMenuDetailPage />} />
+            <Route path="/delivery" element={<CustomerOrderModePage />} />
+            <Route path="/delivery/menu" element={<CustomerMenuPage />} />
+            <Route path="/delivery/menu/:id" element={<CustomerMenuDetailPage />} />
+            <Route path="/delivery/checkout" element={<CustomerCheckoutPage />} />
+            <Route path="/customer/cart" element={<CustomerCartPage />} />
+            <Route path="/customer/checkout" element={<CustomerCheckoutPage />} />
+            <Route path="/customer/order/success/:id" element={<CustomerOrderSuccessPage />} />
+            <Route path="/customer/orders" element={<CustomerOrdersPage />} />
+            <Route path="/customer/more" element={<CustomerMorePage />} />
+          </Route>
           {staffRoutesEnabled ? (
             <>
               <Route path="/login" element={<LoginPage />} />
@@ -264,6 +281,18 @@ const AppRoutes = () => {
                   />
                   <Route path="categories" element={<CategoriesPage />} />
                   <Route path="customizations" element={<CustomizationsPage />} />
+                  <Route
+                    path="product-stock"
+                    element={<RequireAdminRole><ProductStockPage /></RequireAdminRole>}
+                  />
+                  <Route
+                    path="purchase-orders"
+                    element={<RequireAdminRole><PurchaseOrdersPage /></RequireAdminRole>}
+                  />
+                  <Route path="cash-shifts" element={<RequireAdminRole><CashShiftsPage /></RequireAdminRole>} />
+                  <Route path="customers" element={<RequireAdminRole><CustomersPage /></RequireAdminRole>} />
+                  <Route path="staff-activity" element={<RequireAdminRole><StaffActivityPage /></RequireAdminRole>} />
+                  <Route path="suppliers" element={<RequireAdminRole><SuppliersPage /></RequireAdminRole>} />
                   <Route
                     path="inventory"
                     element={

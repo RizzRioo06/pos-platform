@@ -1,3 +1,5 @@
+import type { ShopPresentation } from "../shared/presentation";
+import type { CustomerOrderType } from "../features/customer/customerTypes";
 import { api } from "./client";
 import type { ApiResponse } from "../types/api";
 
@@ -18,7 +20,7 @@ export const updateShowcaseSettings = async (payload: ShowcaseSettings) => {
   return response.data.data;
 };
 
-export interface PublicShopSettings {
+export interface PublicShopSettings extends ShopPresentation {
   id: string;
   name: string;
   logoUrl: string | null;
@@ -75,3 +77,90 @@ export const updateShopSettings = async (payload: UpdateShopSettingsPayload) => 
   );
   return response.data.data;
 };
+
+export interface OrderingDefaults {
+  stockedProductDefault?: boolean;
+  tableOrdering: boolean;
+  automaticKitchen: boolean;
+  printReceiptByDefault: boolean;
+  acceptCash: boolean;
+  acceptPromptPay: boolean;
+  defaultOrderType: CustomerOrderType;
+  defaultDeliveryFee: number;
+  defaultBoxFee: number;
+  opensAt: string;
+  closesAt: string;
+}
+
+export interface OrderingSettings extends OrderingDefaults {
+  version: number;
+}
+
+export type WorkflowSuggestion = Required<
+  Pick<
+    OrderingDefaults,
+    "defaultOrderType" | "tableOrdering" | "automaticKitchen" | "stockedProductDefault"
+  >
+>;
+export type WorkflowName = "restaurant" | "cafe" | "retail" | "mixed";
+
+export interface OrderingConfiguration {
+  settings: OrderingSettings;
+  previousSettings?: OrderingSettings | null;
+  suggestions?: Record<WorkflowName, WorkflowSuggestion>;
+  presets: Record<"tableService" | "counterService", OrderingDefaults>;
+  timeZone: string;
+}
+
+const orderingPath = "/api/v1/settings/ordering";
+export async function getOrderingSettings() {
+  return (await api.get<ApiResponse<OrderingConfiguration>>(orderingPath)).data.data;
+}
+
+export async function updateOrderingSettings(settings: OrderingSettings) {
+  return (await api.patch<ApiResponse<OrderingSettings>>(orderingPath, settings)).data.data;
+}
+
+export async function getDeliveryFee(sessionId?: string) {
+  const response = await api.get<ApiResponse<{ deliveryFee: number }>>(
+    "/api/v1/settings/delivery-fee",
+    { params: { sessionId } },
+  );
+  const fee = response.data.data.deliveryFee;
+  if (!Number.isFinite(fee) || fee < 0) throw new Error("Invalid delivery fee");
+  return fee;
+}
+
+export interface ShopSetup {
+  checkedAt: string;
+  timeZone: string;
+  name: string;
+  usesDefaultName: boolean;
+  workflow: WorkflowName | null;
+  ordering: OrderingSettings;
+  validOrdering: boolean;
+  tables: { total: number; openNow: number; manualClosed: number } | null;
+  kitchen: "SCREEN" | "PRINT" | null;
+  catalog: {
+    categories: number;
+    active: number;
+    hidden: number;
+    offSchedule: number;
+    available: number;
+    prepared: number;
+    soldOut: number;
+    paused: number;
+    missingPrice: number;
+    blockedChoices: number;
+    choiceExamples: string[];
+    limitedReturns: number;
+  };
+}
+
+export async function getShopSetup(signal: AbortSignal) {
+  const response = await api.get<ApiResponse<ShopSetup>>("/api/v1/settings/setup", {
+    signal,
+    timeout: 15000,
+  });
+  return response.data.data;
+}

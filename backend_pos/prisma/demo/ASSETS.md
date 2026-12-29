@@ -1,5 +1,19 @@
 # Demo fixture assets
 
+## Current fixtures
+
+`catalogue.json` uses fictional dishes, add-ons and options with original SVG illustrations.
+`catalogPacks.json` contains the stationery, coffee shop and shoe shop examples. The SVGs
+under `assets/` are repository-native vector drawings. No downloaded artwork was added.
+Only the listed pack files are served from the demo sample route. The full restaurant seed
+copies its own illustrations into the owned demo upload tree.
+
+## Earlier import and provenance
+
+The original menu relationships inform the full restaurant scenario. The previously reviewed
+JPEGs remain archived here. Fresh seeds and the sample importer use none of those photos.
+The following notes describe the earlier fixture.
+
 The project owner supplied a curated catalogue export for use as local demo seed data on
 December 12, 2026. The raw archive remains outside tracked files, under `.local/demo-import/`.
 Its SHA-256 is `051be68bc364ad310a79c6077b3887530daec1e0708c36a4ed5aa4dc954814bb`.

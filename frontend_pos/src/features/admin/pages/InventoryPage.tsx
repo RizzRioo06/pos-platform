@@ -1,3 +1,5 @@
+import { CURRENCY_CODE } from "../../../utils/format";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -477,9 +479,9 @@ export function InventoryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2>Inventory Management</h2>
+          <h2>Ingredient inventory</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Track ingredient stock levels
+            Track ingredient stock levels. <Link className="font-medium text-primary" to="/admin/product-stock">View product stock</Link>
           </p>
         </div>
         {showArchived ? (
@@ -993,7 +995,7 @@ export function InventoryPage() {
               </div>
               {!editingItem && (
                 <div className="mt-2">
-                  <label className="text-sm">Initial Cost (THB)</label>
+                  <label className="text-sm">Initial Cost ({CURRENCY_CODE})</label>
                   <input
                     type="number"
                     className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
@@ -1047,7 +1049,7 @@ export function InventoryPage() {
                 />
               </div>
               <div>
-                <label className="text-sm">Cost (THB)</label>
+                <label className="text-sm">Cost ({CURRENCY_CODE})</label>
                 <input
                   type="number"
                   className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"

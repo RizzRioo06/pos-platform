@@ -5,3 +5,10 @@ dist
 *.log
 coverage
 logs
+backups
+simulated-prints
+public/uploads/*
+!public/uploads/.gitkeep
+# Only the original SVG illustrations belong in the demo package.
+prisma/demo/assets/*
+!prisma/demo/assets/*.svg

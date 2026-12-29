@@ -1,6 +1,12 @@
+import { BrandImage } from "../../../shared/BrandImage";
+import {
+  presentationStyle,
+  storefrontPresets,
+  type StorefrontPreset,
+} from "../../../shared/presentation";
 import { usePublicShop } from "../usePublicShop";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Search, UtensilsCrossed, X } from "lucide-react";
+import { Search, Package, UtensilsCrossed, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { CustomerMenuResponse } from "../../../api/customerMenuApi";
@@ -26,7 +32,7 @@ import { usePublicMetadata } from "../publicMetadata";
 import "./restaurantHome.css";
 import "./publicMenu.css";
 
-const text = {
+const foodText = {
   title: "Our menu",
   home: "Back to home",
   shop: "Choose a shop",
@@ -46,17 +52,43 @@ const text = {
   view: "View details",
 };
 
+function catalogCopy(preset: StorefrontPreset) {
+  if (preset === "FOOD")
+    return { ...foodText, singular: "dish", plural: "dishes", section: "Menu", fallback: "Dish" };
+  const section = storefrontPresets[preset].catalog;
+  const singular = storefrontPresets[preset].item.toLowerCase();
+  const plural = singular + "s";
+  return {
+    ...foodText,
+    section,
+    singular,
+    plural,
+    fallback: storefrontPresets[preset].item,
+    title: section,
+    browse: "Browse our selection by category.",
+    all: "All " + plural,
+    search: "Search " + plural,
+    loading: "Loading " + plural + "…",
+    error: "Our selection is unavailable right now. Please try again.",
+    empty: "No " + plural + " to show right now.",
+    noResults: "No " + plural + " match your search.",
+    category: "Categories",
+  };
+}
+
 const MENU_PAGE_SIZE = 12;
 
 function DishImage({
   item,
   shop,
   name,
+  food,
   large = false,
 }: {
   item: MenuItem;
   shop: PublicShop;
   name: string;
+  food: boolean;
   large?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
@@ -72,22 +104,28 @@ function DishImage({
           loading={large ? "eager" : "lazy"}
           onError={() => setFailed(true)}
         />
-      ) : (
+      ) : food ? (
         <UtensilsCrossed aria-hidden="true" />
+      ) : (
+        <Package aria-hidden="true" />
       )}
     </div>
   );
 }
 
 function ShopMenu({
+  profile,
   shop,
   dishId,
   language,
 }: {
   shop: PublicShop;
+  profile: PublicShop;
   dishId: string | null;
   language: PublicMenuLanguage;
 }) {
+  const text = catalogCopy(profile.storefrontPreset ?? "SHOP");
+  const food = profile.storefrontPreset === "FOOD";
   const showPrices = usePublicPrices(shop);
   const [menu, setMenu] = useState<CustomerMenuResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -130,13 +168,13 @@ function ShopMenu({
     (item) =>
       (!category || item.categoryId === category) &&
       (!needle ||
-        [publicDishName(item, language), publicDishDescription(item, language)].some(({ text }) =>
-          text.normalize().toLocaleLowerCase().includes(needle),
+        [publicDishName(item, language, text.fallback), publicDishDescription(item, language)].some(
+          ({ text }) => text.normalize().toLocaleLowerCase().includes(needle),
         )),
   );
   const categories =
     menu?.categories.filter((entry) => items.some((item) => item.categoryId === entry.id)) ?? [];
-  const selectedName = selected && publicDishName(selected, language);
+  const selectedName = selected && publicDishName(selected, language, text.fallback);
   const selectedDescription = selected && publicDishDescription(selected, language);
   const pageCount = Math.max(1, Math.ceil(visible.length / MENU_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -168,7 +206,7 @@ function ShopMenu({
             }}
           />
         </label>
-        <p>{showPrices ? text.priceNote : "Explore dishes from this shop."}</p>
+        <p>{showPrices ? text.priceNote : "Explore " + text.plural + " from this shop."}</p>
       </div>
       {status === "loading" && (
         <p className="public-menu-state" role="status">
@@ -202,7 +240,7 @@ function ShopMenu({
               {text.all}
             </button>
             {categories.map((entry) => {
-              const name = publicDishName(entry, language, "Other dishes");
+              const name = publicDishName(entry, language, "Other " + text.plural);
               return (
                 <button
                   key={entry.id}
@@ -222,15 +260,15 @@ function ShopMenu({
               ref={results}
               className="public-menu-results"
               tabIndex={-1}
-              aria-label="Menu results"
+              aria-label={text.section + " results"}
             >
               <p className="public-menu-count" role="status" aria-atomic="true">
                 Showing {start + 1}–{Math.min(start + MENU_PAGE_SIZE, visible.length)} of{" "}
-                {visible.length} {visible.length === 1 ? "dish" : "dishes"}
+                {visible.length} {visible.length === 1 ? text.singular : text.plural}
               </p>
               <div className="public-menu-grid" id="public-menu-grid">
                 {pageItems.map((item) => {
-                  const name = publicDishName(item, language);
+                  const name = publicDishName(item, language, text.fallback);
                   const description = publicDishDescription(item, language);
                   return (
                     <button
@@ -239,7 +277,7 @@ function ShopMenu({
                       onClick={() => setSelected(item)}
                       aria-label={`${text.view}: ${name.text}`}
                     >
-                      <DishImage item={item} shop={shop} name={name.text} />
+                      <DishImage food={food} item={item} shop={shop} name={name.text} />
                       <div className="public-menu-card-copy">
                         <h2 lang={name.lang}>{name.text}</h2>
                         <p lang={description.lang}>{description.text}</p>
@@ -254,10 +292,10 @@ function ShopMenu({
                 })}
               </div>
               {pageCount > 1 && (
-                <nav className="public-menu-pagination" aria-label="Menu pagination">
+                <nav className="public-menu-pagination" aria-label={text.section + " pagination"}>
                   <button
                     type="button"
-                    aria-label="Previous menu page"
+                    aria-label={"Previous " + text.section.toLowerCase() + " page"}
                     aria-controls="public-menu-grid"
                     disabled={currentPage === 1}
                     onClick={() => changePage(currentPage - 1)}
@@ -284,7 +322,7 @@ function ShopMenu({
                   ))}
                   <button
                     type="button"
-                    aria-label="Next menu page"
+                    aria-label={"Next " + text.section.toLowerCase() + " page"}
                     aria-controls="public-menu-grid"
                     disabled={currentPage === pageCount}
                     onClick={() => changePage(currentPage + 1)}
@@ -322,10 +360,11 @@ function ShopMenu({
       >
         <Dialog.Portal>
           <Dialog.Overlay className="public-menu-overlay" />
-          <Dialog.Content className="public-menu-dialog">
+          <Dialog.Content style={presentationStyle(profile)} className="public-menu-dialog">
             {selected && selectedName && selectedDescription && (
               <>
                 <DishImage
+                  food={food}
                   key={selected.id}
                   item={selected}
                   shop={shop}
@@ -357,21 +396,22 @@ export function PublicMenuPage() {
   const { language, changeLanguage } = usePublicMenuLanguage();
   const shop = getPublicShop(params.get("shop"));
   const profile = usePublicShop(shop);
+  const text = catalogCopy(profile.storefrontPreset ?? "SHOP");
   usePublicMetadata({
     siteName: profile.name,
     imageUrl: profile.logoUrl,
-    title: `${profile.name} | ${shop.label} Menu`,
-    description: `Explore the menu and food photos from ${profile.name}. Browse food and drinks and find shop contact details.`,
+    title: `${profile.name} | ${shop.label} ${text.section}`,
+    description: `Explore the selection from ${profile.name}. Browse by category and find shop contact details.`,
     path: `/menu?shop=${shop.id}`,
   });
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [shop]);
   return (
-    <div className="restaurant-home public-menu-page" lang="en">
+    <div style={presentationStyle(profile)} className="restaurant-home public-menu-page" lang="en">
       <header className="home-header home-container">
         <Link to="/#top" className="home-brand">
-          <img src={profile.logoUrl || "/product-placeholder.svg"} alt="" width="52" height="52" />
+          <BrandImage src={profile.logoUrl} alt="" width="52" height="52" />
           <span>
             {profile.name}
             <small>{text.title}</small>
@@ -408,6 +448,7 @@ export function PublicMenuPage() {
           </div>
         </section>
         <ShopMenu
+          profile={profile}
           key={`${shop.id}:${params.get("dish") ?? ""}`}
           shop={shop}
           dishId={params.get("dish")}

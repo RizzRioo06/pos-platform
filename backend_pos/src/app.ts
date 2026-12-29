@@ -1,3 +1,5 @@
+import { demoCatalogRouter } from "./routes/demoCatalog.routes";
+import { stripeWebhook } from "./routes/stripe.routes";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -35,6 +37,11 @@ app.use(
     credentials: true,
   }),
 );
+app.post(
+  "/api/v1/stripe/webhook",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  stripeWebhook,
+);
 app.use(express.json({ limit: "2mb" }));
 
 const shouldSkipAccessLog = (req: express.Request, res: express.Response) => {
@@ -49,11 +56,21 @@ const shouldSkipAccessLog = (req: express.Request, res: express.Response) => {
 };
 
 app.use(
-  morgan(env.NODE_ENV === "production" ? "combined" : "dev", {
-    skip: shouldSkipAccessLog,
-  }),
+  // Never log the raw URL, query, referrer, cookies or customer identifiers.
+  morgan<express.Request, express.Response>(
+    (tokens, req, res) => {
+      const route = typeof req.route?.path === "string" ? req.route.path : "[unmatched]";
+      return [req.method, route, res.statusCode, tokens["response-time"]?.(req, res), "ms"].join(
+        " ",
+      );
+    },
+    {
+      skip: shouldSkipAccessLog,
+    },
+  ),
 );
 
+if (env.DEMO_MODE) app.use(demoCatalogRouter);
 app.use(
   "/uploads",
   express.static(env.UPLOAD_DIR, {

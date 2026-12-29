@@ -284,6 +284,11 @@ test("Orders page Reprint opens the real review dialog before any print request"
   const source = {
     ...newest,
     orderNumber: "SYNTHETIC-ORD-20261020-049",
+    items: newest.items.map((item) => ({
+      ...item,
+      manualPrintToKitchen: true,
+      sendToKitchen: true,
+    })),
     orderType: "DINE_IN",
     status: "OPEN",
     tableId: "synthetic-table-2",
@@ -306,27 +311,82 @@ test("Orders page Reprint opens the real review dialog before any print request"
   };
   const exports = {};
   const noUi = () => null;
+  let attempts = 0;
   vm.runInNewContext(compile("../src/features/admin/pages/OrdersPage.tsx"), {
     exports,
     window,
     document,
-    require: (name) => {
+    URLSearchParams,
+    require: function resolve(name) {
       if (name === "react") return React;
       if (name === "react/jsx-runtime") return jsx;
       if (name === "lucide-react") return new Proxy({}, { get: () => noUi });
       if (name === "react-router-dom")
-        return { useNavigate: () => noUi, useSearchParams: () => [new URLSearchParams()] };
+        return {
+          useNavigate: () => noUi,
+          useSearchParams: () => React.useState(() => new URLSearchParams()),
+        };
       if (name === "react-hot-toast")
         return { __esModule: true, default: { success() {}, error() {} } };
-      if (name.endsWith("orderApi")) return { listOrders: async () => [source] };
+      if (name.endsWith("staffWorkflow")) return { useStaffWorkflow: () => ({ timeZone: "UTC" }) };
+      if (name.endsWith("useOrderHistory")) {
+        const hooks = {};
+        vm.runInNewContext(compile("../src/features/admin/lib/useOrderHistory.ts"), {
+          exports: hooks,
+          window,
+          require: resolve,
+        });
+        return hooks;
+      }
+      if (name.endsWith("orderList")) {
+        const exports = {};
+        vm.runInNewContext(compile("../src/features/admin/lib/orderList.ts"), {
+          exports,
+          require: resolve,
+        });
+        return exports;
+      }
+      if (name.endsWith("orderSessions") || name.endsWith("shopDay")) {
+        const helpers = {};
+        vm.runInNewContext(compile("../src/features/admin/lib/" + name.split("/").pop() + ".ts"), {
+          exports: helpers,
+          require: () => ({ paymentGroupKey: (row) => row.id }),
+        });
+        return helpers;
+      }
+      if (name.endsWith("kitchenRouting")) {
+        const routing = {};
+        vm.runInNewContext(compile("../src/features/admin/lib/kitchenRouting.ts"), {
+          exports: routing,
+        });
+        return routing;
+      }
+      if (name.endsWith("paymentReceipt")) return { queuePaymentReceipt: assert.fail };
+      if (name.endsWith("orderApi"))
+        return {
+          listOrders: async ({ shopDay, status, paymentStatus }) => {
+            if (!shopDay) {
+              assert.equal(status, "OPEN");
+              assert.equal(paymentStatus, "UNPAID");
+              return [{ ...source, splitBillId: "split", splitTenders: [{ amount: 3.75 }] }];
+            }
+            assert.match(shopDay, /^\d{4}-\d{2}-\d{2}$/);
+            if (++attempts === 1) throw Error("Orders offline");
+            return [source];
+          },
+        };
       if (name.endsWith("paymentApi"))
         return { confirmPayment: async () => assert.fail("no payment") };
       if (name.endsWith("printJobApi")) return api;
       if (name.endsWith("KitchenReprintDialog")) return { KitchenReprintDialog: load(api) };
+      if (name.endsWith("ReceiptDialog")) return { ReceiptDialog: noUi };
+      if (name.endsWith("StripePaymentReview")) return { StripePaymentReview: noUi };
       if (name.endsWith("OrderGroupPaymentDialog")) return { OrderGroupPaymentDialog: noUi };
       if (name.endsWith("orderDisplaySummary")) {
         const exports = {};
-        vm.runInNewContext(compile("../src/features/admin/lib/orderDisplaySummary.ts"), { exports });
+        vm.runInNewContext(compile("../src/features/admin/lib/orderDisplaySummary.ts"), {
+          exports,
+        });
         return exports;
       }
       if (name.endsWith("kitchenReprintIntent")) return { KitchenReprintIntents };
@@ -343,8 +403,7 @@ test("Orders page Reprint opens the real review dialog before any print request"
         return { isNativeKitchenPrintServiceAvailable: () => false };
       if (name.endsWith("socket"))
         return { createAppSocket: () => ({ on() {}, connect() {} }), destroyAppSocket() {} };
-      if (name.endsWith("paymentSocket"))
-        return { applyPaymentConfirmation: (orders) => orders };
+      if (name.endsWith("paymentSocket")) return { applyPaymentConfirmation: (orders) => orders };
       if (name.includes("/shared/ui/")) return new Proxy({}, { get: () => noUi });
       throw Error(`Unexpected page dependency ${name}`);
     },
@@ -354,6 +413,15 @@ test("Orders page Reprint opens the real review dialog before any print request"
   const root = createRoot(element);
   try {
     await React.act(async () => root.render(React.createElement(exports.OrdersPage)));
+    assert.match(element.textContent, /Orders offline/);
+    assert.doesNotMatch(element.textContent, /Sample data/);
+    await React.act(async () => button(element, "Retry").click());
+    assert.match(element.textContent, /Open orders on this day/);
+    assert.match(element.textContent, /Review full bill/);
+    await React.act(async () => button(element, "View all open bills").click());
+    assert.match(element.textContent, /Amount due6\.25/);
+    await React.act(async () => button(element, "Back to daily history").click());
+    assert.match(element.textContent, /Open orders on this day/);
     assert(
       !element.querySelector('[role="dialog"]'),
       element.querySelector('[role="alert"]')?.textContent || "Dialog should be closed",

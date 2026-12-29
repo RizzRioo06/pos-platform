@@ -1,3 +1,4 @@
+import type { ShopPresentation } from "../../shared/presentation";
 import type { CustomerMenuResponse } from "../../api/customerMenuApi";
 import type { MenuItem } from "../../types/domain";
 import { deployment } from "../../config/runtime";
@@ -52,7 +53,7 @@ export async function loadPublicPriceVisibility(shop: PublicShop, signal: AbortS
   return result.data.showPublicPrices as boolean;
 }
 export type PublicShopId = string;
-export interface PublicShop {
+export interface PublicShop extends Partial<ShopPresentation> {
   id: PublicShopId;
   label: string;
   apiUrl: string;

@@ -1,3 +1,4 @@
+import type { ShopPresentation } from "../../shared/presentation";
 export const SHOWCASE_COPY = {
   home: "Home",
   menu: "Our menu",
@@ -14,8 +15,7 @@ export const SHOWCASE_COPY = {
   eyebrow: "WELCOME TO OUR SHOP",
   title: "Good food.",
   subtitle: "Feels like home.",
-  intro:
-    "Good food, a cup of tea, and a place to feel at home.",
+  intro: "Good food, a cup of tea, and a place to feel at home.",
   viewMenu: "View menu",
   findShops: "Find us",
   heroDish: "Food and drinks",
@@ -37,8 +37,7 @@ export const SHOWCASE_COPY = {
   empty: "Our featured dishes will be back soon.",
   shopsLabel: "A WARM WELCOME.",
   shopsTitle: "Come find us.",
-  shopsText:
-    "Choose a shop and find your way to our door.",
+  shopsText: "Choose a shop and find your way to our door.",
   map: "Get directions",
   call: "Call the shop",
   facebook: "Facebook",
@@ -52,3 +51,64 @@ export const SHOWCASE_COPY = {
   featured: "Featured dishes",
   viewDetails: "View dish details",
 };
+
+const shopCopy = {
+  ...SHOWCASE_COPY,
+  menu: "Our catalog",
+  title: "Welcome.",
+  subtitle: "Take a look around.",
+  intro: "Browse our selection, find our shop or get in touch with our team.",
+  viewMenu: "View catalog",
+  heroDish: "Our selection",
+  heroDetail: "Explore the catalog",
+  dine: "Visit us",
+  dineText: "Find our location and plan your visit.",
+  take: "Browse",
+  takeText: "Explore the selection at your own pace.",
+  deliver: "Get in touch",
+  deliverText: "Ask our team about an item or its availability.",
+  popularLabel: "IN THE SHOP",
+  popularTitle: "Featured items",
+  popularText: "A closer look at our selection.",
+  error: "We couldn’t load the selection right now.",
+  empty: "Check back soon for featured items.",
+  shopDetail: "Shop",
+  footerText: "Thank you for visiting our shop.",
+  featured: "Featured items",
+  viewDetails: "View item details",
+};
+const retailCopy = {
+  ...shopCopy,
+  menu: "Products",
+  title: "New in store.",
+  subtitle: "Find your next favorite.",
+  intro: "Browse the collection and contact our team about sizes, colors and availability.",
+  viewMenu: "Browse products",
+  heroDish: "Our collection",
+  heroDetail: "Discover our products",
+  dine: "In store",
+  dineText: "See the collection up close at our shop.",
+  take: "Collections",
+  takeText: "Browse products by category.",
+  popularLabel: "COLLECTION",
+  popularTitle: "Featured products",
+  popularText: "Explore our picks from the collection.",
+  shopDetail: "Retail",
+  featured: "Featured products",
+  viewDetails: "View product details",
+};
+export function storefrontCopy(profile: Partial<ShopPresentation>) {
+  const preset =
+    profile.storefrontPreset === "FOOD"
+      ? SHOWCASE_COPY
+      : profile.storefrontPreset === "RETAIL"
+        ? retailCopy
+        : shopCopy;
+  return {
+    ...preset,
+    title: profile.heroTitle || preset.title,
+    subtitle: profile.heroSubtitle || preset.subtitle,
+    intro: profile.heroDescription || preset.intro,
+    viewMenu: profile.heroButtonLabel || preset.viewMenu,
+  };
+}

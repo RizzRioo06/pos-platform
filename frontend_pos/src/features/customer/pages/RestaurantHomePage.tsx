@@ -1,4 +1,16 @@
-import { Coffee, Mail, MapPin, ShoppingBag, Truck, UtensilsCrossed } from "lucide-react";
+import { BrandImage } from "../../../shared/BrandImage";
+import { PRODUCT_IDENTITY } from "../../../config/product";
+import {
+  Store,
+  Package,
+  MessageCircle,
+  Coffee,
+  Mail,
+  MapPin,
+  ShoppingBag,
+  Truck,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { MenuItem } from "../../../types/domain";
@@ -12,7 +24,8 @@ import {
 } from "../publicMenu";
 import { usePublicShop, usePublicShops } from "../usePublicShop";
 import { getFeaturedDishes } from "../showcase";
-import { SHOWCASE_COPY } from "../showcaseCopy";
+import { presentationStyle } from "../../../shared/presentation";
+import { storefrontCopy } from "../showcaseCopy";
 import { usePublicPrices } from "../usePublicPrices";
 import { useShowcaseCarousel } from "../useShowcaseCarousel";
 import { ContactIcon } from "../components/ContactIcon";
@@ -22,16 +35,12 @@ import {
   usePublicMenuLanguage,
 } from "../components/PublicMenuLanguagePicker";
 import { PublicLegalLinks } from "../components/PublicLegalLinks";
-import {
-  PUBLIC_SITE_DESCRIPTION,
-  usePublicMetadata,
-  websiteStructuredData,
-} from "../publicMetadata";
+import { usePublicMetadata, websiteStructuredData } from "../publicMetadata";
 import "./restaurantHome.css";
 
 const catalogueShop = getPublicShop(null);
 
-function FeaturedPhoto({ item, name }: { item: MenuItem; name: string }) {
+function FeaturedPhoto({ item, name, food }: { item: MenuItem; name: string; food: boolean }) {
   const [failed, setFailed] = useState(false);
   const src = publicMenuImageUrl(item.imageUrl, catalogueShop);
   return (
@@ -45,8 +54,10 @@ function FeaturedPhoto({ item, name }: { item: MenuItem; name: string }) {
           loading="lazy"
           onError={() => setFailed(true)}
         />
-      ) : (
+      ) : food ? (
         <UtensilsCrossed aria-hidden="true" />
+      ) : (
+        <Package aria-hidden="true" />
       )}
     </div>
   );
@@ -56,15 +67,19 @@ export function RestaurantHomePage() {
   const profile = usePublicShop(catalogueShop);
   const shops = usePublicShops();
   const menuPath = `/menu?shop=${encodeURIComponent(catalogueShop.id)}`;
+  const text = storefrontCopy(profile);
+  const food = profile.storefrontPreset === "FOOD";
+  const ShopIcon = food ? Coffee : Store;
+  const ItemIcon = food ? UtensilsCrossed : Package;
+  const ContactIconType = food ? Truck : MessageCircle;
   usePublicMetadata({
     siteName: profile.name,
-    imageUrl: profile.logoUrl,
-    title: `${profile.name} | Food & Drinks`,
-    description: PUBLIC_SITE_DESCRIPTION,
+    imageUrl: profile.heroImageUrl || profile.logoUrl,
+    title: `${profile.name} | ${text.shopDetail}`,
+    description: text.intro,
     path: "/",
     structuredData: websiteStructuredData(profile.name),
   });
-  const text = SHOWCASE_COPY;
   const { language, changeLanguage } = usePublicMenuLanguage();
   const showPrices = usePublicPrices(catalogueShop);
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -103,13 +118,13 @@ export function RestaurantHomePage() {
   }, []);
 
   return (
-    <div id="top" className="restaurant-home" lang="en">
+    <div id="top" style={presentationStyle(profile)} className="restaurant-home" lang="en">
       <a className="home-skip" href="#home-main">
         {text.skip}
       </a>
       <header className="home-header home-container">
         <a href="#top" className="home-brand" aria-label={`${profile.name} home`}>
-          <img src={profile.logoUrl || "/product-placeholder.svg"} alt="" width="52" height="52" />
+          <BrandImage src={profile.logoUrl} alt="" width="52" height="52" />
           <span>
             {profile.name}
             <small>{text.shopDetail}</small>
@@ -129,7 +144,7 @@ export function RestaurantHomePage() {
         <section className="home-hero home-container" aria-labelledby="home-title">
           <div className="home-hero-copy">
             <p className="home-eyebrow home-hero-eyebrow">
-              <Coffee aria-hidden="true" />
+              <ShopIcon aria-hidden="true" />
               {text.eyebrow}
             </p>
             <h1 id="home-title">
@@ -152,16 +167,17 @@ export function RestaurantHomePage() {
           </div>
           <figure className="home-hero-art">
             <div className="home-hero-shape" aria-hidden="true" />
-            <img
+            <BrandImage
               className="home-hero-food"
-              src="/showcase-placeholder.svg"
+              src={profile.heroImageUrl}
+              fallback={PRODUCT_IDENTITY.coverUrl}
               alt={text.heroDish}
               width="960"
               height="1280"
               fetchPriority="high"
             />
             <figcaption>
-              <UtensilsCrossed aria-hidden="true" />
+              <ItemIcon aria-hidden="true" />
               <span>
                 <strong>{text.heroDish}</strong>
                 <small>{text.heroDetail}</small>
@@ -176,7 +192,7 @@ export function RestaurantHomePage() {
         >
           <article>
             <span className="home-service-icon">
-              <UtensilsCrossed aria-hidden="true" />
+              <ItemIcon aria-hidden="true" />
             </span>
             <div>
               <h2>{text.dine}</h2>
@@ -194,7 +210,7 @@ export function RestaurantHomePage() {
           </article>
           <article>
             <span className="home-service-icon">
-              <Truck aria-hidden="true" />
+              <ContactIconType aria-hidden="true" />
             </span>
             <div>
               <h2>{text.deliver}</h2>
@@ -279,10 +295,10 @@ export function RestaurantHomePage() {
             }}
           >
             {featured.map((item) => {
-              const name = publicDishName(item, language);
+              const name = publicDishName(item, language, food ? "Dish" : "Item");
               const content = (
                 <>
-                  <FeaturedPhoto item={item} name={name.text} />
+                  <FeaturedPhoto food={food} item={item} name={name.text} />
                   <div className="home-dish-copy">
                     <h3 lang={name.lang}>{name.text}</h3>
                     {showPrices && <strong>{formatCurrency(Number(item.price))}</strong>}
@@ -331,8 +347,8 @@ export function RestaurantHomePage() {
           <div className="home-footer-grid">
             <div className="home-footer-about">
               <a href="#top" className="home-footer-brand">
-                <img
-                  src={profile.logoUrl || "/product-placeholder.svg"}
+                <BrandImage
+                  src={profile.logoUrl}
                   alt=""
                   width="54"
                   height="54"

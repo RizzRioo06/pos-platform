@@ -14,7 +14,11 @@ export const errorHandler = (
   _next: NextFunction,
 ): Response => {
   // eslint-disable-next-line no-console
-  console.error(env.DEMO_HOSTED ? "Hosted demo request failed; details withheld." : err);
+  console.error(
+    env.NODE_ENV === "production" || env.DEMO_HOSTED
+      ? "Request failed. Error details withheld."
+      : err,
+  );
   if (err instanceof ApiError) {
     const extra: Record<string, unknown> = {};
     if (err.code) {

@@ -118,11 +118,16 @@ function modules(fetchImpl, env = {}, hostname = "menu.test", browser = {}) {
               defaultShop: env.VITE_PUBLIC_DEFAULT_SHOP || "north",
             },
           };
+        if (name.endsWith("/shared/BrandImage")) return load("shared/BrandImage.tsx");
+        if (name.endsWith("/config/product")) return load("config/product.ts");
+        if (name.endsWith("/shared/useBrandIdentity")) return load("shared/useBrandIdentity.ts");
+        if (name.endsWith("/presentation")) return load("shared/presentation.ts");
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "react-router-dom") return router;
         if (name === "@radix-ui/react-dialog") return dialog;
         if (name === "lucide-react") return new Proxy({}, { get: () => () => null });
+        if (name.endsWith("/legacyBoxFee")) return load("shared/legacyBoxFee.ts");
         if (name.endsWith("/api/client")) return { API_BASE_URL: "https://local-api.test" };
         if (name.endsWith("/LanguageContext"))
           return { useLanguage: () => ({ language: "EN", setLanguage() {} }) };
@@ -287,6 +292,7 @@ async function mount(
   home = false,
   browser = {},
   prices = true,
+  presentation = {},
 ) {
   const mod = modules(
     (url, options) => {
@@ -308,6 +314,7 @@ async function mount(
                 : "https://maps.example.test/demo-map-north",
               lineId: url.includes("api2.") ? null : "@demo_shop_a",
               logoUrl: "/uploads/images/demo-logo.png",
+              ...presentation,
             },
           }),
         });
@@ -1291,4 +1298,59 @@ test("hosted demo menu, profile and price reads retain only the matching access 
   assert.equal(calls.length, 3);
   for (const options of calls) assert.equal(options.credentials, "same-origin");
   assert.equal(publicMenu.publicRequestCredentials({ apiUrl: "https://unrelated.test" }), "omit");
+});
+
+test("retail landing uses shop-hosted media, escaped custom copy, readable color and product terms", async () => {
+  const brand = {
+    storefrontPreset: "RETAIL",
+    heroTitle: "<b>New shoes</b>",
+    heroSubtitle: "Just in",
+    heroDescription: "Browse all styles",
+    heroButtonLabel: "Find a pair",
+    brandColor: "#ffffff",
+    accentColor: "#2468ac",
+    heroImageUrl: "/uploads/images/shoes.webp",
+  };
+  const fetchCatalog = async () => response(menu("Store"));
+  const home = await mount(fetchCatalog, "/", true, {}, true, brand);
+  try {
+    assert.equal(home.element.querySelector("#home-title").textContent, "<b>New shoes</b>Just in");
+    assert.equal(home.element.querySelector("#home-title b"), null);
+    assert.equal(home.element.querySelector(".home-button-primary").textContent, "Find a pair");
+    assert.equal(
+      home.element.querySelector(".home-hero-food").src,
+      "https://api.example.test/uploads/images/shoes.webp",
+    );
+    assert.doesNotMatch(home.element.textContent, /Good food|Dine-in|Takeaway|Featured dishes/);
+    const style = home.element.querySelector(".restaurant-home").style;
+    assert.equal(style.getPropertyValue("--home-accent"), "#2468ac");
+    assert.notEqual(style.getPropertyValue("--home-brand"), "#ffffff");
+  } finally {
+    await home.close();
+  }
+  const catalog = await mount(fetchCatalog, "/menu?shop=south", false, {}, true, brand);
+  try {
+    assert.match(catalog.element.textContent, /All products/);
+    assert.doesNotMatch(catalog.element.textContent, /dishes|food and drinks/);
+    assert.equal(document.title, "South Tea | South Products");
+  } finally {
+    await catalog.close();
+  }
+});
+test("neutral shop ignores invalid color and external cover paths", async () => {
+  const page = await mount(async () => response(menu("Demo")), "/", true, {}, true, {
+    storefrontPreset: "SHOP",
+    brandColor: "url(https://example.test)",
+    heroImageUrl: "https://example.test/image.png",
+  });
+  try {
+    assert.equal(
+      page.element.querySelector(".home-hero-food").getAttribute("src"),
+      "/showcase-placeholder.svg",
+    );
+    assert.match(page.element.textContent, /View catalog/);
+    assert.doesNotMatch(page.element.innerHTML, /url\(https:\/\/example.test\)/);
+  } finally {
+    await page.close();
+  }
 });

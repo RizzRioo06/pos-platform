@@ -1,3 +1,5 @@
+import { useAuthStore } from "../../../stores/authStore";
+import { isDeliveryTable } from "../deliveryTable";
 import { shopLogoUrl } from "../../../shared/shopProfile";
 import { Clipboard, Download, Edit, Plus, Printer, Trash2, X, Eye } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { createTable, deleteTable, listTables, updateTable } from "../../../api/tableApi";
 import { getShopSettings, type ShopSettings } from "../../../api/settingsApi";
-import { listOrders } from "../../../api/orderApi";
+import { useTableOrders } from "../lib/useOrderHistory";
 import { API_BASE_URL } from "../../../api/client";
 import { deployment } from "../../../config/runtime";
 import type { RestaurantTable, Order } from "../../../types/domain";
@@ -39,29 +41,29 @@ const getDeliveryQrUrl = (baseUrl: string) =>
 
 const getDeliveryUrl = (baseUrl: string) => `${normalizeBaseUrl(baseUrl)}/delivery`;
 
-const isDeliveryTable = (table?: RestaurantTable | null) =>
-  table?.name.trim().toLowerCase() === "delivery";
-
-const isPaidOrder = (order: Order) =>
-  order.paymentStatus === "PAID" || order.paymentStatus === "CONFIRMED";
-
-const isCancelledOrder = (order: Order) => order.status === "CANCELLED";
-
-const isActiveOrder = (order: Order) => !isPaidOrder(order) && !isCancelledOrder(order);
+import {
+  isPayableOrder as isActiveOrder,
+  nonTableLinks,
+  openOrdersPath,
+} from "../lib/orderSessions";
+import { getOrderDisplaySummary } from "../lib/orderDisplaySummary";
 
 export function TablesPage() {
+  const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
   const navigate = useNavigate();
   const [tables, setTables] = useState<RestaurantTable[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const { orders, loading: ordersLoading, loadError: orderError, loadOrders } = useTableOrders();
+  const [tableError, setTableError] = useState("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<RestaurantTable | null>(null);
-  const [qrPreviewUrl, setQrPreviewUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ source: string; url: string | null }>();
   const [shopSettings, setShopSettings] = useState<ShopSettings | null>(null);
   const [formValues, setFormValues] = useState({
     name: "",
+    deliveryLink: false,
     availabilityMode: "AUTO" as RestaurantTable["availabilityMode"],
   });
 
@@ -69,21 +71,16 @@ export function TablesPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setTableError("");
     try {
-      const [tablesData, ordersData, settingsData] = await Promise.all([
-        listTables(),
-        listOrders({ status: "OPEN", paymentStatus: "UNPAID", limit: 200 }),
-        getShopSettings(),
-      ]);
+      const [tablesData, settingsData] = await Promise.all([listTables(), getShopSettings()]);
       setTables(tablesData ?? []);
-      setOrders(ordersData ?? []);
       setShopSettings(settingsData);
       setSelectedTableId((currentTableId) => currentTableId ?? tablesData?.[0]?.id ?? null);
     } catch (error) {
       setTables([]);
-      setOrders([]);
       setShopSettings(null);
-      toast.error(getErrorMessage(error, "Unable to load data"));
+      setTableError(getErrorMessage(error, "Unable to load tables"));
     } finally {
       setLoading(false);
     }
@@ -99,11 +96,7 @@ export function TablesPage() {
   );
 
   const deliveryActiveTotal = useMemo(
-    () =>
-      deliveryActiveOrders.reduce(
-        (sum, order) => sum + Number(order.grandTotal || order.totalAmount || 0),
-        0,
-      ),
+    () => getOrderDisplaySummary(deliveryActiveOrders, []).due.total,
     [deliveryActiveOrders],
   );
 
@@ -113,6 +106,13 @@ export function TablesPage() {
       { status: "OCCUPIED" | "EMPTY" | "DISABLED"; ordersCount: number; total: number }
     > = {};
 
+    const byTable = new Map<string, Order[]>();
+    for (const order of orders) {
+      if (!order.tableId || !isActiveOrder(order)) continue;
+      const group = byTable.get(order.tableId) ?? [];
+      group.push(order);
+      byTable.set(order.tableId, group);
+    }
     tables.forEach((table) => {
       if (isDeliveryTable(table)) {
         map[table.id] = {
@@ -127,11 +127,8 @@ export function TablesPage() {
         return;
       }
 
-      const tableOrders = orders.filter((o) => o.tableId === table.id && isActiveOrder(o));
-      const total = tableOrders.reduce(
-        (sum, o) => sum + Number(o.grandTotal || o.totalAmount || 0),
-        0,
-      );
+      const tableOrders = byTable.get(table.id) ?? [];
+      const total = getOrderDisplaySummary(tableOrders, []).due.total;
 
       map[table.id] = {
         status: !table.isActive ? "DISABLED" : tableOrders.length > 0 ? "OCCUPIED" : "EMPTY",
@@ -150,48 +147,42 @@ export function TablesPage() {
 
   const selectedTableIsDelivery = isDeliveryTable(selectedTable);
 
-  useEffect(() => {
-    if (!selectedTable) {
-      setQrPreviewUrl(null);
-      return;
-    }
+  const qrSource = !selectedTable
+    ? null
+    : selectedTableIsDelivery
+      ? getDeliveryQrUrl(customerBaseUrl)
+      : getQrUrl(selectedTable.id, customerBaseUrl);
+  const qrPreviewUrl = preview?.source === qrSource ? preview.url : undefined;
 
+  useEffect(() => {
+    setPreview(undefined);
+    if (!qrSource) return;
     const controller = new AbortController();
-    let objectUrl: string | null = null;
+    let objectUrl: string | undefined;
 
     const loadQrPreview = async () => {
       try {
-        const response = await fetch(
-          selectedTableIsDelivery
-            ? getDeliveryQrUrl(customerBaseUrl)
-            : getQrUrl(selectedTable.id, customerBaseUrl),
-          { signal: controller.signal },
-        );
-        if (!response.ok) {
-          throw new Error("Unable to load QR preview");
-        }
-
+        const response = await fetch(qrSource, { signal: controller.signal });
+        if (!response.ok) throw new Error("Unable to load QR preview");
         const blob = await response.blob();
+        if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
-        setQrPreviewUrl(objectUrl);
+        setPreview({ source: qrSource, url: objectUrl });
       } catch (error) {
         if (controller.signal.aborted) return;
-        setQrPreviewUrl(null);
+        setPreview({ source: qrSource, url: null });
         console.error(error);
       }
     };
 
     void loadQrPreview();
-
     return () => {
       controller.abort();
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [customerBaseUrl, selectedTable, selectedTableIsDelivery]);
+  }, [qrSource]);
 
-  const onlineActiveOrders = useMemo(
+  const nonTableOrders = useMemo(
     () =>
       orders.filter(
         (order) =>
@@ -201,18 +192,14 @@ export function TablesPage() {
     [orders],
   );
 
-  const onlineActiveTotal = useMemo(
-    () =>
-      onlineActiveOrders.reduce(
-        (sum, order) => sum + Number(order.grandTotal || order.totalAmount || 0),
-        0,
-      ),
-    [onlineActiveOrders],
+  const nonTableTotal = useMemo(
+    () => getOrderDisplaySummary(nonTableOrders, []).due.total,
+    [nonTableOrders],
   );
 
   const openCreate = () => {
     setEditingTable(null);
-    setFormValues({ name: "", availabilityMode: "AUTO" });
+    setFormValues({ name: "", deliveryLink: false, availabilityMode: "AUTO" });
     setShowForm(true);
   };
 
@@ -220,6 +207,7 @@ export function TablesPage() {
     setEditingTable(table);
     setFormValues({
       name: table.name,
+      deliveryLink: isDeliveryTable(table),
       availabilityMode: table.availabilityMode,
     });
     setShowForm(true);
@@ -242,6 +230,7 @@ export function TablesPage() {
         toast.success("Table updated");
       } else {
         const created = await createTable({
+          deliveryLink: formValues.deliveryLink,
           name,
           availabilityMode: formValues.availabilityMode,
         });
@@ -274,7 +263,7 @@ export function TablesPage() {
     try {
       const updated = await updateTable(table.id, { availabilityMode: "AUTO" });
       setTables((prev) => prev.map((item) => (item.id === table.id ? updated : item)));
-      toast.success("Table now follows the automatic 5 AM–9 PM schedule");
+      toast.success("Table now follows the shop’s automatic schedule");
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to update table schedule"));
     }
@@ -287,7 +276,7 @@ export function TablesPage() {
       await deleteTable(confirmDelete.id);
       setTables((prev) => prev.filter((table) => table.id !== confirmDelete.id));
       if (selectedTableId === confirmDelete.id) {
-        setSelectedTableId(tables[0]?.id ?? null);
+        setSelectedTableId(tables.find((table) => table.id !== confirmDelete.id)?.id ?? null);
       }
       toast.success("Table deleted");
     } catch (error) {
@@ -455,22 +444,41 @@ export function TablesPage() {
     printWindow.document.close();
   };
 
+  if (tableError || orderError)
+    return (
+      <div role="alert" className="rounded-xl border border-border bg-card p-4">
+        Table balances unavailable. {tableError || orderError}{" "}
+        <button
+          type="button"
+          className="font-semibold underline"
+          onClick={() => {
+            if (tableError) void loadData();
+            void loadOrders();
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  if (loading || ordersLoading) return <Skeleton className="h-40" />;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2>Table Management</h2>
+          <h2>{isAdmin ? "Table Management" : "Tables"}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Restaurant floor layout with live order monitoring
           </p>
         </div>
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-        >
-          <Plus className="h-5 w-5" />
-          Add Table
-        </button>
+        {isAdmin && (
+          <button
+            onClick={openCreate}
+            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
+          >
+            <Plus className="h-5 w-5" />
+            Add Table
+          </button>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -485,55 +493,54 @@ export function TablesPage() {
           </h3>
         </div>
         <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-sm text-muted-foreground">Online Active Orders</p>
+          <p className="text-sm text-muted-foreground">Orders without a table</p>
           <div className="mt-2 flex items-end justify-between gap-3">
-            <h3>{onlineActiveOrders.length}</h3>
+            <h3>{nonTableOrders.length}</h3>
             <span className="text-sm font-medium text-primary">
-              {formatCurrency(onlineActiveTotal)}
+              {formatCurrency(nonTableTotal)}
             </span>
           </div>
         </div>
       </div>
 
-      {onlineActiveOrders.length > 0 && (
+      {nonTableOrders.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold">Online Orders</h3>
+              <h3 className="text-base font-semibold">Open orders without a table</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Delivery and takeaway orders are tracked separately from physical tables.
+                Includes unpaid orders from earlier days.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate("/admin/orders?section=online")}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-            >
-              <Eye className="h-4 w-4" />
-              View Active Orders
-            </button>
+            {nonTableLinks(nonTableOrders).map((link) => (
+              <button
+                key={link.path}
+                type="button"
+                onClick={() => navigate(link.path)}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+              >
+                <Eye className="h-4 w-4" />
+                {link.label} ({link.count})
+              </button>
+            ))}
           </div>
         </section>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        {loading ? (
-          <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-32" />
-            ))}
-          </div>
-        ) : tables.length === 0 ? (
+        {tables.length === 0 ? (
           <EmptyState
             title="No tables yet"
-            description="Create the first table to start managing orders."
+            description={isAdmin ? "Create the first table to start managing orders." : undefined}
             action={
-              <button
-                onClick={openCreate}
-                className="mt-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-              >
-                Add Table
-              </button>
+              isAdmin && (
+                <button
+                  onClick={openCreate}
+                  className="mt-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
+                >
+                  Add Table
+                </button>
+              )
             }
           />
         ) : (
@@ -602,40 +609,42 @@ export function TablesPage() {
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    onClick={() => openEdit(selectedTable)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary"
-                  >
-                    <Edit className="h-3.5 w-3.5" />
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleToggleTableActive(selectedTable)}
-                    className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                      selectedTable.isActive
-                        ? "bg-amber-500/10 text-amber-700"
-                        : "bg-success/10 text-success"
-                    }`}
-                  >
-                    {selectedTable.isActive ? "Close manually" : "Open manually"}
-                  </button>
-                  {selectedTable.availabilityMode !== "AUTO" && (
+                {isAdmin && (
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
-                      onClick={() => handleUseAutomaticSchedule(selectedTable)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-500/10 px-3 py-1.5 text-xs font-medium text-blue-700"
+                      onClick={() => openEdit(selectedTable)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary"
                     >
-                      Use automatic
+                      <Edit className="h-3.5 w-3.5" />
+                      Edit
                     </button>
-                  )}
-                  <button
-                    onClick={() => setConfirmDelete(selectedTable)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
-                  </button>
-                </div>
+                    <button
+                      onClick={() => handleToggleTableActive(selectedTable)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                        selectedTable.isActive
+                          ? "bg-amber-500/10 text-amber-700"
+                          : "bg-success/10 text-success"
+                      }`}
+                    >
+                      {selectedTable.isActive ? "Close manually" : "Open manually"}
+                    </button>
+                    {selectedTable.availabilityMode !== "AUTO" && (
+                      <button
+                        onClick={() => handleUseAutomaticSchedule(selectedTable)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-blue-500/10 px-3 py-1.5 text-xs font-medium text-blue-700"
+                      >
+                        Use automatic
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setConfirmDelete(selectedTable)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Scrollable Content */}
@@ -658,7 +667,16 @@ export function TablesPage() {
                     </p>
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Auto hours:</span>
-                      <span className="font-medium">5:00 AM - 9:00 PM</span>
+                      <span className="font-medium">
+                        {selectedTable.schedule?.opensAt
+                          ? selectedTable.schedule.opensAt === "00:00" &&
+                            selectedTable.schedule.closesAt === "00:00"
+                            ? "All day"
+                            : selectedTable.schedule.opensAt +
+                              " – " +
+                              selectedTable.schedule.closesAt
+                          : "Shop hours"}
+                      </span>
                     </p>
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Created:</span>
@@ -687,7 +705,7 @@ export function TablesPage() {
                       />
                     ) : (
                       <div className="mx-auto flex h-[240px] w-full max-w-[240px] items-center justify-center rounded-lg bg-muted/40 text-sm text-muted-foreground">
-                        Unable to load QR preview
+                        {qrPreviewUrl === null ? "Unable to load QR preview" : "Loading QR preview…"}
                       </div>
                     )}
                     <div className="mt-3 rounded-lg bg-muted/30 p-2 text-left">
@@ -741,7 +759,7 @@ export function TablesPage() {
                 {/* View Orders Button */}
                 {selectedTableIsDelivery && (
                   <button
-                    onClick={() => navigate("/admin/orders?section=online")}
+                    onClick={() => navigate(openOrdersPath("online"))}
                     className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
                   >
                     <Eye className="h-4 w-4 inline mr-2" />
@@ -770,7 +788,7 @@ export function TablesPage() {
         </aside>
       </div>
 
-      {showForm && (
+      {isAdmin && showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-hidden">
           <div className="relative w-full max-w-md rounded-xl border border-border bg-card p-6">
             <button
@@ -781,6 +799,15 @@ export function TablesPage() {
               <X className="h-4 w-4" />
             </button>
             <h3 className="mb-4">{editingTable ? "Edit Table" : "Add Table"}</h3>
+            <label className="mb-4 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={formValues.deliveryLink}
+                disabled={Boolean(editingTable)}
+                onChange={(e) => setFormValues({ ...formValues, deliveryLink: e.target.checked })}
+              />
+              Delivery QR instead of a dine-in table. This choice stays fixed after creation.
+            </label>
             <div className="space-y-4">
               <div>
                 <label className="text-sm">Table Name</label>
@@ -808,7 +835,7 @@ export function TablesPage() {
                   }
                   className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
                 >
-                  <option value="AUTO">Automatic (open 5 AM - 9 PM)</option>
+                  <option value="AUTO">Automatic (shop hours)</option>
                   <option value="MANUAL_OPEN">Manually open</option>
                   <option value="MANUAL_CLOSED">Manually closed</option>
                 </select>
@@ -835,9 +862,9 @@ export function TablesPage() {
       )}
 
       <ConfirmDialog
-        open={!!confirmDelete}
+        open={isAdmin && !!confirmDelete}
         title="Delete table?"
-        description="This removes the table from QR ordering. Existing orders keep their own order records."
+        description="Settle or cancel unpaid orders first. Deleting the table removes its QR destination and keeps past order records."
         confirmText="Delete"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(null)}

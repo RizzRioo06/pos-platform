@@ -53,6 +53,8 @@ enum PaymentStatus {
 }
 
 enum PaymentMethod {
+  SPLIT
+  CARD
   CASH
   PROMPTPAY
 }
@@ -120,6 +122,27 @@ model ShopSettings {
   id           String   @id @default("shop")
   kitchenMode KitchenMode @default(PRINT)
   kitchenModeVersion Int @default(0)
+  orderingVersion Int @default(0)
+  stockedProductDefault Boolean @default(false)
+  previousOrdering Json?
+  tableOrdering Boolean @default(true)
+  automaticKitchen Boolean @default(true)
+  printReceiptByDefault Boolean @default(true)
+  acceptCash Boolean @default(true)
+  acceptPromptPay Boolean @default(true)
+  defaultOrderType OrderType?
+  defaultDeliveryFee Decimal? @db.Decimal(10, 2)
+  defaultBoxFee Decimal? @db.Decimal(10, 2)
+  opensAt String? @db.VarChar(5)
+  closesAt String? @db.VarChar(5)
+  storefrontPreset String @default("SHOP") @db.VarChar(12)
+  brandColor String? @db.VarChar(7)
+  accentColor String? @db.VarChar(7)
+  heroImageUrl String?
+  heroTitle String? @db.VarChar(80)
+  heroSubtitle String? @db.VarChar(80)
+  heroDescription String? @db.VarChar(300)
+  heroButtonLabel String? @db.VarChar(40)
   showPublicPrices Boolean @default(true)
   name         String   @default("Your shop")
   logoUrl      String?
@@ -141,6 +164,7 @@ model ShopSettings {
 }
 
 model Table {
+  deliveryLink Boolean @default(false)
   id               String                @id @default(uuid()) @db.Uuid
   name             String
   isActive         Boolean               @default(true)
@@ -157,6 +181,7 @@ enum TableAvailabilityMode {
 }
 
 model Category {
+  scheduledOnly Boolean @default(false)
   id          String     @id @default(uuid()) @db.Uuid
   nameEn      String
   nameMy      String
@@ -173,6 +198,12 @@ model Category {
 
 model MenuItem {
   id               String   @id @default(uuid()) @db.Uuid
+  sku              String?  @unique @db.VarChar(64)
+  barcode          String?  @unique @db.VarChar(80)
+  productCode      String?  @db.VarChar(64)
+  variantSize      String?  @db.VarChar(40)
+  variantColor     String?  @db.VarChar(40)
+  sendToKitchen    Boolean  @default(true)
   categoryId       String   @db.Uuid
   nameEn           String
   nameMy           String
@@ -203,6 +234,9 @@ model MenuItem {
   linkedModifierOption ModifierOption?
   recipeItems          RecipeItem[]
   dishAdjustments      DishAdjustment[]
+  productReceipts      ProductReceipt[]
+  purchaseLines        PurchaseLine[]
+  stockMovements       ProductMovement[]
 
   @@index([categoryId])
   @@index([isActive, categoryId, createdAt])
@@ -345,10 +379,12 @@ model Expense {
 }
 
 model DishAdjustment {
+  costSnapshot CostSnapshot?
   id         String               @id @default(uuid()) @db.Uuid
   menuItemId String               @db.Uuid
   quantity   Int
   reason     DishAdjustmentReason
+  trackedAtUse Boolean? // Null for older staff use records
   createdAt  DateTime             @default(now())
 
   menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
@@ -447,12 +483,19 @@ model DailySpecial {
 }
 
 model Order {
+  automaticKitchen Boolean @default(true)
+  loyaltySale LoyaltySale?
+  customerLink CustomerOrder?
+  splitBillId String? @db.Uuid
+  splitTenders SplitTender[]
+  @@index([splitBillId])
   id             String         @id @default(uuid()) @db.Uuid
   orderNumber    String         @unique
   orderType      OrderType
   status         OrderStatus    @default(OPEN)
   paymentStatus  PaymentStatus  @default(UNPAID)
   paymentMethod  PaymentMethod?
+  paymentId     String?       @db.Uuid
   paidAt         DateTime?
   receivedAmount Decimal?       @db.Decimal(10, 2)
   changeAmount   Decimal?       @db.Decimal(10, 2)
@@ -467,12 +510,14 @@ model Order {
   deliverySessionCode String?
 
   deliveryFee Decimal @default(0) @db.Decimal(10, 2)
+  discountAmount Decimal @default(0) @db.Decimal(10, 2)
   subtotal    Decimal @db.Decimal(10, 2)
   grandTotal  Decimal @db.Decimal(10, 2)
 
   items OrderItem[]
   printJobs PrintJob[]
   kitchenTickets KitchenTicket[]
+  stripePayments StripePayment[]
   idempotencyKey OrderIdempotencyKey?
   table Table?      @relation(fields: [tableId], references: [id], onDelete: SetNull)
 
@@ -484,7 +529,68 @@ model Order {
   @@index([orderType])
   @@index([status])
   @@index([paymentStatus])
+  @@index([paymentId])
+  @@index([paidAt])
   @@index([createdAt])
+}
+
+enum StripePaymentState {
+  CREATING
+  OPEN
+  PENDING
+  FAILED
+  CANCELLED
+  EXPIRED
+  PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+// One attempt per Checkout Session. Only an unresolved attempt holds the unique slot.
+model StripePayment {
+  splitTender SplitTender?
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @db.Uuid
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  activeOrderId String? @unique @db.Uuid
+  sessionId String? @unique
+  intentId String? @unique
+  chargeId String? @unique
+  amount Int
+  currency String @default("thb")
+  promptPay Boolean
+  method PaymentMethod?
+  status StripePaymentState @default(CREATING)
+  failureCode String?
+  expiresAt DateTime
+  paidAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  refunds StripeRefund[]
+
+  @@index([orderId, createdAt])
+}
+
+model StripeRefund {
+  id String @id @default(uuid()) @db.Uuid
+  paymentId String @db.Uuid
+  payment StripePayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  refundId String? @unique
+  actorId String? @db.Uuid
+  amount Int
+  status String
+  succeededAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([paymentId])
+  @@index([succeededAt])
+}
+
+model StripeWebhookEvent {
+  id String @id
+  type String
+  processedAt DateTime @default(now())
 }
 
 model OrderIdempotencyKey {
@@ -537,9 +643,18 @@ model PrintJob {
 }
 
 model OrderItem {
+  costSnapshot CostSnapshot?
   id         String @id @default(uuid()) @db.Uuid
   orderId    String @db.Uuid
   menuItemId String? @db.Uuid
+  soldSku       String? @db.VarChar(64)
+  trackedAtSale Boolean?
+  sendToKitchen Boolean @default(true)
+  returns       RetailReturn[]
+  retailCost    RetailSaleCost?
+  soldNameEn String?
+  soldNameMy String?
+  soldNameTh String?
   manualName String?
   manualReason String?
   manualPrintToKitchen Boolean @default(false)
@@ -550,6 +665,7 @@ model OrderItem {
   addOnTotal    Decimal @default(0) @db.Decimal(10, 2)
   modifierTotal Decimal @default(0) @db.Decimal(10, 2)
   boxFeeTotal   Decimal @default(0) @db.Decimal(10, 2)
+  discountAmount Decimal @default(0) @db.Decimal(10, 2)
   lineTotal     Decimal @db.Decimal(10, 2)
   customerNote  String? @db.VarChar(500)
 
@@ -649,4 +765,348 @@ model OrderItemModifier {
 
   @@index([orderItemId])
   @@index([modifierOptionId])
+}
+
+// Retain actor and entity identifiers even if the staff account or table is retired.
+model AuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  action     String
+  entityType String
+  entityId   String
+  actorId    String?
+  details    Json
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+}
+
+// Immutable adjustments against a paid line. The original sale and receipt stay intact.
+model RetailReturn {
+  id             String    @id @db.Uuid
+  orderItemId    String    @db.Uuid
+  orderItem      OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  quantity       Int
+  restocked      Boolean
+  replacementSku String?   @db.VarChar(64)
+  replacementCost Decimal? @db.Decimal(10, 2)
+  refund         Decimal   @db.Decimal(10, 2)
+  actorId        String
+  createdAt      DateTime  @default(now())
+
+  @@index([orderItemId])
+  @@index([createdAt])
+}
+
+model Supplier {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(120)
+  nameKey   String   @unique
+  phone     String?  @db.VarChar(40)
+  email     String?  @db.VarChar(254)
+  isActive  Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  receipts  ProductReceipt[]
+  purchaseOrders PurchaseOrder[]
+}
+
+// Snapshot the labels and cost at delivery. Later catalog edits cannot rewrite received goods.
+model ProductReceipt {
+  id           String    @id @default(uuid()) @db.Uuid
+  menuItemId   String    @db.Uuid
+  menuItem     MenuItem  @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  itemName     String
+  sku          String?   @db.VarChar(64)
+  reference    String    @db.VarChar(64)
+  supplierId   String?   @db.Uuid
+  supplier     Supplier? @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  supplierName String?   @db.VarChar(120)
+  quantity     Int
+  unitCost     Decimal?  @db.Decimal(10, 2)
+  actorId      String
+  createdAt    DateTime  @default(now())
+
+  purchaseLineId String?       @db.Uuid
+  purchaseLine   PurchaseLine? @relation(fields: [purchaseLineId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseLineId])
+  @@index([menuItemId, createdAt])
+  @@unique([menuItemId, reference])
+  @@index([supplierId, createdAt])
+  @@index([createdAt])
+}
+
+model PurchaseOrder {
+  id           String    @id @default(uuid()) @db.Uuid
+  reference    String    @unique @db.VarChar(64)
+  supplierId   String    @db.Uuid
+  supplier     Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  supplierName String    @db.VarChar(120)
+  actorId      String
+  createdAt    DateTime  @default(now())
+  closedAt     DateTime?
+  lines        PurchaseLine[]
+
+  @@index([createdAt])
+}
+
+model PurchaseLine {
+  id              String        @id @default(uuid()) @db.Uuid
+  purchaseOrderId String        @db.Uuid
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  menuItemId      String        @db.Uuid
+  menuItem        MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  sku             String?       @db.VarChar(64)
+  itemName        String
+  quantity        Int
+  received        Int           @default(0)
+  unitCost        Decimal       @db.Decimal(10, 2)
+  receipts        ProductReceipt[]
+
+  @@unique([purchaseOrderId, menuItemId])
+}
+
+// Separate relation keeps private cost data out of order payloads, sockets and receipts.
+model RetailSaleCost {
+  orderItemId String    @id @db.Uuid
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  unitCost    Decimal?  @db.Decimal(10, 2)
+}
+
+enum MovementKind {
+  OPENING
+  STOCK_ADJUSTED
+  RESTOCKED
+  STOCK_RECEIVED
+  SALE
+  CANCELLATION
+  RETURN
+  EXCHANGE
+  STAFF_USE
+  STAFF_REVERSAL
+  COUNT
+  DAMAGE
+  LOSS
+}
+
+// Private operational history. Sellable units are independent of ingredient batches.
+model ProductMovement {
+  costSnapshot CostSnapshot?
+  id          Int          @id @default(autoincrement())
+  menuItemId  String       @db.Uuid
+  menuItem    MenuItem     @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  itemName    String
+  sku         String?      @db.VarChar(64)
+  kind        MovementKind
+  before      Int?
+  after       Int?
+  reference   String?
+  actorId     String?
+  createdAt   DateTime     @default(now())
+
+  @@index([menuItemId, id])
+  @@index([kind, id])
+  @@index([reference])
+}
+
+// One optional shared drawer per shop database. Closed shifts release the unique slot.
+model CashShift {
+  id           String    @id @default(uuid()) @db.Uuid
+  openRequest  String    @unique @db.VarChar(64)
+  activeSlot   Int?      @unique
+  revision     Int       @default(0)
+  openedBy     String    @db.Uuid
+  openedAt     DateTime  @default(now())
+  openingFloat Decimal   @db.Decimal(10, 2)
+  closedBy     String?   @db.Uuid
+  closedAt     DateTime?
+  expectedCash Decimal?  @db.Decimal(16, 2)
+  countedCash  Decimal?  @db.Decimal(16, 2)
+  movements    CashMovement[]
+
+  @@index([closedAt, id])
+}
+
+enum CashMovementKind {
+  CASH
+  PROMPTPAY
+  CASH_IN
+  CASH_OUT
+  CASH_REFUND
+}
+
+model CashMovement {
+  id        String           @id @default(uuid()) @db.Uuid
+  shiftId   String           @db.Uuid
+  shift     CashShift        @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  position  Int
+  actorId   String?          @db.Uuid
+  kind      CashMovementKind
+  amount    Decimal          @db.Decimal(16, 2)
+  reason    String?          @db.VarChar(160)
+  paymentId String?          @unique @db.Uuid
+  requestId String?          @unique @db.VarChar(64)
+  createdAt DateTime         @default(now())
+
+  @@unique([shiftId, position])
+}
+
+// Shop-local dates are inclusive. Applied prices stay on the sale after expiry.
+model SalesPromotion {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @db.VarChar(80)
+  kind       String   @db.VarChar(16)
+  value      Decimal  @db.Decimal(10, 2)
+  startsOn   String   @db.VarChar(10)
+  endsOn     String   @db.VarChar(10)
+  disabledAt DateTime?
+  createdAt  DateTime @default(now())
+}
+
+// A group shares one bill ID. Each collection references one member for
+// navigation and owns its own audit, drawer and optional provider reference.
+model SplitTender {
+  id              String         @id @default(uuid()) @db.Uuid
+  requestId       String         @unique @db.Uuid
+  billId          String         @db.Uuid
+  orderId         String         @db.Uuid
+  order           Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  position        Int
+  mode            String         @db.VarChar(10)
+  method          PaymentMethod
+  amount          Decimal        @db.Decimal(10, 2)
+  received        Decimal        @db.Decimal(10, 2)
+  itemIds         String[]       @default([]) @db.Uuid
+  people          Int?
+  actorId         String?        @db.Uuid
+  stripePaymentId String?        @unique @db.Uuid
+  stripePayment   StripePayment? @relation(fields: [stripePaymentId], references: [id], onDelete: Restrict)
+  createdAt       DateTime       @default(now())
+  voidedAt        DateTime?
+  refunds         SplitRefund[]
+
+  @@unique([billId, position])
+  @@index([orderId])
+}
+
+model SplitRefund {
+  id        String      @id @default(uuid()) @db.Uuid
+  tenderId  String      @db.Uuid
+  tender    SplitTender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  requestId String      @unique @db.Uuid
+  actorId   String      @db.Uuid
+  amount    Decimal     @db.Decimal(10, 2)
+  reason    String      @db.VarChar(120)
+  createdAt DateTime    @default(now())
+
+  @@index([tenderId])
+}
+
+model CustomerProfile {
+  id        String          @id @default(uuid()) @db.Uuid
+  name      String          @db.VarChar(120)
+  phone     String?         @db.VarChar(40)
+  phoneKey  String?         @unique @db.VarChar(15)
+  email     String?         @unique @db.VarChar(254)
+  isActive  Boolean         @default(true)
+  version   Int             @default(1)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  membership LoyaltyMember?
+  orders    CustomerOrder[]
+
+  @@index([isActive, name, id])
+}
+
+// Keep private identifiers out of the scalar fields returned by shared order queries.
+model CustomerOrder {
+  id         String          @id @default(uuid()) @db.Uuid
+  customerId String          @db.Uuid
+  orderId    String          @unique @db.Uuid
+  linkedAt   DateTime        @default(now())
+  customer   CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order      Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+// Optional per-shop rules. A missing row means the program has never been enabled.
+model LoyaltyProgram {
+  id            String  @id @default("shop")
+  version       Int     @default(1)
+  enabled       Boolean
+  spendPerPoint Decimal @db.Decimal(10, 2)
+  tiers         Json
+  rewards       Json
+  updatedAt     DateTime @updatedAt
+}
+
+model LoyaltyMember {
+  customerId String          @id @db.Uuid
+  customer   CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  joinedAt   DateTime        @default(now())
+  active     Boolean         @default(true)
+  version    Int             @default(1)
+  sales      LoyaltySale[]
+  entries    LoyaltyEntry[]
+}
+
+// The original conversion rate survives later edits to the shop rules.
+model LoyaltySale {
+  orderId       String         @id @db.Uuid
+  order         Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerId    String?        @db.Uuid
+  member        LoyaltyMember? @relation(fields: [customerId], references: [customerId], onDelete: Restrict)
+  spendPerPoint Decimal        @db.Decimal(10, 2)
+  points        Int
+  createdAt     DateTime       @default(now())
+  entries       LoyaltyEntry[]
+
+  @@index([customerId])
+}
+
+enum LoyaltyAction {
+  EARN
+  REFUND
+  RESTORE
+  LINK
+  UNLINK
+  REDEEM
+  UNDO
+}
+
+model LoyaltyEntry {
+  id         Int           @id @default(autoincrement())
+  customerId String        @db.Uuid
+  member     LoyaltyMember @relation(fields: [customerId], references: [customerId], onDelete: Restrict)
+  action     LoyaltyAction
+  points     Int
+  orderId    String?       @db.Uuid
+  sale       LoyaltySale?  @relation(fields: [orderId], references: [orderId], onDelete: Restrict)
+  reward     String?       @db.VarChar(80)
+  reversesId Int?          @unique
+  reverses   LoyaltyEntry? @relation("UndoReward", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy LoyaltyEntry? @relation("UndoReward")
+  actorId    String?
+  createdAt  DateTime      @default(now())
+
+  @@index([customerId, id])
+  @@index([orderId])
+}
+
+// Private estimates captured with a single originating event. A missing
+// relation means legacy history, a null cost means incomplete evidence.
+model CostSnapshot {
+  id Int @id @default(autoincrement())
+  orderItemId String? @unique @db.Uuid
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  adjustmentId String? @unique @db.Uuid
+  adjustment DishAdjustment? @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)
+  movementId Int? @unique
+  movement ProductMovement? @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  totalCost Decimal? @db.Decimal(38, 8)
+  basis String @db.VarChar(16)
+  createdAt DateTime @default(now())
 }

@@ -1,3 +1,5 @@
+import type { MenuItem } from "../../types/domain";
+import { LEGACY_BOX_FEE } from "../../shared/legacyBoxFee";
 import type { CreateOrderPayload } from "../../api/orderApi";
 import type { CustomerCartItem, CustomerOrderType } from "../customer/customerTypes";
 
@@ -25,7 +27,7 @@ export const getManualLineUnitPrice = (item: CustomerCartItem, orderType: Custom
   item.basePrice +
   item.addOnTotal +
   item.modifierTotal +
-  (orderType !== "DINE_IN" && item.boxFeeEnabled ? Number(item.boxFeeAmount ?? 5) : 0);
+  (orderType !== "DINE_IN" && item.boxFeeEnabled ? Number(item.boxFeeAmount ?? LEGACY_BOX_FEE) : 0);
 
 export interface BuildManualOrderPayloadInput {
   orderType: CustomerOrderType;
@@ -81,3 +83,58 @@ export const buildManualOrderPayload = ({
     customerNote: item.note?.trim() || undefined,
   })),
 });
+
+// Keyboard scanners terminate with Enter. Keep numeric codes as text, including leading zeroes.
+export function findScannedItem(items: MenuItem[], query: string) {
+  const code = query.trim().toUpperCase();
+  if (!code) return null;
+  const matches = items.filter((item) =>
+    [item.sku, item.barcode].some((value) => value?.toUpperCase() === code),
+  );
+  if (matches.length !== 1) return null;
+  const item = matches[0];
+  return item &&
+    item.isActive !== false &&
+    item.isAvailable &&
+    (!item.hasStockTracking || Number(item.stock) > 0)
+    ? item
+    : null;
+}
+
+export function needsItemOptions(item: MenuItem) {
+  return Boolean(
+    item.hasActiveAddOns || item.hasActiveModifiers || item.allowAddOns || item.allowModifiers,
+  );
+}
+
+export function cartUnits(cart: CustomerCartItem[]) {
+  const units = new Map<string, number>();
+  for (const line of cart)
+    units.set(line.menuItemId, (units.get(line.menuItemId) ?? 0) + line.quantity);
+  return units;
+}
+
+export function remainingUnits(
+  item: MenuItem,
+  units: Map<string, number>,
+  editing?: CustomerCartItem,
+) {
+  if (!item.hasStockTracking) return null;
+  const reserved = units.get(item.id) ?? 0;
+  const own = editing?.menuItemId === item.id ? editing.quantity : 0;
+  return Math.max(0, Number(item.stock ?? 0) - reserved + own);
+}
+
+// Only merge an unmodified line. A cashier's note or choices belong to that line alone.
+export function addPlainUnit(cart: CustomerCartItem[], next: CustomerCartItem) {
+  const plain = cart.find(
+    (line) =>
+      line.menuItemId === next.menuItemId &&
+      !line.note &&
+      !line.addOnIds.length &&
+      !line.modifierOptionIds.length,
+  );
+  return plain
+    ? cart.map((line) => (line === plain ? { ...line, quantity: line.quantity + 1 } : line))
+    : [...cart, next];
+}

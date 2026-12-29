@@ -1,3 +1,5 @@
+import { BrandImage } from "../../../shared/BrandImage";
+import { IMAGE_GUIDANCE, IMAGE_ACCEPT } from "../../../shared/imageUpload";
 import { Button } from "../../../shared/ui/Button";
 import { Input, Textarea, Checkbox } from "../../../shared/ui/Fields";
 import { FormField } from "../../../shared/ui/FormField";
@@ -18,7 +20,11 @@ import {
 } from "../../../shared/shopProfile";
 import { getErrorMessage } from "../../../utils/errors";
 
-export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: string) => void }) {
+export function ShopProfileCard({
+  onSaved,
+}: {
+  onSaved?: (profile: Awaited<ReturnType<typeof updateShopSettings>>) => void;
+}) {
   const [form, setForm] = useState<ShopProfileForm | null>(null);
   const [original, setOriginal] = useState<ShopProfileForm | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -37,7 +43,6 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
         const next = shopProfileForm(settings);
         setForm(next);
         setOriginal(next);
-        onProfileChange?.(settings.name);
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -45,7 +50,7 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
     return () => {
       active = false;
     };
-  }, [attempt, onProfileChange]);
+  }, [attempt]);
 
   const patch = form && original ? shopProfileChanges(form, original) : {};
   const dirty = Object.keys(patch).length > 0;
@@ -65,7 +70,7 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
       const next = shopProfileForm(settings);
       setForm(next);
       setOriginal(next);
-      onProfileChange?.(settings.name);
+      onSaved?.(settings);
       toast.success("Shop profile saved");
     } catch (error) {
       setSaveError(getErrorMessage(error, "Unable to save shop profile"));
@@ -75,17 +80,10 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
   };
   const uploadLogo = async (file: File | undefined) => {
     if (!file) return;
-    if (
-      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
-    ) {
-      setSaveError("Choose a PNG, JPEG, or WebP image up to 5MB");
-      return;
-    }
     setUploading(true);
     setSaveError("");
     try {
-      setText("logoUrl", (await uploadImage(file)).url);
+      setText("logoUrl", (await uploadImage(file, "logo")).url);
     } catch (error) {
       setSaveError(getErrorMessage(error, "Unable to upload shop logo"));
     } finally {
@@ -135,19 +133,19 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
           </Button>
         </div>
       ) : !form ? (
-        <p role="status" className="p-6">
+        <p role="status" className="p-6 text-muted-foreground">
           Loading shop profile…
         </p>
       ) : (
         <form onSubmit={save} className="ui-card-body space-y-5">
           <fieldset disabled={saving || uploading} className="space-y-4 disabled:opacity-70">
             <div className="flex flex-wrap items-center gap-4">
-              <img
+              <BrandImage
                 src={logo}
                 alt="Shop logo preview"
                 width="72"
                 height="72"
-                className="h-18 w-18 rounded-lg object-contain"
+                className="h-18 w-18 rounded-lg bg-white object-contain"
               />
               <div className="space-y-1">
                 <label htmlFor="shop-logo-file" className="block text-sm">
@@ -156,14 +154,14 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
                 <Input
                   id="shop-logo-file"
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept={IMAGE_ACCEPT}
                   onChange={(event) => {
                     void uploadLogo(event.target.files?.[0]);
                     event.target.value = "";
                   }}
                   className="max-w-full"
                 />
-                <p className="text-xs text-muted-foreground">PNG, JPEG or WebP, up to 5MB.</p>
+                <p className="text-xs text-muted-foreground">{IMAGE_GUIDANCE}</p>
                 {form.logoUrl && (
                   <Button
                     type="button"
@@ -212,11 +210,18 @@ export function ShopProfileCard({ onProfileChange }: { onProfileChange?: (name: 
               </FormField>
               <div
                 aria-label="Receipt profile preview"
-                className="space-y-1 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-center text-sm"
+                className="mx-auto max-w-xs space-y-1 border-y border-dashed border-slate-400 bg-white p-5 text-center text-sm text-slate-950 shadow-sm"
               >
-                <p className="text-xs text-muted-foreground">Profile preview</p>
+                <p className="mb-3 border-b border-dashed border-slate-300 pb-2 text-xs text-slate-600">
+                  Receipt preview
+                </p>
                 {configuredLogo && (
-                  <img src={configuredLogo} alt="" className="mx-auto h-12 w-12 object-contain" />
+                  <BrandImage
+                    src={configuredLogo}
+                    fallback={null}
+                    alt=""
+                    className="mx-auto h-12 w-12 object-contain"
+                  />
                 )}
                 <strong>{form.name}</strong>
                 {[

@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { recordRetailReturn, returnRequest } from "../services/retailReturn.service";
+import { successResponse } from "../utils/response";
 /**
  * Order Routes
  *
@@ -18,7 +21,7 @@ import {
   handleCancelOrder,
   handleCancelOrderItems,
 } from "../controllers/order.controller";
-import { requireAuth } from "../middleware/auth.middleware";
+import { requireAdmin, requireAuth } from "../middleware/auth.middleware";
 
 const router = Router();
 
@@ -69,6 +72,14 @@ router.get("/public/status", handleListPublicOrderStatuses);
  * cannot drift between the two entry points.
  */
 router.post("/manual", requireAuth, handleCreateOrder);
+router.post("/:id/returns", requireAuth, requireAdmin, async (req, res) => {
+  const result = await recordRetailReturn(
+    z.string().uuid().parse(req.params.id),
+    returnRequest.parse(req.body),
+    req.user!.id,
+  );
+  successResponse(res, "Return recorded", result, 201);
+});
 
 /**
  * GET /api/v1/orders

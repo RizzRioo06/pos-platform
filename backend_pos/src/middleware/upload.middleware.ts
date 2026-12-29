@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { maxCatalogImages } from "../validators/catalogBulk";
 import multer from "multer";
 import path from "path";
 import { env } from "../config/env";
@@ -7,7 +9,7 @@ import { ensureDir, getExtensionForMime, sanitizeBaseName } from "../utils/file"
 const adminUploadDir = path.join(env.UPLOAD_DIR, "menu/admin");
 const imageUploadDir = path.join(env.UPLOAD_DIR, "images");
 
-const createImageUploader = (uploadDir: string) => {
+const createImageUploader = (uploadDir: string, bulk = false) => {
   const storage = multer.diskStorage({
     destination: (_req, _file, cb) => {
       ensureDir(uploadDir);
@@ -21,7 +23,7 @@ const createImageUploader = (uploadDir: string) => {
       }
 
       const safeBase = sanitizeBaseName(file.originalname) || "image";
-      const filename = `${Date.now()}-${safeBase}${ext}`;
+      const filename = bulk ? randomUUID() + ext : `${Date.now()}-${safeBase}${ext}`;
       cb(null, filename);
     },
   });
@@ -38,9 +40,16 @@ const createImageUploader = (uploadDir: string) => {
   return multer({
     storage,
     fileFilter,
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: {
+      fileSize: 5 * 1024 * 1024,
+      ...(bulk ? { fields: 1, files: maxCatalogImages, fieldSize: 128 * 1024 } : {}),
+    },
   });
 };
 
+export const uploadCatalogImages = createImageUploader(imageUploadDir, true).array(
+  "images",
+  maxCatalogImages,
+);
 export const uploadMenuImage = createImageUploader(adminUploadDir).single("image");
 export const uploadImage = createImageUploader(imageUploadDir).single("image");

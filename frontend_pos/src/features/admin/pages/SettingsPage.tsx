@@ -1,3 +1,11 @@
+import { ShopSetupCard } from "../components/ShopSetupCard";
+import { DemoCatalogCard } from "../components/DemoCatalogCard";
+import { deployment } from "../../../config/runtime";
+import { useSearchParams } from "react-router-dom";
+import { BrandingCard } from "../components/BrandingCard";
+import { useShopBrand } from "../layout/shopBrand";
+import { useStaffWorkflow } from "../layout/staffWorkflow";
+import { OrderingDefaultsCard } from "../components/OrderingDefaultsCard";
 import { Eye, EyeOff, Globe, Lock, Loader, Printer, User, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -5,7 +13,6 @@ import { useAuthStore } from "../../../stores/authStore";
 import { useLanguage } from "../../../contexts/LanguageContext";
 import { getErrorMessage } from "../../../utils/errors";
 import { createWaiter } from "../../../api/authApi";
-import { getShopSettings } from "../../../api/settingsApi";
 import type { Order } from "../../../types/domain";
 import { printKitchenTicket } from "../../../utils/printOrder";
 import { getWebUsbSupportStatus } from "../../../utils/usbPrinter";
@@ -48,7 +55,21 @@ import { KitchenPrintLanguageStatus } from "../components/KitchenPrintLanguageSt
 import { ShopProfileCard } from "../components/ShopProfileCard";
 import { ShowcaseSettingsCard } from "../components/ShowcaseSettingsCard";
 
+const sections = {
+  setup: "Shop setup",
+  ordering: "Ordering",
+  profile: "Shop profile",
+  branding: "Branding",
+  devices: "Devices & language",
+  accounts: "Accounts",
+};
 export function SettingsPage() {
+  const { brand, onSaved } = useShopBrand();
+  const workflow = useStaffWorkflow();
+  const [params, setParams] = useSearchParams();
+  const section = params.get("section") || "ordering";
+  const active = Object.hasOwn(sections, section) ? section : "ordering";
+  const select = (id: string) => setParams({ section: id }, { replace: true });
   const { user, changePassword, updateProfile } = useAuthStore();
   const { language, setLanguage } = useLanguage();
   const [profileForm, setProfileForm] = useState({
@@ -85,7 +106,7 @@ export function SettingsPage() {
       </button>
     );
   };
-  const [shopName, setShopName] = useState("Your shop");
+  const shopName = brand?.name ?? "Your shop";
   const [printerForm, setPrinterForm] = useState<PrinterSettings>(DEFAULT_PRINTER_SETTINGS);
   const [nativeBluetoothDevices, setNativeBluetoothDevices] = useState<NativeBluetoothDevice[]>([]);
   const [nativeSelectedPrinter, setNativeSelectedPrinter] = useState<NativeBluetoothDevice | null>(
@@ -176,20 +197,6 @@ export function SettingsPage() {
               }),
           );
         }
-
-        tasks.push(
-          getShopSettings()
-            .then((settings) => {
-              if (isMounted) {
-                setShopName(settings.name);
-              }
-            })
-            .catch((error) => {
-              if (isMounted) {
-                toast.error(getErrorMessage(error, "Unable to load shop settings"));
-              }
-            }),
-        );
 
         await Promise.allSettled(tasks);
       } finally {
@@ -434,16 +441,13 @@ export function SettingsPage() {
         mediumAppName: printerForm.mediumAppName.trim(),
       };
       // Startup preserves the native language. A changed selection requires an explicit save.
-      const status = await startNativeKitchenPrintService(
-        nextSettings,
-        shopName || "Your shop",
-      );
+      const status = await startNativeKitchenPrintService(nextSettings, shopName || "Your shop");
       setKitchenPrintStatus(status);
       savePrinterSettings(nextSettings);
       setPrinterForm(nextSettings);
-      toast.success("Android kitchen auto-print started");
+      toast.success("Android background printing started");
     } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to start kitchen auto-print"));
+      toast.error(getErrorMessage(error, "Unable to start background printing"));
     } finally {
       setUpdatingKitchenPrintService(false);
     }
@@ -454,9 +458,9 @@ export function SettingsPage() {
     try {
       const status = await stopNativeKitchenPrintService();
       setKitchenPrintStatus(status);
-      toast.success("Android kitchen auto-print stopped");
+      toast.success("Android background printing stopped");
     } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to stop kitchen auto-print"));
+      toast.error(getErrorMessage(error, "Unable to stop background printing"));
     } finally {
       setUpdatingKitchenPrintService(false);
     }
@@ -558,14 +562,55 @@ export function SettingsPage() {
       <div className="space-y-2">
         <h2 className="text-2xl font-semibold text-foreground">Settings</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Configure your shop preferences and security settings for your POS.
+          Manage your shop, public website and staff access.
         </p>
       </div>
 
-      <ShowcaseSettingsCard />
-      <KitchenModeCard />
-
-      <div className="grid gap-6 lg:grid-cols-2">
+      <nav
+        aria-label="Settings sections"
+        className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1.5"
+      >
+        {Object.entries(sections).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={active === id ? "page" : undefined}
+            onClick={() => select(id)}
+            className={
+              active === id
+                ? "rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+                : "rounded-lg px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted"
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {active === "setup" && user?.role === "ADMIN" && <ShopSetupCard />}
+      <div hidden={active !== "ordering"} className="space-y-6">
+        <OrderingDefaultsCard onSaved={workflow.onSaved} />
+        {workflow.settings?.automaticKitchen === false ? (
+          <details className="rounded-xl border border-border bg-card">
+            <summary className="cursor-pointer p-5 font-semibold">
+              Food service · Kitchen settings
+            </summary>
+            <KitchenModeCard />
+          </details>
+        ) : (
+          <KitchenModeCard />
+        )}
+      </div>
+      <div hidden={active !== "branding"} className="space-y-6">
+        <BrandingCard openProfile={() => select("profile")} />
+        {deployment.demoMode && active === "branding" && user?.role === "ADMIN" && (
+          <DemoCatalogCard />
+        )}
+        <ShowcaseSettingsCard />
+      </div>
+      <div hidden={active !== "profile"}>
+        <ShopProfileCard onSaved={onSaved} />
+      </div>
+      <div hidden={active !== "accounts"}>
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="border-b border-border px-6 py-5">
             <div className="flex items-center gap-3">
@@ -632,8 +677,8 @@ export function SettingsPage() {
               </div>
             </div>
             <div className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-              Waiters can access orders, tables, menu, categories, and customizations. Admin-only
-              pages stay hidden.
+              Waiters can access orders, tables, the catalog, categories, and customizations.
+              Admin-only pages stay hidden.
             </div>
             <button
               type="button"
@@ -645,9 +690,8 @@ export function SettingsPage() {
             </button>
           </div>
         </div>
-
-        <ShopProfileCard onProfileChange={setShopName} />
-
+      </div>
+      <div className={active === "devices" ? "grid gap-6 lg:grid-cols-2" : "hidden"}>
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="border-b border-border px-6 py-5">
             <div className="flex items-center gap-3">
@@ -747,7 +791,8 @@ export function SettingsPage() {
                   <option value="COMPACT">Compact spacing (test for newer printers)</option>
                 </select>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Applies to Burmese bitmap tickets on this Android device. Check a long ticket for clipped marks before using it during service.
+                  Applies to Burmese bitmap tickets on this Android device. Check a long ticket for
+                  clipped marks before using it during service.
                 </p>
               </div>
             )}
@@ -792,7 +837,8 @@ export function SettingsPage() {
                         onChange={(event) =>
                           setPrinterForm((prev) => ({
                             ...prev,
-                            bluetoothTransportProfile: event.target.value as PrinterSettings["bluetoothTransportProfile"],
+                            bluetoothTransportProfile: event.target
+                              .value as PrinterSettings["bluetoothTransportProfile"],
                           }))
                         }
                         className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
@@ -814,8 +860,8 @@ export function SettingsPage() {
                         }
                       />
                       <span>
-                        Retry using the next transport after a partial failure (may print a duplicate).
-                        This does not apply while SPP-only is selected.
+                        Retry using the next transport after a partial failure (may print a
+                        duplicate). This does not apply while SPP-only is selected.
                       </span>
                     </label>
                   </div>
@@ -1012,10 +1058,9 @@ export function SettingsPage() {
 
             <div className="space-y-3 rounded-lg border border-border p-3">
               <div>
-                <p className="text-sm font-medium">Android Background Kitchen Auto-print</p>
+                <p className="text-sm font-medium">Android background printing</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Runs a foreground service that checks for new unpaid open orders and prints
-                  kitchen tickets even when the app screen is closed.
+                  Keep this running for queued receipts, delivery slips and kitchen tickets, even when the screen is closed. Change automatic kitchen tickets separately in Ordering.
                 </p>
               </div>
               {!hasNativeKitchenPrintService && (
@@ -1039,12 +1084,13 @@ export function SettingsPage() {
               </div>
               {hasNativeKitchenPrintService && printerForm.connectionMode === "bluetooth" && (
                 <p className="text-xs text-muted-foreground">
-                  Android saved Bluetooth transport: {kitchenPrintStatus?.bluetoothTransportProfile ?? "Unknown — save settings"}
+                  Android saved Bluetooth transport:{" "}
+                  {kitchenPrintStatus?.bluetoothTransportProfile ?? "Unknown — save settings"}
                   {kitchenPrintStatus?.bluetoothTransportProfile === "SPP"
                     ? " · SPP-only (BLE fallback disabled)"
                     : kitchenPrintStatus?.retryBluetoothAfterPartialFailure
-                    ? " · partial-failure retry enabled (duplicates possible)"
-                    : " · partial-failure retry disabled"}
+                      ? " · partial-failure retry enabled (duplicates possible)"
+                      : " · partial-failure retry disabled"}
                 </p>
               )}
               {hasNativeKitchenPrintService && (
@@ -1147,7 +1193,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={active === "accounts" ? "grid gap-6 lg:grid-cols-2" : "hidden"}>
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="border-b border-border px-6 py-5">
             <div className="flex items-center gap-3">

@@ -1,3 +1,4 @@
+import { BrandImage } from "../../../shared/BrandImage";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { usePublicShop, usePublicShops } from "../usePublicShop";
@@ -255,7 +256,7 @@ export function PublicLegalPage({ kind }: { kind: PublicLegalKind }) {
       </a>
       <header className="home-header home-container">
         <Link to="/#top" className="home-brand">
-          <img src={profile.logoUrl || "/product-placeholder.svg"} alt="" width="52" height="52" />
+          <BrandImage src={profile.logoUrl} alt="" width="52" height="52" />
           <span>
             {profile.name}
             <small>Food &amp; drinks</small>

@@ -27,6 +27,7 @@ const account = {
   password: "fixture-demo-password",
 };
 function modules(mode, fetchImpl, workspaceId = "", hostedDemo = false) {
+  const orderingShop = { apiUrl: "https://package.example.test" };
   const cache = new Map();
   function load(file) {
     if (cache.has(file)) return cache.get(file);
@@ -52,6 +53,16 @@ function modules(mode, fetchImpl, workspaceId = "", hostedDemo = false) {
           /^\.\/(Button|Fields|FormField|DialogFrame)$/.test(name)
         )
           return shared(name);
+        if (name.endsWith("/shared/BrandImage")) return load("shared/BrandImage.tsx");
+        if (name.endsWith("/config/product")) return load("config/product.ts");
+        if (name.endsWith("/useStaffTheme")) return load("features/admin/layout/useStaffTheme.ts");
+        if (name.endsWith("/presentation")) return load("shared/presentation.ts");
+        if (name.endsWith("/shared/useBrandIdentity")) return load("shared/useBrandIdentity.ts");
+        if (name.endsWith("/shared/shopProfile")) return load("shared/shopProfile.ts");
+        if (name.endsWith("/publicMenu"))
+          return { ORDERING_SHOP: orderingShop, publicRequestCredentials: () => "omit" };
+        if (name.endsWith("/customer/usePublicShop"))
+          return load("features/customer/usePublicShop.ts");
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name.endsWith("/config/runtime"))
@@ -66,7 +77,7 @@ function modules(mode, fetchImpl, workspaceId = "", hostedDemo = false) {
         if (name === "./context" || name.endsWith("/demo/context")) return load("demo/context.ts");
         if (name === "./storage") return load("demo/storage.ts");
         if (name === "./WorkspaceControls") return load("demo/WorkspaceControls.tsx");
-        if (name.endsWith("/config/product")) return { PRODUCT_IDENTITY: { name: "POS Platform" } };
+
         if (name === "axios") return { default: { isAxiosError: () => false } };
         if (name === "lucide-react") return new Proxy({}, { get: () => () => null });
         if (name === "react-router-dom") return { useNavigate: () => () => {} };
@@ -81,6 +92,8 @@ function modules(mode, fetchImpl, workspaceId = "", hostedDemo = false) {
           };
         if (name.endsWith("/stores/authStore"))
           return { useAuthStore: (selector) => selector({ login() {} }) };
+        if (name.endsWith("/amounts")) return load("shared/amounts.ts");
+        if (name.endsWith("/utils/format")) return load("utils/format.ts");
         if (name.endsWith("/utils/errors")) return { getErrorMessage: (error) => error.message };
         if (name.endsWith("/adminAccess")) return { getDefaultAdminPath: () => "/admin" };
         if (name.endsWith("/RestaurantSwitchControl"))
@@ -180,6 +193,8 @@ test("verified demo shows the persistent notice and public login details", async
     assert.ok(view.element.querySelector('[aria-label="Demo environment"]'));
     assert.match(view.element.textContent, /simulated/);
     assert.match(view.element.textContent, /Public demo logins/);
+    assert.equal(view.element.querySelector("h1").textContent, "POS Platform");
+    assert.equal(view.element.querySelector("img").getAttribute("src"), "/product-placeholder.svg");
     assert.match(view.element.textContent, /admin@pos.com/);
     assert.equal(calls[0].options.credentials, "omit");
   } finally {
@@ -189,10 +204,24 @@ test("verified demo shows the persistent notice and public login details", async
 test("normal shop login has no demo accounts or simulation notice", async () => {
   const view = await mount(
     false,
-    () => response({ demoMode: false }),
+    (url) =>
+      url === "https://package.example.test/api/v1/settings/shop"
+        ? Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { name: "Willow Studio", logoUrl: "/uploads/images/willow.png" },
+            }),
+          })
+        : response({ demoMode: false }),
     (load) => React.createElement(load("features/admin/pages/LoginPage.tsx").LoginPage),
   );
   try {
+    assert.equal(view.element.querySelector("h1").textContent, "Willow Studio");
+    assert.equal(
+      view.element.querySelector("img").src,
+      "https://package.example.test/uploads/images/willow.png",
+    );
     assert.doesNotMatch(
       view.element.textContent,
       /admin@pos.com|Public demo logins|SIMULATED|FICTIONAL/,
@@ -286,6 +315,7 @@ test("payment dialog explicitly identifies both simulated methods", async () => 
   const { load } = modules(true, () => {});
   const Context = load("demo/context.ts").DemoContext;
   const Dialog = load("shared/ui/PaymentMethodDialog.tsx").PaymentMethodDialog;
+  const recorded = [];
   const rootElement = document.createElement("div");
   document.body.append(rootElement);
   const root = createRoot(rootElement);
@@ -298,7 +328,9 @@ test("payment dialog explicitly identifies both simulated methods", async () => 
           React.createElement(Dialog, {
             review: { totalAmount: 50, orders: [{ id: "demo-order" }] },
             title: "Payment",
-            onConfirm() {},
+            onConfirm(...args) {
+              recorded.push(args);
+            },
             onCancel() {},
           }),
         ),
@@ -312,6 +344,16 @@ test("payment dialog explicitly identifies both simulated methods", async () => 
         .click(),
     );
     assert.match(document.querySelector("[role=dialog]").textContent, /Simulate Cash/);
+    const choose = (label) =>
+      flush(() =>
+        [...document.querySelectorAll("[role=dialog] button")]
+          .find((entry) => entry.textContent.trim() === label)
+          .click(),
+      );
+    await choose("Simulate PromptPay");
+    assert.equal(recorded.length, 0);
+    await choose("Confirm simulation");
+    assert.deepEqual(recorded, [["PROMPTPAY", undefined, true]]);
   } finally {
     await flush(() => root.unmount());
     rootElement.remove();

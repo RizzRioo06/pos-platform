@@ -1,3 +1,4 @@
+import { awardOrders } from "./loyaltyLedger";
 /**
  * Payment Service
  *
@@ -5,6 +6,12 @@
  * Supports manual confirmation of CASH and PROMPTPAY payments.
  */
 
+import { createHash, randomUUID } from "node:crypto";
+import { recordAuditEvent } from "./auditLog.service";
+import { assertStaffTender, staffCheckoutRules } from "./orderingDefaults.service";
+import { ledgerRows, splitSummary } from "./splitLedger";
+import { recordShiftPayment } from "./cashShift.service";
+import { assertNoCheckout, lockShopOrders } from "./orderLock";
 import { OrderType, Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { emitPaymentConfirmed } from "../socket";
@@ -27,6 +34,7 @@ interface PaymentInfo {
   grandTotal: number;
   paymentStatus: string;
   paymentMethod: string | null;
+  paymentId: string | null;
   paidAt: Date | null;
   receivedAmount: number | null;
   changeAmount: number | null;
@@ -39,6 +47,7 @@ export interface OrderGroupPaymentInfo {
   orders: PaymentInfo[];
   totalAmount: number;
   paymentMethod: string;
+  paymentId: string;
   paidAt: Date;
   receivedAmount: number | null;
   changeAmount: number;
@@ -83,6 +92,7 @@ const paymentSelection = {
   grandTotal: true,
   paymentStatus: true,
   paymentMethod: true,
+  paymentId: true,
   paidAt: true,
   receivedAmount: true,
   changeAmount: true,
@@ -97,6 +107,7 @@ const toPaymentInfo = (order: {
   grandTotal: Prisma.Decimal;
   paymentStatus: string;
   paymentMethod: string | null;
+  paymentId: string | null;
   paidAt: Date | null;
   receivedAmount: Prisma.Decimal | null;
   changeAmount: Prisma.Decimal | null;
@@ -127,7 +138,7 @@ type PaymentGroup =
   | { orderType: typeof OrderType.DELIVERY; deliverySessionId: string }
   | { id: string };
 
-const getPaymentGroupWhere = (
+export const getPaymentGroupWhere = (
   order: Pick<LockedPaymentOrder, "id" | "orderType" | "tableId" | "deliverySessionId">,
 ): PaymentGroup => {
   if (order.orderType === "DINE_IN" && order.tableId) {
@@ -164,19 +175,95 @@ const getPaymentGroupSql = (group: PaymentGroup) => {
 const getPaymentTotal = (orders: { grandTotal: Prisma.Decimal }[]) =>
   orders.reduce((sum, order) => sum.plus(order.grandTotal), new Prisma.Decimal(0));
 
-export async function getOrderGroupPaymentReview(orderReference: string) {
-  const anchor = await prisma.order.findFirst({
-    where: getOrderWhereByReference(orderReference),
-    select: { id: true, orderType: true, tableId: true, deliverySessionId: true },
-  });
-  if (!anchor) throw new ApiError(404, "Order not found");
+// Compare the complete server snapshot, including equal-total edits and changed group membership.
+export function pricingVersion(
+  orders: {
+    id: string;
+    updatedAt: Date;
+    splitBillId: string | null;
+    grandTotal: Prisma.Decimal;
+    deliveryFee: Prisma.Decimal;
+    items: {
+      id: string;
+      status: string;
+      updatedAt: Date;
+      unitPrice: Prisma.Decimal;
+      quantity: number;
+      lineTotal: Prisma.Decimal;
+      discountAmount: Prisma.Decimal;
+    }[];
+  }[],
+) {
+  const rows = orders
+    .map((o) => [
+      o.id,
+      o.updatedAt.toISOString(),
+      o.splitBillId,
+      o.grandTotal,
+      o.deliveryFee,
+      o.items
+        .filter((i) => i.status === "ACTIVE")
+        .map((i) =>
+          [
+            i.id,
+            i.updatedAt.toISOString(),
+            i.unitPrice,
+            i.quantity,
+            i.lineTotal,
+            i.discountAmount,
+          ].join(":"),
+        )
+        .sort(),
+    ])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  return createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+}
 
-  const orders = await prisma.order.findMany({
-    where: { ...getPaymentGroupWhere(anchor), status: "OPEN", paymentStatus: "UNPAID" },
-    include: orderInclude,
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
-  return { orders, totalAmount: Number(getPaymentTotal(orders)) };
+export async function getOrderGroupPaymentReview(orderReference: string) {
+  return prisma.$transaction(
+    async (tx) => {
+      const anchor = await tx.order.findFirst({
+        where: getOrderWhereByReference(orderReference),
+        select: {
+          id: true,
+          orderType: true,
+          tableId: true,
+          deliverySessionId: true,
+          status: true,
+          paymentStatus: true,
+        },
+      });
+      if (!anchor) throw new ApiError(404, "Order not found");
+      // A reused table or delivery session may already belong to a new bill.
+      // Review and anchor eligibility must use the same database snapshot.
+      if (anchor.status !== "OPEN" || anchor.paymentStatus !== "UNPAID")
+        return { orders: [], totalAmount: 0 };
+
+      const orders = await tx.order.findMany({
+        where: { ...getPaymentGroupWhere(anchor), status: "OPEN", paymentStatus: "UNPAID" },
+        include: {
+          ...orderInclude,
+          splitTenders: { where: { voidedAt: null }, select: { amount: true } },
+          stripePayments: {
+            where: { activeOrderId: { not: null } },
+            select: { status: true, activeOrderId: true },
+          },
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      const billId = orders[0]?.splitBillId;
+      return {
+        ...(orders.length ? { checkoutRules: await staffCheckoutRules(tx) } : {}),
+        ...(billId
+          ? { split: splitSummary(await ledgerRows(tx, billId), getPaymentTotal(orders)) }
+          : {}),
+        orders,
+        totalAmount: Number(getPaymentTotal(orders)),
+        ...(orders.length && { discountVersion: pricingVersion(orders) }),
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 }
 
 const assertSamePaymentGroup = (orders: LockedPaymentOrder[]) => {
@@ -214,10 +301,13 @@ const assertSamePaymentGroup = (orders: LockedPaymentOrder[]) => {
  */
 export async function confirmOrderGroupPayment(
   payload: ConfirmOrderGroupPaymentInput,
+  actorId?: string,
 ): Promise<OrderGroupPaymentInfo> {
   const requestedOrderIds = [...payload.orderIds].sort();
 
   const payment = await prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
+    await assertStaffTender(tx, payload.paymentMethod);
     const selectedOrders = await tx.order.findMany({
       where: { id: { in: requestedOrderIds } },
       select: {
@@ -239,6 +329,7 @@ export async function confirmOrderGroupPayment(
     }
 
     assertSamePaymentGroup(selectedOrders);
+    await assertNoCheckout(tx, requestedOrderIds);
     const groupWhere = getPaymentGroupSql(getPaymentGroupWhere(selectedOrders[0]!));
 
     // Every request for this table/delivery locks the same complete payable set in
@@ -318,6 +409,7 @@ export async function confirmOrderGroupPayment(
       receivedAmount = new Prisma.Decimal(payload.receivedAmount);
     }
 
+    const paymentId = randomUUID();
     const paidAt = new Date();
     let updatedCount = 0;
     for (const [index, order] of payableGroup.entries()) {
@@ -341,6 +433,7 @@ export async function confirmOrderGroupPayment(
         data: {
           paymentStatus: "PAID",
           paymentMethod: payload.paymentMethod,
+          paymentId,
           paidAt,
           receivedAmount: orderReceivedAmount,
           changeAmount: orderChangeAmount,
@@ -356,6 +449,23 @@ export async function confirmOrderGroupPayment(
       });
     }
 
+    await awardOrders(tx, requestedOrderIds, actorId);
+    await recordShiftPayment(tx, {
+      paymentId,
+      actorId: actorId ?? null,
+      kind: payload.paymentMethod,
+      amount: totalAmount,
+      createdAt: paidAt,
+    });
+    await recordAuditEvent(tx, actorId, paymentId, {
+      entityType: "Payment",
+      action: "CONFIRMED",
+      details: {
+        orderIds: requestedOrderIds,
+        method: payload.paymentMethod,
+        total: totalAmount.toFixed(2),
+      },
+    });
     const updatedOrders = await tx.order.findMany({
       where: { id: { in: requestedOrderIds } },
       orderBy: { id: "asc" },
@@ -367,6 +477,7 @@ export async function confirmOrderGroupPayment(
       orders: updatedOrders.map(toPaymentInfo),
       totalAmount: Number(totalAmount),
       paymentMethod: payload.paymentMethod,
+      paymentId,
       paidAt,
       receivedAmount: receivedAmount == null ? null : Number(receivedAmount),
       changeAmount: Number(changeAmount),
@@ -401,6 +512,7 @@ export async function confirmOrderGroupPayment(
 export async function confirmPayment(
   orderNumber: string,
   payload: ConfirmPaymentInput,
+  actorId?: string,
 ): Promise<PaymentInfo> {
   const order = await prisma.order.findFirst({
     where: getOrderWhereByReference(orderNumber),
@@ -411,9 +523,12 @@ export async function confirmPayment(
     throw new ApiError(404, "Order not found");
   }
 
-  const result = await confirmOrderGroupPayment({
-    orderIds: [order.id],
-    ...payload,
-  });
+  const result = await confirmOrderGroupPayment(
+    {
+      orderIds: [order.id],
+      ...payload,
+    },
+    actorId,
+  );
   return result.orders[0]!;
 }

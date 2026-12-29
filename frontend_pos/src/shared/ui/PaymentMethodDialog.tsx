@@ -1,16 +1,29 @@
+import type { StaffCheckoutRules } from "../../api/paymentApi";
+import { reviewCash, tenderSuggestions } from "../amounts";
+import { formatPaymentAmount } from "../../utils/format";
 import { Button } from "./Button";
 import { Input, Checkbox } from "./Fields";
 import { FormField } from "./FormField";
 import { DialogFrame } from "./DialogFrame";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useDemoRuntime } from "../../demo/context";
 
 type PaymentMethod = "CASH" | "PROMPTPAY";
 
 interface PaymentMethodDialogProps {
+  editor?: ReactNode;
+  onSplit?: () => void;
+  onEditDiscount?: () => void;
   review: {
+    checkoutRules?: StaffCheckoutRules;
+    split?: { remaining: number };
     totalAmount: number;
-    orders: { id: string; orderNumber?: string | null; grandTotal?: string | number | null }[];
+    orders: {
+      id: string;
+      discountAmount?: string | number;
+      orderNumber?: string | null;
+      grandTotal?: string | number | null;
+    }[];
   } | null;
   title: string;
   notice?: string;
@@ -24,16 +37,11 @@ interface PaymentMethodDialogProps {
   loading?: boolean;
 }
 
-const formatPaymentAmount = (amount: number) =>
-  amount.toLocaleString("en-US", {
-    style: "currency",
-    currency: "THB",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  });
-
 export function PaymentMethodDialog({
   review,
+  editor,
+  onEditDiscount,
+  onSplit,
   title,
   notice,
   onRetry,
@@ -48,14 +56,20 @@ export function PaymentMethodDialog({
 
   useEffect(() => {
     setSelectedMethod(null);
+    setShouldPrintReceipt(review?.checkoutRules?.printReceiptByDefault ?? true);
     setReceivedAmount(review ? Math.ceil(review.totalAmount).toString() : "");
   }, [review]);
 
   const amount = review?.totalAmount ?? 0;
+  const savings = review?.orders.reduce((sum, o) => sum + Number(o.discountAmount ?? 0), 0) ?? 0;
   const canPay = Boolean(review?.orders.length);
-  const cashReceivedAmount = Number(receivedAmount);
-  const cashChange = cashReceivedAmount > amount ? cashReceivedAmount - amount : 0;
-  const canConfirmCash = Number.isFinite(cashReceivedAmount) && cashReceivedAmount >= amount;
+  const cash = reviewCash(receivedAmount, amount);
+  const cashError =
+    cash.missing == null
+      ? "Enter a positive amount with up to two decimal places."
+      : cash.missing > 0
+        ? formatPaymentAmount(cash.missing) + " still due"
+        : undefined;
 
   return (
     <DialogFrame
@@ -67,7 +81,7 @@ export function PaymentMethodDialog({
       description={demoMode ? "Simulated payment. No money will be moved." : undefined}
       footer={
         <Button variant="secondary" className="w-full" onClick={onCancel} disabled={loading}>
-          Cancel
+          {review?.split ? "Close and keep recorded shares" : "Cancel"}
         </Button>
       }
     >
@@ -95,64 +109,117 @@ export function PaymentMethodDialog({
                 </li>
               ))}
             </ul>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Total</p>
+            {savings > 0 && (
+              <p className="mb-2 flex justify-between text-sm text-primary">
+                <span>Discount included</span>
+                <span>{formatPaymentAmount(-savings)}</span>
+              </p>
+            )}
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              {review?.split ? "Original bill total" : "Total"}
+            </p>
             <p className="mt-1 text-2xl font-semibold">{formatPaymentAmount(amount)}</p>
           </div>
 
-          <div className="mt-5 grid gap-3">
-            <label className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
-              <Checkbox
-                checked={shouldPrintReceipt}
-                onChange={(event) => setShouldPrintReceipt(event.target.checked)}
-                disabled={loading}
-              />
-              <span className="font-medium">Print receipt after payment</span>
-            </label>
-
-            <Button
-              type="button"
-              onClick={() => setSelectedMethod("CASH")}
-              disabled={loading}
-              variant={selectedMethod === "CASH" ? "primary" : "secondary"}
-              aria-pressed={selectedMethod === "CASH"}
-            >
-              Cash
-            </Button>
-            {selectedMethod === "CASH" && (
-              <div className="rounded-xl border border-border bg-muted/20 p-4">
-                <FormField id="received-cash" label="Received amount">
-                  <Input
-                    inputMode="decimal"
-                    value={receivedAmount}
-                    disabled={loading}
-                    onChange={(event) => setReceivedAmount(event.target.value)}
-                  />
-                </FormField>
-                <div className="mt-2 flex justify-between text-xs">
-                  <span className="text-muted-foreground">Change</span>
-                  <span className="font-semibold">{formatPaymentAmount(cashChange)}</span>
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => onConfirm("CASH", cashReceivedAmount, shouldPrintReceipt)}
-                  disabled={loading || !canConfirmCash}
-                  className="mt-3 w-full"
-                  busy={loading}
-                >
-                  {demoMode ? "Simulate Cash" : "Confirm Cash"}
+          {editor ?? (
+            <div className="mt-5 grid gap-3">
+              {onSplit && (
+                <Button variant="outline" disabled={loading} onClick={onSplit}>
+                  Split payment
                 </Button>
-              </div>
-            )}
-            <Button
-              type="button"
-              onClick={() => onConfirm("PROMPTPAY", undefined, shouldPrintReceipt)}
-              disabled={loading}
-              className="bg-blue-600 text-white hover:bg-blue-700"
-              busy={loading}
-            >
-              {demoMode ? "Simulate PromptPay" : "QR / PromptPay"}
-            </Button>
-          </div>
+              )}
+              {onEditDiscount && (
+                <Button type="button" variant="outline" disabled={loading} onClick={onEditDiscount}>
+                  Discounts &amp; promotions
+                </Button>
+              )}
+              <label className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
+                <Checkbox
+                  checked={shouldPrintReceipt}
+                  onChange={(event) => setShouldPrintReceipt(event.target.checked)}
+                  disabled={loading}
+                />
+                <span className="font-medium">Print receipt after payment</span>
+              </label>
+
+              <Button
+                type="button"
+                onClick={() => setSelectedMethod("CASH")}
+                disabled={loading || review?.checkoutRules?.acceptCash === false}
+                variant={selectedMethod === "CASH" ? "primary" : "secondary"}
+                aria-pressed={selectedMethod === "CASH"}
+              >
+                Cash
+              </Button>
+              {selectedMethod === "CASH" && (
+                <div className="rounded-xl border border-border bg-muted/20 p-4">
+                  <FormField id="received-cash" label="Received amount" error={cashError}>
+                    <Input
+                      inputMode="decimal"
+                      value={receivedAmount}
+                      disabled={loading}
+                      onChange={(event) => setReceivedAmount(event.target.value)}
+                    />
+                  </FormField>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {[amount, ...tenderSuggestions(amount)].map((value) => (
+                      <Button
+                        key={value}
+                        type="button"
+                        variant="outline"
+                        disabled={loading}
+                        aria-pressed={cash.received === value}
+                        onClick={() => setReceivedAmount(String(value))}
+                      >
+                        {value === amount ? "Exact amount" : formatPaymentAmount(value)}
+                      </Button>
+                    ))}
+                  </div>
+                  <div role="status" className="mt-3 flex justify-between text-base">
+                    <span className="text-muted-foreground">Change</span>
+                    <span className="font-semibold">{formatPaymentAmount(cash.change)}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => onConfirm("CASH", cash.received, shouldPrintReceipt)}
+                    disabled={loading || !cash.valid}
+                    className="mt-3 w-full"
+                    busy={loading}
+                  >
+                    {demoMode ? "Simulate Cash" : "Confirm Cash"}
+                  </Button>
+                </div>
+              )}
+              <Button
+                type="button"
+                onClick={() => setSelectedMethod("PROMPTPAY")}
+                aria-pressed={selectedMethod === "PROMPTPAY"}
+                disabled={loading || review?.checkoutRules?.acceptPromptPay === false}
+                variant={selectedMethod === "PROMPTPAY" ? "primary" : "secondary"}
+              >
+                {demoMode ? "Simulate PromptPay" : "QR / PromptPay"}
+              </Button>
+              {selectedMethod === "PROMPTPAY" && (
+                <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+                  <p className="text-sm">
+                    {demoMode
+                      ? "Simulated transfer"
+                      : "Verify the transfer in the shop’s account before recording payment."}{" "}
+                    <strong>{formatPaymentAmount(amount)}</strong>
+                  </p>
+                  <Button
+                    type="button"
+                    onClick={() => onConfirm("PROMPTPAY", undefined, shouldPrintReceipt)}
+                    disabled={loading}
+                    busy={loading}
+                    className="w-full"
+                  >
+                    {demoMode ? "Confirm simulation" : "Confirm PromptPay received"}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
     </DialogFrame>

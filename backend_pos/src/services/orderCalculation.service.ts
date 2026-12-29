@@ -1,9 +1,10 @@
 /**
- * Pure TypeScript utility service for calculating order pricing.
+ * Decimal arithmetic for order pricing.
  * No database access, no external dependencies.
- * All monetary values are in Thai Baht.
+ * Matches the two decimal places stored on order lines.
  */
 
+import { Prisma } from "@prisma/client";
 // ============================================================================
 // Type Definitions
 // ============================================================================
@@ -44,8 +45,8 @@ function toSafeNumber(value: unknown): number {
 /**
  * Rounds a number to 2 decimal places.
  */
-function roundToTwo(value: number): number {
-  return Math.round(value * 100) / 100;
+function roundToTwo(value: Prisma.Decimal): number {
+  return value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).toNumber();
 }
 
 // ============================================================================
@@ -65,9 +66,9 @@ export function calculateItemBasePrice(basePrice: number): number {
  * Defaults to empty array if no add-ons provided.
  */
 export function calculateAddOnTotal(addOns: CalculationAddOn[] = []): number {
-  let total = 0;
+  let total = new Prisma.Decimal(0);
   for (const addOn of addOns) {
-    total += toSafeNumber(addOn.price);
+    total = total.plus(toSafeNumber(addOn.price));
   }
   return roundToTwo(total);
 }
@@ -78,9 +79,9 @@ export function calculateAddOnTotal(addOns: CalculationAddOn[] = []): number {
  * Defaults to empty array if no modifiers provided.
  */
 export function calculateModifierTotal(modifiers: CalculationModifier[] = []): number {
-  let total = 0;
+  let total = new Prisma.Decimal(0);
   for (const modifier of modifiers) {
-    total += toSafeNumber(modifier.additionalPrice);
+    total = total.plus(toSafeNumber(modifier.additionalPrice));
   }
   return roundToTwo(total);
 }
@@ -105,7 +106,11 @@ export function calculateOrderItemTotal(item: CalculationOrderItem): number {
   // Ensure quantity is at least 1
   const quantity = Math.max(1, toSafeNumber(item.quantity));
 
-  const itemTotal = (basePrice + addOnTotal + modifierTotal + boxFeeTotal) * quantity;
+  const itemTotal = new Prisma.Decimal(basePrice)
+    .plus(addOnTotal)
+    .plus(modifierTotal)
+    .plus(boxFeeTotal)
+    .times(quantity);
   return roundToTwo(itemTotal);
 }
 
@@ -114,9 +119,9 @@ export function calculateOrderItemTotal(item: CalculationOrderItem): number {
  * Round to 2 decimal places.
  */
 export function calculateSubtotal(items: CalculationOrderItem[]): number {
-  let subtotal = 0;
+  let subtotal = new Prisma.Decimal(0);
   for (const item of items) {
-    subtotal += calculateOrderItemTotal(item);
+    subtotal = subtotal.plus(calculateOrderItemTotal(item));
   }
   return roundToTwo(subtotal);
 }
@@ -136,7 +141,7 @@ export function calculateGrandTotal(
   deliveryFee: number = 0,
 ): number {
   const subtotal = calculateSubtotal(items);
-  const safDeliveryFee = toSafeNumber(deliveryFee);
-  const grandTotal = subtotal + safDeliveryFee;
+  const safeDeliveryFee = toSafeNumber(deliveryFee);
+  const grandTotal = new Prisma.Decimal(subtotal).plus(safeDeliveryFee);
   return roundToTwo(grandTotal);
 }

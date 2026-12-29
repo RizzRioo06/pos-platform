@@ -1,47 +1,47 @@
 import { env } from "../config/env";
-
-export const TABLE_AUTO_OPEN_HOUR = 5;
-export const TABLE_AUTO_CLOSE_HOUR = 21;
+import type { OrderingSettings } from "../validators/settings.validator";
 
 export type TableAvailabilityMode = "AUTO" | "MANUAL_OPEN" | "MANUAL_CLOSED";
+type TableAvailabilityInput = { availabilityMode: TableAvailabilityMode };
+type Schedule = Pick<OrderingSettings, "opensAt" | "closesAt">;
 
-type TableAvailabilityInput = {
-  availabilityMode: TableAvailabilityMode;
-};
+const shopClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: env.SHOP_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
-const getHourInShopTimeZone = (date: Date): number => {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: env.SHOP_TIME_ZONE,
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-  const hour = Number(parts.find((part) => part.type === "hour")?.value);
-  return Number.isFinite(hour) ? hour : date.getHours();
-};
+// Canonical HH:mm values compare chronologically. Opening is inclusive, closing exclusive.
+export function isAutoScheduleOpen({ opensAt, closesAt }: Schedule, date = new Date()) {
+  if (opensAt === "00:00" && closesAt === "00:00") return true;
+  const now = shopClock.format(date);
+  return opensAt < closesAt ? now >= opensAt && now < closesAt : now >= opensAt || now < closesAt;
+}
 
-export const isAutoScheduleOpen = (date = new Date()): boolean => {
-  const hour = getHourInShopTimeZone(date);
-  return hour >= TABLE_AUTO_OPEN_HOUR && hour < TABLE_AUTO_CLOSE_HOUR;
-};
-
-export const isTableOpen = (table: TableAvailabilityInput, date = new Date()): boolean => {
+export function isTableOpen(table: TableAvailabilityInput, schedule: Schedule, date = new Date()) {
   if (table.availabilityMode === "MANUAL_OPEN") return true;
   if (table.availabilityMode === "MANUAL_CLOSED") return false;
-  return isAutoScheduleOpen(date);
-};
+  return isAutoScheduleOpen(schedule, date);
+}
 
 export const withTableAvailability = <
-  T extends TableAvailabilityInput & { isActive: boolean },
+  T extends TableAvailabilityInput & { isActive: boolean; deliveryLink?: boolean },
 >(
   table: T,
+  { opensAt, closesAt, tableOrdering }: Schedule & { tableOrdering?: boolean | undefined },
   date = new Date(),
 ) => ({
   ...table,
-  isActive: isTableOpen(table, date),
+  isActive:
+    (table.deliveryLink || tableOrdering !== false) &&
+    isTableOpen(table, { opensAt, closesAt }, date),
   availabilitySource: table.availabilityMode === "AUTO" ? ("AUTO" as const) : ("MANUAL" as const),
   schedule: {
-    openHour: TABLE_AUTO_OPEN_HOUR,
-    closeHour: TABLE_AUTO_CLOSE_HOUR,
+    opensAt,
+    closesAt,
     timeZone: env.SHOP_TIME_ZONE,
+    openHour: Number(opensAt.slice(0, 2)),
+    closeHour: Number(closesAt.slice(0, 2)),
   },
 });

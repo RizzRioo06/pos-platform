@@ -1,3 +1,5 @@
+import { DEFAULT_SHOP_PROFILE } from "../config/shopDefaults";
+import { lockShopOrders } from "./orderLock";
 import { Prisma, type KitchenTicketStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { env } from "../config/env";
@@ -6,12 +8,13 @@ import { emitStaffEvent } from "../socket";
 
 type Tx = Prisma.TransactionClient;
 const activeStatuses: KitchenTicketStatus[] = ["NEW", "PREPARING", "READY"];
-// One database is one shop. Serialize mode changes, routing, and print dispatch.
-export const lockKitchenRouting = (tx: Tx) =>
-  tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(1950448126)`;
 export const kitchenMode = async (db: Pick<Tx, "shopSettings">) =>
-  (await db.shopSettings.findUnique({ where: { id: "shop" }, select: { kitchenMode: true } }))
-    ?.kitchenMode ?? "PRINT";
+  (
+    await db.shopSettings.findUnique({
+      where: { id: DEFAULT_SHOP_PROFILE.id },
+      select: { kitchenMode: true },
+    })
+  )?.kitchenMode ?? "PRINT";
 
 export const notifyKitchen = () => {
   try {
@@ -52,7 +55,10 @@ const snapshotFor = (order: any, items: any[], isAdditional: boolean) => ({
 export const createScreenTicket = async (tx: Tx, order: any, sourceKey: string) => {
   const candidateIds = (order.items ?? [])
     .filter(
-      (item: any) => item.status !== "CANCELLED" && (item.menuItemId || item.manualPrintToKitchen),
+      (item: any) =>
+        item.sendToKitchen !== false &&
+        item.status !== "CANCELLED" &&
+        (item.menuItemId || item.manualPrintToKitchen),
     )
     .map((item: any) => item.id as string);
   if (!candidateIds.length || order.status === "CANCELLED") return null;
@@ -128,7 +134,7 @@ export const getKitchenBoard = async () => {
       take: 30,
     }),
     prisma.shopSettings.findUnique({
-      where: { id: "shop" },
+      where: { id: DEFAULT_SHOP_PROFILE.id },
       select: { kitchenMode: true, kitchenModeVersion: true },
     }),
   ]);
@@ -156,7 +162,7 @@ export const updateKitchenTicket = async (
   actorId: string,
 ) => {
   const updated = await prisma.$transaction(async (tx) => {
-    await lockKitchenRouting(tx);
+    await lockShopOrders(tx);
     if ((await kitchenMode(tx)) !== "SCREEN")
       throw new ApiError(409, "Enable kitchen screen mode before changing tickets.");
     // Same order -> ticket lock order as cancellation, so an acknowledged cancellation cannot be lost.
@@ -198,7 +204,7 @@ export const updateKitchenTicket = async (
 export const getKitchenSettings = async () => {
   const [settings, pendingPrints, inFlightPrints, activeTickets] = await prisma.$transaction([
     prisma.shopSettings.findUnique({
-      where: { id: "shop" },
+      where: { id: DEFAULT_SHOP_PROFILE.id },
       select: { kitchenMode: true, kitchenModeVersion: true },
     }),
     prisma.printJob.count({
@@ -226,8 +232,8 @@ export const changeKitchenMode = async (
 ) => {
   await prisma.$transaction(
     async (tx) => {
-      await lockKitchenRouting(tx);
-      const current = await tx.shopSettings.findUnique({ where: { id: "shop" } });
+      await lockShopOrders(tx);
+      const current = await tx.shopSettings.findUnique({ where: { id: DEFAULT_SHOP_PROFILE.id } });
       if ((current?.kitchenModeVersion ?? 0) !== input.version)
         throw new ApiError(409, "Kitchen settings changed. Refresh and review again.");
       if ((current?.kitchenMode ?? "PRINT") === input.mode) return;
@@ -308,8 +314,8 @@ export const changeKitchenMode = async (
         }
       }
       await tx.shopSettings.upsert({
-        where: { id: "shop" },
-        create: { id: "shop", kitchenMode: input.mode, kitchenModeVersion: 1 },
+        where: { id: DEFAULT_SHOP_PROFILE.id },
+        create: { id: DEFAULT_SHOP_PROFILE.id, kitchenMode: input.mode, kitchenModeVersion: 1 },
         update: { kitchenMode: input.mode, kitchenModeVersion: { increment: 1 } },
       });
       console.info(JSON.stringify({ event: "kitchen_mode_changed", mode: input.mode, actorId }));

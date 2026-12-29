@@ -1,3 +1,4 @@
+import { lockShopOrders } from "./orderLock";
 import { prisma } from "../config/prisma";
 import { emitMenuUpdated as broadcastMenuUpdated } from "../socket";
 import { ApiError } from "../utils/errors";
@@ -23,6 +24,7 @@ const invalidateCustomerMenuCache = async () => {
 };
 
 export const createCategory = async (payload: {
+  scheduledOnly?: boolean;
   nameEn: string;
   nameMy?: string;
   nameTh?: string;
@@ -37,6 +39,7 @@ export const createCategory = async (payload: {
 
   const created = await prisma.category.create({
     data: {
+      scheduledOnly: payload.scheduledOnly ?? false,
       nameEn: payload.nameEn,
       nameMy: payload.nameMy ?? payload.nameEn,
       nameTh: payload.nameTh ?? payload.nameEn,
@@ -53,6 +56,7 @@ export const createCategory = async (payload: {
 export const updateCategory = async (
   id: string,
   payload: {
+    scheduledOnly?: boolean;
     nameEn?: string;
     nameMy?: string;
     nameTh?: string;
@@ -61,28 +65,15 @@ export const updateCategory = async (
     orderIndex?: number;
   },
 ) => {
-  const existing = await prisma.category.findUnique({ where: { id } });
-  if (!existing) {
-    throw new ApiError(404, "Category not found");
-  }
-
-  const updated = await prisma.category.update({ where: { id }, data: payload });
+  const updated = await prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
+    const existing = await tx.category.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new ApiError(404, "Category not found");
+    return tx.category.update({ where: { id }, data: payload });
+  });
   await invalidateCustomerMenuCache();
   emitMenuUpdated();
   return updated;
 };
 
-export const deleteCategory = async (id: string) => {
-  const existing = await prisma.category.findUnique({ where: { id } });
-  if (!existing) {
-    throw new ApiError(404, "Category not found");
-  }
-
-  const deleted = await prisma.category.update({
-    where: { id },
-    data: { isActive: false },
-  });
-  await invalidateCustomerMenuCache();
-  emitMenuUpdated();
-  return deleted;
-};
+export const deleteCategory = (id: string) => updateCategory(id, { isActive: false });

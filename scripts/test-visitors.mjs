@@ -223,7 +223,7 @@ try {
   );
   assert.notEqual((await request(b, "/api/v1/settings/shop")).data.data.name, "Visitor A Cafe");
   const menu = (await request(a, "/api/v1/menu")).data.data;
-  const item = menu.find((row) => row.nameEn === "Paratha");
+  const item = menu.find((row) => row.sku === "DEMO-KITCHEN-01");
   const tables = (await request(a, "/api/v1/tables", { token: a.token })).data.data;
   const ordered = await request(a, "/api/v1/orders", {
     method: "POST",

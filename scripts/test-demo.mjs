@@ -187,7 +187,7 @@ try {
     assert.equal((await state()).generation, initial.generation);
     assert.deepEqual(await counts(), { orders: 31, menus: 15, ingredients: 15, tables: 6 });
     assert.equal(await readFile(markerFile, "utf8"), savedMarker);
-    await access(resolve(uploads, "menu/demo/menu-002.jpg"));
+    await access(resolve(uploads, "menu/demo/milk-tea.svg"));
   } finally {
     await db.query('ALTER TABLE "ShopSettings" DROP CONSTRAINT demo_test_fixture_failure');
   }
@@ -276,12 +276,12 @@ try {
   assert.equal(print.status, 201);
   assert.equal(print.body.data.payload.demoMode, true);
   assert.equal(print.body.data.payload.receiptProfile.isDemo, true);
-  const menu = (await db.query('SELECT id FROM "MenuItem" WHERE "nameEn"=$1', ["Paratha"])).rows[0];
+  const menu = (await db.query('SELECT id FROM "MenuItem" WHERE "sku"=$1', ["DEMO-KITCHEN-01"])).rows[0];
   const table = (await db.query('SELECT id FROM "Table" WHERE name=$1', ["Table 1"])).rows[0];
   const qr = await fetch(`${base}/api/v1/qr/table/${table.id}`);
   assert.equal(qr.status, 200);
   assert.ok((await qr.text()).includes("DEMO - TEMPORARY DATA"));
-  const photo = await fetch(`${base}/uploads/menu/demo/menu-002.jpg`, {
+  const photo = await fetch(`${base}/uploads/menu/demo/milk-tea.svg`, {
     headers: { Origin: values.PUBLIC_BASE_URL },
   });
   assert.equal(photo.status, 200);

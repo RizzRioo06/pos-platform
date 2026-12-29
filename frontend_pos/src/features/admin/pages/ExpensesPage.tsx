@@ -12,7 +12,9 @@ import type { Expense } from "../../../types/domain";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
 import { EmptyState } from "../../../shared/ui/EmptyState";
 import { Skeleton } from "../../../shared/ui/Skeleton";
-import { formatCurrency, formatDate } from "../../../utils/format";
+import { shopDate, formatSelectedDate } from "../lib/shopDay";
+import { useStaffWorkflow } from "../layout/staffWorkflow";
+import { CURRENCY_CODE, formatCurrency } from "../../../utils/format";
 import { getErrorMessage } from "../../../utils/errors";
 
 interface ExpenseFormValues {
@@ -26,6 +28,7 @@ interface ExpenseFormValues {
 const PAGE_SIZE = 10;
 
 export function ExpensesPage() {
+  const { timeZone } = useStaffWorkflow();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -46,7 +49,7 @@ export function ExpensesPage() {
     title: "",
     amount: "",
     notes: "",
-    expense_date: new Date().toISOString().split("T")[0],
+    expense_date: timeZone ? shopDate(new Date(), timeZone) : "",
     quantity: "",
   });
 
@@ -111,7 +114,7 @@ export function ExpensesPage() {
       title: "",
       amount: "",
       notes: "",
-      expense_date: new Date().toISOString().split("T")[0],
+      expense_date: timeZone ? shopDate(new Date(), timeZone) : "",
       quantity: "",
     });
     setShowForm(true);
@@ -123,7 +126,7 @@ export function ExpensesPage() {
       title: expense.title,
       amount: expense.amount.toString(),
       notes: expense.notes ?? "",
-      expense_date: expense.expense_date.split("T")[0],
+      expense_date: expense.accountingDay ?? expense.expense_date.split("T")[0],
       quantity: expense.inventory_transaction?.quantity.toString() ?? "",
     });
     setShowForm(true);
@@ -341,7 +344,7 @@ export function ExpensesPage() {
                     className="border-b border-border last:border-0 hover:bg-muted/20"
                   >
                     <td className="py-3 px-4 text-sm text-muted-foreground">
-                      {formatDate(expense.expense_date)}
+                      {formatSelectedDate(expense.accountingDay ?? expense.expense_date.slice(0,10))}
                     </td>
                     <td className="py-3 px-4 text-sm">{description}</td>
                     <td className="py-3 px-4 text-xs">
@@ -479,7 +482,7 @@ export function ExpensesPage() {
                 </div>
               )}
               <div>
-                <label className="text-sm">Amount (THB)</label>
+                <label className="text-sm">Amount ({CURRENCY_CODE})</label>
                 <input
                   type="number"
                   className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"

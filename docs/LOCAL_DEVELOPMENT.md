@@ -15,6 +15,7 @@ npm ci --prefix frontend_pos --ignore-scripts
 npm run prisma:generate --prefix backend_pos
 docker compose --env-file .env.local up -d --wait db
 npm run db:migrate:local
+npm run setup:admin:local
 ```
 
 Setup refuses to overwrite existing files. It generates five ignored files with private
@@ -50,12 +51,11 @@ npm run dev:web
 `localhost` is the configured staff hostname; `127.0.0.1` keeps the public root available.
 The Vite port is strict so it cannot silently choose a different QR destination.
 
-The new development database starts empty. To create its initial administrator, run
-`npm run admin:reset --prefix backend_pos` once using the generated backend configuration.
-Read the generated `ADMIN_EMAIL`/`ADMIN_PASSWORD` privately in `backend_pos/.env` to log in.
-Rerunning that command resets the local administrator to the configured password.
-Dedicated demo fixtures are a later milestone; the inherited broad seed is not the normal
-startup command. Its operational rows require explicit opt-in, and it updates seed accounts.
+The last setup step creates the first administrator only if no staff accounts exist.
+Read `ADMIN_EMAIL` and `ADMIN_PASSWORD` privately from `backend_pos/.env` for the first
+login at [the staff portal](http://localhost:5173/login). Repeating the initializer
+leaves existing staff, passwords and roles unchanged. See [first administrator](PHASE45_HANDOVER.md#first-administrator-on-an-empty-local-installation)
+for recovery guidance. Use the [separate demo](DEMO_LOCAL.md) for fictional data.
 
 The administrator can now edit **Settings → Shop profile**: name/logo, public contacts,
 tax and receipt-profile text, and guest Wi-Fi sharing. Ordinary public reads expose only
@@ -71,7 +71,8 @@ npm run db:migrate:test
 npm run test:unit
 npm test
 npm run build
-python3 scripts/check-import.py
+npm run audit:product
+npm run test:recovery
 ```
 
 Tests use a separate `pos-platform-test` project/volume and `pos_platform_test` database on

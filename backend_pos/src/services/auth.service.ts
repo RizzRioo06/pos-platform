@@ -1,3 +1,4 @@
+import { recordAuditEvent } from "./auditLog.service";
 import { prisma } from "../config/prisma";
 import { env } from "../config/env";
 import { ApiError } from "../utils/errors";
@@ -102,7 +103,7 @@ export const getMe = async (userId: string) => {
   return user;
 };
 
-export const createWaiter = async (input: CreateWaiterInput) => {
+export const createWaiter = async (actorId: string, input: CreateWaiterInput) => {
   const email = input.email.toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -110,14 +111,16 @@ export const createWaiter = async (input: CreateWaiterInput) => {
   }
 
   const password = await hashPassword(input.password);
-  return prisma.user.create({
-    data: {
-      name: input.name,
-      email,
-      password,
-      role: "WAITER",
-    },
-    select: userSelect,
+  return prisma.$transaction(async (tx) => {
+    const waiter = await tx.user.create({
+      data: { name: input.name, email, password, role: "WAITER" },
+      select: userSelect,
+    });
+    await recordAuditEvent(tx, actorId, waiter.id, {
+      entityType: "User",
+      action: "WAITER_CREATED",
+    });
+    return waiter;
   });
 };
 
@@ -143,13 +146,14 @@ export const updateProfile = async (userId: string, input: UpdateProfileInput) =
     }
   }
 
-  return prisma.user.update({
-    where: { id: userId },
-    data: {
-      name: input.name,
-      email,
-    },
-    select: userSelect,
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.user.update({
+      where: { id: userId },
+      data: { name: input.name, email },
+      select: userSelect,
+    });
+    await recordAuditEvent(tx, userId, userId, { entityType: "User", action: "PROFILE_UPDATED" });
+    return updated;
   });
 };
 
@@ -168,9 +172,9 @@ export const changePassword = async (userId: string, oldPassword: string, newPas
   }
 
   const hashed = await hashPassword(newPassword);
-  await prisma.user.update({
-    where: { id: userId },
-    data: { password: hashed },
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { password: hashed } });
+    await recordAuditEvent(tx, userId, userId, { entityType: "User", action: "PASSWORD_CHANGED" });
   });
 
   return true;

@@ -1,3 +1,5 @@
+import { LEGACY_BOX_FEE } from "../../../shared/legacyBoxFee";
+import { getDeliveryFee } from "../../../api/settingsApi";
 import { useCustomerTableSelection } from "../useCustomerTableSelection";
 import type { PendingCustomerOrder } from "../customerDrafts";
 import { CheckCircle2 } from "lucide-react";
@@ -21,11 +23,7 @@ import {
   getDeliverySessionDetails,
   rememberDeliverySessionOrder,
 } from "../deliverySession";
-import {
-  getCustomerOrderSession,
-  rememberCustomerSessionOrder,
-  rememberSubmittedOrder,
-} from "../customerSessionOrders";
+import { rememberCustomerSessionOrder, rememberSubmittedOrder } from "../customerSessionOrders";
 import { getLocalizedName, shouldApplyBoxFee } from "../customerTypes";
 import { getCustomerMenuDetailPath, getCustomerMenuPath } from "../customerSessionOrders";
 import { useLanguage } from "../../../contexts/LanguageContext";
@@ -81,7 +79,10 @@ export function CustomerCheckoutPage() {
     draft?.pending?.payload.deliveryAddress ?? "",
   );
   const [deliveryLocation, setDeliveryLocation] = useState("");
-  const [deliveryFee, setDeliveryFee] = useState(10);
+  const restoredSession = useRef<string | undefined>(undefined);
+  const [quote, setQuote] = useState<{ sessionId?: string; fee: number }>();
+  const [quoteFailed, setQuoteFailed] = useState(false);
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [deliveryValidationVisible, setDeliveryValidationVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutStage, setCheckoutStage] = useState<"review" | "checking-out" | "ordering">(
@@ -115,16 +116,14 @@ export function CustomerCheckoutPage() {
   const orderNote = draft?.pending?.payload.orderNote ?? checkoutState?.orderNote?.trim() ?? "";
   const isDeliveryCheckout = effectiveOrderMode === "DELIVERY";
   const activeDeliverySession = isDeliveryCheckout ? getDeliverySession() : null;
-  const existingCustomerSession = getCustomerOrderSession();
-  const hasExistingUnpaidDeliveryOrder =
-    isDeliveryCheckout &&
-    existingCustomerSession?.mode === "DELIVERY" &&
-    existingCustomerSession.deliverySessionId === activeDeliverySession?.id &&
-    (existingCustomerSession.orders ?? []).some(
-      (order) => order.status !== "CANCELLED" && order.paymentStatus !== "PAID",
-    );
-  const effectiveDeliveryFee =
-    isDeliveryCheckout && !hasExistingUnpaidDeliveryOrder ? deliveryFee : 0;
+  const sessionId = activeDeliverySession?.id;
+  const quotedFee = quote && quote.sessionId === sessionId ? quote.fee : undefined;
+  const needsQuote = isDeliveryCheckout && !draft?.pending && quotedFee === undefined;
+  const effectiveDeliveryFee = isDeliveryCheckout
+    ? draft?.pending
+      ? (draft.pending.payload.deliveryFee ?? 0)
+      : (quotedFee ?? 0)
+    : 0;
   const baseSubtotal = cart.reduce((sum, item) => sum + item.basePrice * item.quantity, 0);
   const addOnModifierSubtotal = cart.reduce(
     (sum, item) => sum + (item.addOnTotal + item.modifierTotal) * item.quantity,
@@ -134,7 +133,7 @@ export function CustomerCheckoutPage() {
     (sum, item) =>
       sum +
       (shouldApplyBoxFee(orderType) && item.boxFeeEnabled
-        ? Number(item.boxFeeAmount ?? 5) * item.quantity
+        ? Number(item.boxFeeAmount ?? LEGACY_BOX_FEE) * item.quantity
         : 0),
     0,
   );
@@ -155,8 +154,8 @@ export function CustomerCheckoutPage() {
   }, [isDeliveryCheckout, orderType]);
 
   useEffect(() => {
-    if (!isDeliveryCheckout || draft?.pending) return;
-
+    if (!isDeliveryCheckout || draft?.pending || restoredSession.current === sessionId) return;
+    restoredSession.current = sessionId;
     const savedDetails = getDeliverySessionDetails();
     if (!savedDetails) return;
 
@@ -164,13 +163,24 @@ export function CustomerCheckoutPage() {
     setCustomerPhone(savedDetails.customerPhone);
     setDeliveryAddress(savedDetails.deliveryAddress);
     setDeliveryLocation(savedDetails.deliveryLocation);
-  }, [isDeliveryCheckout, draft?.pending]);
+  }, [isDeliveryCheckout, sessionId, draft?.pending]);
 
   useEffect(() => {
-    if (isDeliveryCheckout) {
-      setDeliveryFee(10);
-    }
-  }, [isDeliveryCheckout, draft?.pending]);
+    if (!isDeliveryCheckout || draft?.pending) return;
+    let active = true;
+    setQuote(undefined);
+    setQuoteFailed(false);
+    getDeliveryFee(sessionId)
+      .then((fee) => {
+        if (active) setQuote({ sessionId, fee });
+      })
+      .catch(() => {
+        if (active) setQuoteFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isDeliveryCheckout, sessionId, draft?.pending, quoteAttempt]);
 
   const ensureRequiredModifiers = async (isCurrent: () => boolean) => {
     for (const item of cart) {
@@ -225,7 +235,7 @@ export function CustomerCheckoutPage() {
   }
 
   const submitOrder = async () => {
-    if (submitGuard.current || !draftKey || checkoutTableMismatch) return;
+    if (needsQuote || submitGuard.current || !draftKey || checkoutTableMismatch) return;
     const existing = store.active()?.pending;
     if (!existing) {
       if (!orderingReady || !selection.ready) {
@@ -343,15 +353,31 @@ export function CustomerCheckoutPage() {
       }
     } catch (error) {
       const response = axios.isAxiosError(error) ? error.response : undefined;
-      const data = response?.data as StockConflictResponse | undefined;
+      const data = response?.data as
+        | StockConflictResponse
+        | { code: "DELIVERY_FEE_CHANGED" | "ORDERING_CHANGED" | "CATALOG_CHANGED" }
+        | undefined;
       const definitiveRejection =
         !wasRetry &&
         sent &&
         request &&
-        ([400, 422].includes(response?.status ?? 0) || data?.code === "STOCK_CONFLICT");
+        ([400, 422].includes(response?.status ?? 0) ||
+          data?.code === "STOCK_CONFLICT" ||
+          data?.code === "DELIVERY_FEE_CHANGED" ||
+          data?.code === "ORDERING_CHANGED" ||
+          data?.code === "CATALOG_CHANGED");
       if (definitiveRejection && request) {
         try {
           const rejected = store.rejectPending(sourceKey, request.key);
+          if (
+            rejected &&
+            mounted.current &&
+            sourceKey === store.getState().activeKey &&
+            data?.code === "DELIVERY_FEE_CHANGED"
+          ) {
+            setQuote(undefined);
+            setQuoteAttempt((value) => value + 1);
+          }
           if (
             rejected &&
             sourceKey === store.getState().activeKey &&
@@ -562,12 +588,14 @@ export function CustomerCheckoutPage() {
               {isDeliveryCheckout && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Delivery fee</span>
-                  <span>{formatCurrency(effectiveDeliveryFee)}</span>
+                  <span>{needsQuote ? "—" : formatCurrency(effectiveDeliveryFee)}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-border pt-2 font-semibold">
                 <span>Total</span>
-                <span className="text-primary">{formatCurrency(finalTotal)}</span>
+                <span className="text-primary">
+                  {needsQuote ? "—" : formatCurrency(finalTotal)}
+                </span>
               </div>
             </div>
             {orderNote && (
@@ -586,22 +614,44 @@ export function CustomerCheckoutPage() {
         </section>
       </main>
 
-      <StickyCheckoutFooter
-        total={finalTotal}
-        buttonText={
-          submitting ? submitButtonText : draft?.pending ? "Retry retained order" : "Place Order"
-        }
-        disabled={submitting || checkoutTableMismatch || (!draft?.pending && !selection.ready)}
-        loading={submitting}
-        onClick={() => {
-          if (!draft?.pending && hasDeliveryValidationErrors) {
-            setDeliveryValidationVisible(true);
-            toast.error("Please complete the required delivery details");
-            return;
+      {needsQuote ? (
+        <div
+          role="status"
+          className="customer-fixed-footer fixed bottom-0 left-1/2 z-40 w-full max-w-2xl -translate-x-1/2 border-t border-border bg-card p-4 text-center shadow-lg"
+        >
+          {quoteFailed ? (
+            <>
+              Unable to check the delivery fee.{" "}
+              <button
+                type="button"
+                className="font-semibold text-primary underline"
+                onClick={() => setQuoteAttempt((value) => value + 1)}
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            "Checking delivery fee…"
+          )}
+        </div>
+      ) : (
+        <StickyCheckoutFooter
+          total={finalTotal}
+          buttonText={
+            submitting ? submitButtonText : draft?.pending ? "Retry retained order" : "Place Order"
           }
-          void submitOrder();
-        }}
-      />
+          disabled={submitting || checkoutTableMismatch || (!draft?.pending && !selection.ready)}
+          loading={submitting}
+          onClick={() => {
+            if (!draft?.pending && hasDeliveryValidationErrors) {
+              setDeliveryValidationVisible(true);
+              toast.error("Please complete the required delivery details");
+              return;
+            }
+            void submitOrder();
+          }}
+        />
+      )}
     </CustomerShell>
   );
 }

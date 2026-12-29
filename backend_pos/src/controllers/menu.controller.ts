@@ -11,9 +11,13 @@ export const listMenu = async (_req: Request, res: Response, next: NextFunction)
   }
 };
 
-export const listMenuAdmin = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const listMenuAdmin = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const items = await menuService.listMenuAdmin();
+    const items = await menuService.listMenuAdmin(req.query.includeArchived === "true");
     successResponse(res, "Menu fetched", items);
   } catch (error) {
     next(error as Error);
@@ -53,10 +57,13 @@ export const createMenu = async (
 ): Promise<void> => {
   try {
     const imageUrl = req.file ? `/uploads/menu/admin/${req.file.filename}` : req.body.imageUrl;
-    const item = await menuService.createMenuItem({
-      ...req.body,
-      imageUrl,
-    });
+    const item = await menuService.createMenuItem(
+      {
+        ...req.body,
+        imageUrl,
+      },
+      req.user?.id,
+    );
     successResponse(res, "Menu item created", item, 201);
   } catch (error) {
     next(error as Error);
@@ -70,10 +77,14 @@ export const updateMenu = async (
 ): Promise<void> => {
   try {
     const imageUrl = req.file ? `/uploads/menu/admin/${req.file.filename}` : req.body.imageUrl;
-    const item = await menuService.updateMenuItem(req.params.id as string, {
-      ...req.body,
-      imageUrl,
-    });
+    const item = await menuService.updateMenuItem(
+      req.params.id as string,
+      {
+        ...req.body,
+        imageUrl,
+      },
+      req.user?.id,
+    );
     successResponse(res, "Menu item updated", item);
   } catch (error) {
     next(error as Error);
@@ -115,7 +126,12 @@ export const updateMenuStock = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const item = await menuService.updateMenuItemStock(req.params.id as string, req.body.stock);
+    const item = await menuService.updateMenuItemStock(
+      req.params.id as string,
+      req.body.stock,
+      req.body.expectedStock,
+      req.user?.id,
+    );
     successResponse(res, "Stock updated", item);
   } catch (error) {
     next(error as Error);
@@ -128,7 +144,7 @@ export const restockMenu = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const item = await menuService.restockMenuItem(req.params.id as string);
+    const item = await menuService.restockMenuItem(req.params.id as string, req.user?.id);
     successResponse(res, "Menu item restocked to initial stock", item);
   } catch (error) {
     next(error as Error);
@@ -146,4 +162,14 @@ export const getMenuDetails = async (
   } catch (error) {
     next(error as Error);
   }
+};
+
+export const receiveStock = async (req: Request, res: Response) => {
+  const result = await menuService.receiveStock(req.params.id as string, req.body, req.user!.id);
+  successResponse(
+    res,
+    result.duplicate ? "Delivery already received" : "Stock received",
+    result,
+    result.duplicate ? 200 : 201,
+  );
 };

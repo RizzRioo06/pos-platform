@@ -1,4 +1,5 @@
-import { Bell, Camera, Globe, LogOut, Menu, User } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Bell, Camera, Sun, Moon, Globe, LogOut, Menu, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -8,14 +9,18 @@ import { useAuthStore } from "../../../stores/authStore";
 import type { InventoryItem } from "../../../types/domain";
 
 interface NavbarProps {
-  onMobileMenuClick: () => void;
+  dark: boolean;
+  toggleTheme: () => void;
 }
 
-export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
+export const Navbar = ({ dark, toggleTheme }: NavbarProps) => {
   const navigate = useNavigate();
   const { language, setLanguage } = useLanguage();
   const { user, logout } = useAuthStore();
+  const canReadIngredients = user?.role === "ADMIN";
   const notificationRef = useRef<HTMLDivElement>(null);
+  const reminderRequest = useRef(0);
+  const [reminderFailed, setReminderFailed] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [lowStockItems, setLowStockItems] = useState<InventoryItem[]>([]);
   const [isLoadingLowStock, setIsLoadingLowStock] = useState(false);
@@ -37,20 +42,29 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
   };
 
   const fetchLowStockItems = async () => {
+    const request = ++reminderRequest.current;
+    setIsLoadingLowStock(true);
+    setReminderFailed(false);
     try {
-      setIsLoadingLowStock(true);
       const items = await listLowStock();
-      setLowStockItems(items ?? []);
+      if (request === reminderRequest.current) setLowStockItems(items ?? []);
     } catch {
-      toast.error("Unable to load stock reminders");
+      if (request !== reminderRequest.current) return;
+      setLowStockItems([]);
+      setReminderFailed(true);
     } finally {
-      setIsLoadingLowStock(false);
+      if (request === reminderRequest.current) setIsLoadingLowStock(false);
     }
   };
 
   useEffect(() => {
-    void fetchLowStockItems();
-  }, []);
+    if (canReadIngredients) void fetchLowStockItems();
+    else {
+      reminderRequest.current++;
+      setLowStockItems([]);
+      setIsNotificationsOpen(false);
+    }
+  }, [canReadIngredients]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -59,9 +73,19 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
       }
     };
 
+    if (!isNotificationsOpen) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setIsNotificationsOpen(false);
+      notificationRef.current?.querySelector("button")?.focus();
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [isNotificationsOpen]);
 
   const handleNotificationToggle = async () => {
     const nextState = !isNotificationsOpen;
@@ -91,7 +115,9 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
 
       lowStockItems.forEach((item) => {
         lines.push(`${item.name}`);
-        lines.push(`Current: ${item.current_stock} ${item.unit} • Minimum: ${item.minimum_stock} ${item.unit}`);
+        lines.push(
+          `Current: ${item.current_stock} ${item.unit} • Minimum: ${item.minimum_stock} ${item.unit}`,
+        );
         lines.push("");
       });
 
@@ -111,7 +137,11 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
 
       ctx.font = "400 16px Inter, sans-serif";
       ctx.fillStyle = "#6b7280";
-      ctx.fillText(`${lowStockItems.length} item${lowStockItems.length === 1 ? "" : "s"} need attention`, padding, padding + 32);
+      ctx.fillText(
+        `${lowStockItems.length} item${lowStockItems.length === 1 ? "" : "s"} need attention`,
+        padding,
+        padding + 32,
+      );
 
       ctx.fillStyle = "#111827";
       ctx.font = "500 16px Inter, sans-serif";
@@ -122,7 +152,11 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
         y += lineHeight;
         ctx.font = "400 14px Inter, sans-serif";
         ctx.fillStyle = "#4b5563";
-        ctx.fillText(`Current: ${item.current_stock} ${item.unit} • Minimum: ${item.minimum_stock} ${item.unit}`, padding, y);
+        ctx.fillText(
+          `Current: ${item.current_stock} ${item.unit} • Minimum: ${item.minimum_stock} ${item.unit}`,
+          padding,
+          y,
+        );
         y += lineHeight;
         ctx.fillStyle = "#eab308";
         ctx.font = "500 14px Inter, sans-serif";
@@ -134,7 +168,9 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
 
       let imageUrl: string;
       if (typeof canvas.toBlob === "function") {
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/png"),
+        );
         if (blob) {
           imageUrl = URL.createObjectURL(blob);
         } else {
@@ -164,15 +200,15 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
   return (
     <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
-        <button
+        <Dialog.Trigger
           type="button"
-          className="rounded-lg p-2 text-muted-foreground hover:bg-muted md:hidden"
-          onClick={onMobileMenuClick}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden"
+          onClick={() => setIsNotificationsOpen(false)}
           aria-label="Toggle menu"
           title="Toggle menu"
         >
           <Menu className="h-5 w-5" />
-        </button>
+        </Dialog.Trigger>
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold leading-tight text-foreground sm:text-lg">
             Welcome back{user?.name ? `, ${user.name}` : ""}
@@ -181,91 +217,128 @@ export const Navbar = ({ onMobileMenuClick }: NavbarProps) => {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex items-center gap-0.5 sm:gap-3">
+        <button
+          type="button"
+          aria-label="Dark mode"
+          aria-pressed={dark}
+          title={dark ? "Use light mode" : "Use dark mode"}
+          className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
+          onClick={toggleTheme}
+        >
+          {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
         <button
           onClick={handleLanguageToggle}
-          className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted"
+          className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted"
           type="button"
         >
           <Globe className="h-4 w-4 text-muted-foreground" />
           <span>{language}</span>
         </button>
 
-        <div className="relative" ref={notificationRef}>
-          <button
-            type="button"
-            className="relative rounded-lg p-2 hover:bg-muted"
-            onClick={handleNotificationToggle}
-            aria-label="View low-stock notifications"
-            aria-expanded={isNotificationsOpen}
-          >
-            <Bell className="h-5 w-5 text-muted-foreground" />
-            {lowStockItems.length > 0 && (
-              <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
-                {lowStockItems.length > 9 ? "9+" : lowStockItems.length}
-              </span>
-            )}
-          </button>
-
-          {isNotificationsOpen && (
-            <div className="absolute right-0 top-full z-30 mt-2 w-80 rounded-xl border border-border bg-card p-3 shadow-lg">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Restock reminders</p>
-                  <p className="text-xs text-muted-foreground">
-                    {lowStockItems.length} item{lowStockItems.length === 1 ? "" : "s"} need attention
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
-                  onClick={handleSaveRestockPhoto}
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                  Save photo
-                </button>
-              </div>
-
-              {isLoadingLowStock ? (
-                <p className="text-sm text-muted-foreground">Loading reminders...</p>
-              ) : lowStockItems.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No low-stock ingredients right now.</p>
-              ) : (
-                <div className="space-y-2">
-                  <ul className="space-y-2">
-                    {lowStockItems.map((item) => (
-                      <li key={item.id} className="rounded-lg border border-border/70 bg-muted/20 p-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-medium text-foreground">{item.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              Current: {item.current_stock} {item.unit} • Minimum: {item.minimum_stock} {item.unit}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className="text-xs font-medium text-primary hover:underline"
-                            onClick={() => navigate("/admin/inventory")}
-                          >
-                            Restock
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+        {canReadIngredients && (
+          <div className="relative" ref={notificationRef}>
+            <button
+              type="button"
+              className="relative rounded-lg p-2 hover:bg-muted"
+              onClick={handleNotificationToggle}
+              aria-label="View low-stock notifications"
+              aria-expanded={isNotificationsOpen}
+            >
+              <Bell className="h-5 w-5 text-muted-foreground" />
+              {lowStockItems.length > 0 && (
+                <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+                  {lowStockItems.length > 9 ? "9+" : lowStockItems.length}
+                </span>
               )}
-            </div>
-          )}
-        </div>
+            </button>
 
-        <div className="hidden items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm sm:flex">
+            {isNotificationsOpen && (
+              <div className="fixed inset-x-3 top-[calc(var(--demo-notice-height,0px)+4rem)] z-30 max-h-[calc(100dvh-var(--demo-notice-height,0px)-5rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-3 shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
+                <div className="mb-3 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Ingredient reminders</p>
+                    {!isLoadingLowStock && !reminderFailed && (
+                      <p className="text-xs text-muted-foreground">
+                        {lowStockItems.length} item{lowStockItems.length === 1 ? "" : "s"} need
+                        attention
+                      </p>
+                    )}
+                  </div>
+                  {!isLoadingLowStock && lowStockItems.length > 0 && (
+                    <button
+                      type="button"
+                      className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+                      onClick={handleSaveRestockPhoto}
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      Save photo
+                    </button>
+                  )}
+                </div>
+
+                {isLoadingLowStock ? (
+                  <p className="text-sm text-muted-foreground">Loading reminders...</p>
+                ) : reminderFailed ? (
+                  <div role="alert" className="flex items-center justify-between gap-2 text-sm">
+                    Unable to load ingredient reminders.
+                    <button
+                      type="button"
+                      className="min-h-11 px-2 font-medium text-primary hover:underline"
+                      onClick={() => void fetchLowStockItems()}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : lowStockItems.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No low-stock ingredients right now.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    <ul className="space-y-2">
+                      {lowStockItems.map((item) => (
+                        <li
+                          key={item.id}
+                          className="rounded-lg border border-border/70 bg-muted/20 p-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0 break-words">
+                              <p className="text-sm font-medium text-foreground">{item.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Current: {item.current_stock} {item.unit} • Minimum:{" "}
+                                {item.minimum_stock} {item.unit}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="text-xs font-medium text-primary hover:underline"
+                              onClick={() => {
+                                setIsNotificationsOpen(false);
+                                navigate("/admin/inventory");
+                              }}
+                            >
+                              Restock
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="hidden min-w-0 max-w-40 items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm sm:flex lg:max-w-52">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <User className="h-4 w-4" />
           </div>
-          <div className="leading-tight">
-            <p className="text-sm">{user?.name ?? "Admin"}</p>
-            <p className="text-xs text-muted-foreground">{user?.email ?? ""}</p>
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-sm">{user?.name ?? "Admin"}</p>
+            <p className="truncate text-xs text-muted-foreground">{user?.email ?? ""}</p>
           </div>
         </div>
 

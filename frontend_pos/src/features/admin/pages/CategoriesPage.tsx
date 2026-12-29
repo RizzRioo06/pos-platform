@@ -1,7 +1,13 @@
+import { useAuthStore } from "../../../stores/authStore";
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import toast from "react-hot-toast";
-import { createCategory, deleteCategory, listCategories, updateCategory } from "../../../api/categoryApi";
+import {
+  createCategory,
+  deleteCategory,
+  listCategories,
+  updateCategory,
+} from "../../../api/categoryApi";
 import type { Category } from "../../../types/domain";
 import { getErrorMessage } from "../../../utils/errors";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
@@ -16,6 +22,7 @@ const sortCategories = (items: Category[]) =>
   });
 
 export const CategoriesPage = () => {
+  const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -29,6 +36,7 @@ export const CategoriesPage = () => {
   const [editing, setEditing] = useState<Category | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Category | null>(null);
   const [formValues, setFormValues] = useState({
+    scheduledOnly: false,
     nameEn: "",
     nameMy: "",
     nameTh: "",
@@ -56,6 +64,7 @@ export const CategoriesPage = () => {
   const openCreate = () => {
     setEditing(null);
     setFormValues({
+      scheduledOnly: false,
       nameEn: "",
       nameMy: "",
       nameTh: "",
@@ -68,6 +77,7 @@ export const CategoriesPage = () => {
   const openEdit = (category: Category) => {
     setEditing(category);
     setFormValues({
+      scheduledOnly: category.scheduledOnly ?? false,
       nameEn: category.nameEn,
       nameMy: category.nameMy,
       nameTh: category.nameTh,
@@ -91,6 +101,7 @@ export const CategoriesPage = () => {
 
     try {
       const payload = {
+        scheduledOnly: formValues.scheduledOnly,
         nameEn: formValues.nameEn,
         nameMy: formValues.nameMy.trim() || undefined,
         nameTh: formValues.nameTh.trim() || undefined,
@@ -121,34 +132,33 @@ export const CategoriesPage = () => {
     try {
       await deleteCategory(confirmDelete.id);
       setCategories((prev) => prev.filter((item) => item.id !== confirmDelete.id));
-      toast.success("Category deleted");
+      toast.success("Category archived");
     } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to delete category"));
+      toast.error(getErrorMessage(error, "Unable to archive category"));
     } finally {
       setConfirmDelete(null);
     }
   };
 
-  const formTitle = useMemo(
-    () => (editing ? "Edit Category" : "Add Category"),
-    [editing],
-  );
+  const formTitle = useMemo(() => (editing ? "Edit Category" : "Add Category"), [editing]);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2>Category Management</h2>
+          <h2>{isAdmin ? "Category Management" : "Categories"}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Organize menu items into clear categories
+            Browse the categories in your catalog
           </p>
         </div>
-        <button
-          onClick={openCreate}
-          className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90"
-        >
-          Add Category
-        </button>
+        {isAdmin && (
+          <button
+            onClick={openCreate}
+            className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90"
+          >
+            Add Category
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -161,14 +171,16 @@ export const CategoriesPage = () => {
       ) : categories.length === 0 ? (
         <EmptyState
           title="No categories yet"
-          description="Create your first category to group menu items."
+          description={isAdmin ? "Create your first category to group menu items." : undefined}
           action={
-            <button
-              onClick={openCreate}
-              className="mt-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-            >
-              Add Category
-            </button>
+            isAdmin && (
+              <button
+                onClick={openCreate}
+                className="mt-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
+              >
+                Add Category
+              </button>
+            )
           }
         />
       ) : (
@@ -187,37 +199,37 @@ export const CategoriesPage = () => {
                     <div>
                       <h4>{category.nameEn}</h4>
                       <p className="text-xs text-muted-foreground">
-                        {category.nameTh} � {category.nameMy}
+                        {category.nameTh} · {category.nameMy}
                       </p>
                     </div>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => openEdit(category)}
-                    className="rounded-lg bg-primary/10 px-3 py-1 text-sm text-primary hover:bg-primary/20"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => setConfirmDelete(category)}
-                    className="rounded-lg bg-destructive/10 px-3 py-1 text-sm text-destructive hover:bg-destructive/20"
-                  >
-                    Delete
-                  </button>
-                </div>
+                {isAdmin && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => openEdit(category)}
+                      className="rounded-lg bg-primary/10 px-3 py-1 text-sm text-primary hover:bg-primary/20"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => setConfirmDelete(category)}
+                      className="rounded-lg bg-destructive/10 px-3 py-1 text-sm text-destructive hover:bg-destructive/20"
+                    >
+                      Archive
+                    </button>
+                  </div>
+                )}
               </div>
               {category.description && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {category.description}
-                </p>
+                <p className="mt-2 text-sm text-muted-foreground">{category.description}</p>
               )}
             </div>
           ))}
         </div>
       )}
 
-      {showForm && (
+      {isAdmin && showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-hidden">
           <div className="relative w-full max-w-md rounded-xl border border-border bg-card p-6">
             <button
@@ -228,6 +240,16 @@ export const CategoriesPage = () => {
               <X className="h-4 w-4" />
             </button>
             <h3 className="mb-4">{formTitle}</h3>
+            <label className="mb-4 flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={formValues.scheduledOnly}
+                onChange={(e) => setFormValues({ ...formValues, scheduledOnly: e.target.checked })}
+              />
+              Sell items only on days selected in Daily Specials. Unscheduled items will be
+              unavailable.
+            </label>
             <div className="space-y-3">
               <div>
                 <label className="text-sm">Name (English)</label>
@@ -319,10 +341,10 @@ export const CategoriesPage = () => {
       )}
 
       <ConfirmDialog
-        open={!!confirmDelete}
-        title="Delete category?"
-        description="This action cannot be undone."
-        confirmText="Delete"
+        open={isAdmin && !!confirmDelete}
+        title="Archive category?"
+        description="Its items will disappear from checkout and exchanges. Existing orders and returns are preserved."
+        confirmText="Archive"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(null)}
       />

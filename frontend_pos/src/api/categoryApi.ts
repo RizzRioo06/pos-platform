@@ -3,6 +3,7 @@ import type { ApiResponse } from "../types/api";
 import type { Category } from "../types/domain";
 
 export interface CategoryPayload {
+  scheduledOnly?: boolean;
   nameEn: string;
   nameMy?: string;
   nameTh?: string;

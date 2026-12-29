@@ -1,0 +1,172 @@
+{
+  "shop": {
+    "name": "Juniper Paper Co.",
+    "preset": "SHOP",
+    "items": [
+      {
+        "category": "Stationery",
+        "name": "Studio notebook",
+        "sku": "DEMO-NOTE-A5",
+        "barcode": "00100000",
+        "price": 125,
+        "stock": 14,
+        "initialStock": 14,
+        "image": "notebook.svg"
+      },
+      {
+        "category": "Stationery",
+        "name": "Graphite pencil set",
+        "sku": "DEMO-PENCIL",
+        "barcode": "00100001",
+        "price": 45,
+        "stock": 3,
+        "initialStock": 12,
+        "image": "pencils.svg"
+      },
+      {
+        "category": "Accessories",
+        "name": "Canvas tote",
+        "sku": "DEMO-TOTE",
+        "barcode": "00100002",
+        "price": 220,
+        "stock": 8,
+        "initialStock": 12,
+        "image": "tote.svg"
+      },
+      {
+        "category": "Accessories",
+        "name": "Field bottle",
+        "sku": "DEMO-BOTTLE",
+        "barcode": "00100003",
+        "price": 285,
+        "stock": 0,
+        "initialStock": 12,
+        "image": "bottle.svg"
+      }
+    ]
+  },
+  "cafe": {
+    "name": "Orchard Demo Coffee",
+    "preset": "FOOD",
+    "items": [
+      {
+        "category": "Coffee",
+        "name": "Orchard latte",
+        "sku": "DEMO-LATTE",
+        "barcode": "00100100",
+        "price": 65,
+        "stock": 12,
+        "initialStock": 12,
+        "image": "latte.svg"
+      },
+      {
+        "category": "Cold drinks",
+        "name": "Citrus spritz",
+        "sku": "DEMO-SPRITZ",
+        "barcode": "00100101",
+        "price": 55,
+        "stock": 18,
+        "initialStock": 18,
+        "image": "spritz.svg"
+      },
+      {
+        "category": "Bakery",
+        "name": "Butter croissant",
+        "sku": "DEMO-CROISSANT",
+        "barcode": "00100102",
+        "price": 50,
+        "stock": 2,
+        "initialStock": 12,
+        "image": "croissant.svg"
+      },
+      {
+        "category": "Bakery",
+        "name": "Berry slice",
+        "sku": "DEMO-BERRY",
+        "barcode": "00100103",
+        "price": 85,
+        "stock": 0,
+        "initialStock": 12,
+        "image": "cake.svg"
+      }
+    ]
+  },
+  "retail": {
+    "name": "Stride Demo Goods",
+    "preset": "RETAIL",
+    "items": [
+      {
+        "category": "Footwear",
+        "name": "Harbor runner",
+        "sku": "DEMO-RUN-B38",
+        "barcode": "00100200",
+        "price": 1290,
+        "stock": 7,
+        "initialStock": 12,
+        "image": "blue-shoe.svg",
+        "productCode": "HARBOR",
+        "variantSize": "38",
+        "variantColor": "Blue"
+      },
+      {
+        "category": "Footwear",
+        "name": "Harbor runner",
+        "sku": "DEMO-RUN-B39",
+        "barcode": "00100201",
+        "price": 1290,
+        "stock": 2,
+        "initialStock": 12,
+        "image": "blue-shoe.svg",
+        "productCode": "HARBOR",
+        "variantSize": "39",
+        "variantColor": "Blue"
+      },
+      {
+        "category": "Footwear",
+        "name": "Harbor runner",
+        "sku": "DEMO-RUN-R38",
+        "barcode": "00100202",
+        "price": 1290,
+        "stock": 5,
+        "initialStock": 12,
+        "image": "red-shoe.svg",
+        "productCode": "HARBOR",
+        "variantSize": "38",
+        "variantColor": "Coral"
+      },
+      {
+        "category": "Footwear",
+        "name": "Harbor runner",
+        "sku": "DEMO-RUN-R39",
+        "barcode": "00100203",
+        "price": 1290,
+        "stock": 0,
+        "initialStock": 12,
+        "image": "red-shoe.svg",
+        "productCode": "HARBOR",
+        "variantSize": "39",
+        "variantColor": "Coral"
+      },
+      {
+        "category": "Accessories",
+        "name": "Canvas cap",
+        "sku": "DEMO-CAP",
+        "barcode": "00100204",
+        "price": 340,
+        "stock": 10,
+        "initialStock": 12,
+        "image": "cap.svg"
+      },
+      {
+        "category": "Accessories",
+        "name": "Trail socks",
+        "sku": "DEMO-SOCK",
+        "barcode": "00100205",
+        "price": 140,
+        "stock": 6,
+        "initialStock": 12,
+        "image": "socks.svg"
+      }
+    ]
+  }
+}

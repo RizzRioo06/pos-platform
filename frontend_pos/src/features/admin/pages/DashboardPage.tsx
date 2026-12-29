@@ -1,74 +1,119 @@
 import { AlertCircle, DollarSign, Package, ShoppingCart } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
+import { Link, useNavigate } from "react-router-dom";
 import * as dashboardApi from "../../../api/dashboardApi";
 import { listLowStock } from "../../../api/inventoryApi";
-import type { DashboardSummary, InventoryItem, RecentOrder } from "../../../types/domain";
 import { EmptyState } from "../../../shared/ui/EmptyState";
 import { Skeleton } from "../../../shared/ui/Skeleton";
 import { StatusPill } from "../../../shared/ui/StatusPill";
 import { formatCurrency } from "../../../utils/format";
-import { getErrorMessage } from "../../../utils/errors";
 
 const DASHBOARD_LIST_LIMIT = 13;
 
+const orderPath = (id: string) => `/admin/order-detail?orderId=${encodeURIComponent(id)}`;
+const readRecentOrders = () => dashboardApi.getRecentOrders(DASHBOARD_LIST_LIMIT);
+
+// A slow or failed section should not block the other operational links.
+function useDashboardSection<T>(read: () => Promise<T>) {
+  const [data, setData] = useState<T>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    read().then(
+      (value) => {
+        if (!active) return;
+        if (value == null) setFailed(true);
+        else setData(value);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [read, attempt]);
+  const retry = () => {
+    setFailed(false);
+    setAttempt((previous) => previous + 1);
+  };
+  return { data, failed, retry };
+}
+
+function SectionError({ name, retry }: { name: string; retry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-5 py-2 text-sm"
+    >
+      Unable to load {name}.
+      <button
+        type="button"
+        aria-label={"Retry " + name}
+        className="min-h-11 px-2 font-medium text-primary hover:underline"
+        onClick={retry}
+      >
+        Retry
+      </button>
+    </div>
+  );
+}
+
 export function DashboardPage() {
   const navigate = useNavigate();
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
-  const [lowStockItems, setLowStockItems] = useState<InventoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const overview = useDashboardSection(dashboardApi.getSummary);
+  const recent = useDashboardSection(readRecentOrders);
+  const ingredients = useDashboardSection(listLowStock);
+  const summary = overview.data;
+  const recentOrders = recent.data;
+  const lowStockItems = ingredients.data;
 
-  const load = async () => {
-    setLoading(true);
-
-    try {
-      const data = await dashboardApi.getSummary();
-      setSummary(data ?? null);
-    } catch (error) {
-      setSummary(null);
-      toast.error(getErrorMessage(error, "Unable to load summary"));
-    }
-
-    try {
-      const data = await dashboardApi.getRecentOrders(DASHBOARD_LIST_LIMIT);
-      setRecentOrders(Array.isArray(data) ? data.slice(0, DASHBOARD_LIST_LIMIT) : []);
-    } catch (error) {
-      setRecentOrders([]);
-      toast.error(getErrorMessage(error, "Unable to load recent orders"));
-    }
-
-    try {
-      const data = await listLowStock();
-      setLowStockItems(Array.isArray(data) ? data : []);
-    } catch {
-      setLowStockItems([]);
-    }
-
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  const today = new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const today = summary?.shopDay
+    ? new Date(summary.shopDay + "T00:00:00Z").toLocaleDateString("en-GB", {
+        timeZone: "UTC",
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : "Shop overview";
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2>Dashboard</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{today}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2>Dashboard</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{today}</p>
+        </div>
+        <Link
+          className="py-2 text-sm font-medium text-primary hover:underline"
+          to="/admin/settings?section=setup"
+        >
+          Check shop setup
+        </Link>
       </div>
 
+      {!!summary?.lowProductCount && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-3 text-sm">
+          <p className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-destructive" />
+            {summary.lowProductCount}{" "}
+            {summary.lowProductCount === 1 ? "product is" : "products are"} low or sold out
+          </p>
+          <button
+            className="font-medium text-primary hover:underline"
+            onClick={() => navigate("/admin/product-stock?plan=1")}
+          >
+            Review stock and deliveries
+          </button>
+        </div>
+      )}
+
       {/* Stat cards */}
-      {loading ? (
+      {overview.failed ? (
+        <SectionError name="summary" retry={overview.retry} />
+      ) : !summary ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-28" />
           <Skeleton className="h-28" />
@@ -80,11 +125,20 @@ export function DashboardPage() {
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Today's Revenue</p>
+                <p className="text-sm text-muted-foreground">Today's gross sales</p>
                 <p className="mt-2 text-2xl font-semibold">
-                  {summary ? formatCurrency(summary.todayRevenue) : "—"}
+                  {formatCurrency(summary.todayRevenue)}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">Paid orders only</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {summary?.todayNetSales == null ? (
+                    "Before refunds"
+                  ) : (
+                    <>
+                      Refunds {formatCurrency(summary.todayRefunds ?? 0)} · Net{" "}
+                      {formatCurrency(summary.todayNetSales)}
+                    </>
+                  )}
+                </p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                 <DollarSign className="h-5 w-5 text-primary" />
@@ -95,11 +149,9 @@ export function DashboardPage() {
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Today's Orders</p>
-                <p className="mt-2 text-2xl font-semibold">
-                  {summary ? summary.todayOrders : "—"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">Dine-in & takeaway</p>
+                <p className="text-sm text-muted-foreground">Orders paid today</p>
+                <p className="mt-2 text-2xl font-semibold">{summary.todayOrders}</p>
+                <p className="mt-1 text-xs text-muted-foreground">All order types</p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/20">
                 <ShoppingCart className="h-5 w-5 text-accent" />
@@ -110,11 +162,9 @@ export function DashboardPage() {
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Pending Orders</p>
-                <p className="mt-2 text-2xl font-semibold">
-                  {summary ? summary.pendingOrders : "—"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">Open, awaiting prep</p>
+                <p className="text-sm text-muted-foreground">Open orders</p>
+                <p className="mt-2 text-2xl font-semibold">{summary.pendingOrders}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Includes earlier days</p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-warning/20">
                 <ShoppingCart className="h-5 w-5 text-warning" />
@@ -125,15 +175,11 @@ export function DashboardPage() {
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Low Stock Items</p>
-                <p className="mt-2 text-2xl font-semibold">
-                  {summary ? summary.lowStockCount : "—"}
-                </p>
-                <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                  {summary && summary.lowStockCount > 0 && (
-                    <AlertCircle className="h-3 w-3" />
-                  )}
-                  {summary && summary.lowStockCount > 0 ? "Needs restocking" : "All stocked"}
+                <p className="text-sm text-muted-foreground">Ingredients running low</p>
+                <p className="mt-2 text-2xl font-semibold">{summary.lowStockCount}</p>
+                <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  {summary.lowStockCount > 0 && <AlertCircle className="h-3 w-3" />}
+                  {summary.lowStockCount > 0 ? "Needs restocking" : "None at or below minimum"}
                 </p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10">
@@ -157,7 +203,9 @@ export function DashboardPage() {
             </button>
           </div>
 
-          {loading ? (
+          {recent.failed ? (
+            <SectionError name="recent orders" retry={recent.retry} />
+          ) : !recentOrders ? (
             <div className="space-y-3 p-5">
               <Skeleton className="h-10" />
               <Skeleton className="h-10" />
@@ -193,14 +241,20 @@ export function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {recentOrders.map((order) => (
+                  {recentOrders.slice(0, DASHBOARD_LIST_LIMIT).map((order) => (
                     <tr
                       key={order.id}
                       className="border-b border-border last:border-0 hover:bg-muted/30 cursor-pointer"
-                      onClick={() => navigate(`/admin/order-detail?orderId=${encodeURIComponent(order.id)}`)}
+                      onClick={() => navigate(orderPath(order.id))}
                     >
                       <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
-                        #{(order as any).orderNumber ?? order.id.slice(0, 8)}
+                        <Link
+                          to={orderPath(order.id)}
+                          onClick={(event) => event.stopPropagation()}
+                          className="font-medium text-primary underline-offset-2 hover:underline focus-visible:underline"
+                        >
+                          #{order.orderNumber ?? order.id.slice(0, 8)}
+                        </Link>
                       </td>
                       <td className="px-5 py-3">{order.customer}</td>
                       <td className="px-5 py-3 text-muted-foreground">{order.itemsSummary}</td>
@@ -212,10 +266,10 @@ export function DashboardPage() {
                             order.status === "COMPLETED"
                               ? "success"
                               : order.status === "OPEN"
-                              ? "warning"
-                              : order.status === "CANCELLED"
-                              ? "neutral"
-                              : "info"
+                                ? "warning"
+                                : order.status === "CANCELLED"
+                                  ? "neutral"
+                                  : "info"
                           }
                         />
                       </td>
@@ -227,10 +281,10 @@ export function DashboardPage() {
           )}
         </div>
 
-        {/* Low Stock Alerts */}
+        {/* Ingredient alerts */}
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
-            <h4>Low Stock Alerts</h4>
+            <h4>Ingredient alerts</h4>
             <button
               onClick={() => navigate("/admin/inventory")}
               className="text-sm text-primary hover:underline"
@@ -239,7 +293,9 @@ export function DashboardPage() {
             </button>
           </div>
 
-          {loading ? (
+          {ingredients.failed ? (
+            <SectionError name="ingredient alerts" retry={ingredients.retry} />
+          ) : !lowStockItems ? (
             <div className="space-y-3 p-5">
               <Skeleton className="h-10" />
               <Skeleton className="h-10" />
@@ -248,8 +304,8 @@ export function DashboardPage() {
           ) : lowStockItems.length === 0 ? (
             <div className="p-5">
               <EmptyState
-                title="All stocked"
-                description="No ingredients are below their minimum level."
+                title="Ingredients stocked"
+                description="No ingredients are at or below their minimum level."
               />
             </div>
           ) : (

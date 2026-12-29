@@ -1,3 +1,10 @@
+import { recordOpeningStock } from "../../src/services/stockMovement";
+import {
+  addSampleCatalog,
+  isUnconfiguredDemoProfile,
+  sampleProfile,
+  type SampleCatalog,
+} from "./samples";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import {
@@ -19,9 +26,32 @@ import { PUBLIC_DEMO_ACCOUNTS } from "../../src/demo/credentials";
 
 // Explicit list: a new application table must be reviewed before it joins demo reset.
 const TABLES = [
+  "AuditEvent",
+  "LoyaltyEntry",
+  "LoyaltySale",
+  "LoyaltyMember",
+  "LoyaltyProgram",
+  "CustomerOrder",
+  "CustomerProfile",
+  "SalesPromotion",
+  "SplitRefund",
+  "SplitTender",
+  "StripeWebhookEvent",
+  "StripeRefund",
+  "StripePayment",
+  "CashMovement",
+  "CashShift",
   "KitchenTicketEvent",
   "KitchenTicketItem",
   "KitchenTicket",
+  "RetailReturn",
+  "ProductReceipt",
+  "ProductMovement",
+  "PurchaseLine",
+  "PurchaseOrder",
+  "RetailSaleCost",
+  "CostSnapshot",
+  "Supplier",
   "OrderItemModifier",
   "OrderItemAddOn",
   "OrderIdempotencyKey",
@@ -102,22 +132,11 @@ async function assertEmptyDatabase(tx: Tx) {
       throw new Error("Refusing to seed a nonempty database without the demo ownership marker.");
   }
   const profiles = await tx.shopSettings.findMany();
-  if (
-    profiles.some((profile) =>
-      Object.entries(profile).some(([key, value]) => {
-        if (["createdAt", "updatedAt"].includes(key)) return false;
-        if (key === "id") return value !== "shop";
-        if (key === "name") return value !== "Your shop";
-        if (key === "showPublicPrices") return value !== true;
-        if (key === "publishGuestWifi") return value !== false;
-        return value !== null;
-      }),
-    )
-  )
+  if (profiles.some((profile) => !isUnconfiguredDemoProfile(profile)))
     throw new Error("Refusing to replace a configured shop profile.");
 }
 
-async function populate(tx: Tx, generation: string) {
+async function populate(tx: Tx, generation: string, catalog?: SampleCatalog) {
   const users = await Promise.all(
     PUBLIC_DEMO_ACCOUNTS.map(async (account) =>
       tx.user.create({
@@ -131,10 +150,19 @@ async function populate(tx: Tx, generation: string) {
       }),
     ),
   );
+  if (catalog) {
+    await tx.shopSettings.create({ data: { id: "shop", ...sampleProfile(catalog) } });
+    if (catalog === "cafe")
+      await tx.table.create({ data: { name: "Table 1", availabilityMode: "MANUAL_OPEN" } });
+    const { created } = await addSampleCatalog(tx, catalog);
+    await tx.demoState.create({ data: { id: "workspace", owner: DEMO_OWNER, generation } });
+    return { menus: created, ingredients: 0, orders: 0, users: users.length, images: created };
+  }
   await tx.shopSettings.create({
     data: {
       id: "shop",
       name: "Maple Demo Cafe",
+      storefrontPreset: "FOOD",
       address: "123 Fictional Lane, Sample Town",
       phone: "0000000000",
       email: "hello@example.test",
@@ -148,10 +176,22 @@ async function populate(tx: Tx, generation: string) {
     },
   });
   const tables = [];
-  for (const name of ["Table 1", "Table 2", "Table 3", "Table 4", "Garden", "Delivery"])
+  for (const { name, deliveryLink } of [
+    ...["Table 1", "Table 2", "Table 3", "Table 4", "Garden"].map((name) => ({
+      name,
+      deliveryLink: false,
+    })),
+    { name: "Delivery", deliveryLink: true },
+  ])
     tables.push(
       await tx.table.create({
-        data: { id: randomUUID(), name, isActive: true, availabilityMode: "MANUAL_OPEN" },
+        data: {
+          id: randomUUID(),
+          name,
+          deliveryLink,
+          isActive: true,
+          availabilityMode: "MANUAL_OPEN",
+        },
       }),
     );
   const categories = new Map<string, string>();
@@ -164,6 +204,7 @@ async function populate(tx: Tx, generation: string) {
         nameEn: row.nameEn,
         nameMy: row.nameMy,
         nameTh: row.nameTh,
+        scheduledOnly: row.scheduledOnly ?? false,
         orderIndex: row.orderIndex,
       },
     });
@@ -411,6 +452,12 @@ async function populate(tx: Tx, generation: string) {
         items: {
           create: {
             menuItemId: item.id,
+            soldSku: item.sku,
+            soldNameEn: item.nameEn,
+            soldNameMy: item.nameMy,
+            soldNameTh: item.nameTh,
+            trackedAtSale: item.hasStockTracking,
+            sendToKitchen: item.sendToKitchen,
             quantity,
             unitPrice: price,
             boxFeeTotal: boxFee,
@@ -444,12 +491,22 @@ async function populate(tx: Tx, generation: string) {
     });
   const staffMenu = menus.get("menu-009")!;
   await tx.dishAdjustment.create({
-    data: { menuItemId: staffMenu.id, quantity: 1, reason: "STAFF_CONSUMPTION" },
+    data: {
+      menuItemId: staffMenu.id,
+      quantity: 1,
+      reason: "STAFF_CONSUMPTION",
+      trackedAtUse: staffMenu.hasStockTracking,
+    },
   });
   await tx.menuItem.update({
     where: { id: staffMenu.id },
     data: { stock: Math.max(0, 29 - (sold.get(staffMenu.id) || 0)) },
   });
+  // The demo starts after the fictional historical sales and staff use.
+  const openingItems = await tx.menuItem.findMany({
+    where: { hasStockTracking: true, id: { in: menuRows.map((item) => item.id) } },
+  });
+  for (const item of openingItems) await recordOpeningStock(tx, item);
   const days = [
     "MONDAY",
     "TUESDAY",
@@ -477,6 +534,7 @@ export async function seedDemo(
   configuration: Config,
   reset = false,
   confirmation?: string,
+  catalog?: SampleCatalog,
 ) {
   const { database } = assertDemoTarget(configuration);
   if (reset && confirmation !== database)
@@ -520,12 +578,13 @@ export async function seedDemo(
           { mode: 0o600 },
         );
         await mkdir(path.join(stage, "menu/demo"), { recursive: true });
-        for (const menu of fixture.menuItems)
-          if (menu.image)
-            await copyFile(
-              path.join(__dirname, "assets", path.basename(menu.image)),
-              path.join(stage, "menu/demo", path.basename(menu.image)),
-            );
+        if (!catalog)
+          for (const menu of fixture.menuItems)
+            if (menu.image)
+              await copyFile(
+                path.join(__dirname, "assets", path.basename(menu.image)),
+                path.join(stage, "menu/demo", path.basename(menu.image)),
+              );
         if (hadRoot) {
           backup = `${root}.backup-${randomUUID()}`;
           await rename(root, backup);
@@ -536,7 +595,7 @@ export async function seedDemo(
         await tx.$executeRawUnsafe(
           `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")}${configuration.DEMO_HOSTED ? "" : " RESTART IDENTITY"}`,
         );
-        return { alreadySeeded: false, generation, ...(await populate(tx, generation)) };
+        return { alreadySeeded: false, generation, ...(await populate(tx, generation, catalog)) };
       },
       { timeout: 60000, maxWait: 5000 },
     );

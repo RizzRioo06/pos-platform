@@ -16,7 +16,7 @@ body:has(.restaurant-home),
 }
 body:has(.restaurant-home) {
   overflow-x: clip;
-  background: #fffdfa;
+  background: #fafbfc;
 }
 .restaurant-home > main {
   flex: 1 0 auto;
@@ -29,10 +29,12 @@ body:has(.restaurant-home) {
   display: flex;
   flex-direction: column;
   --home-ink: #211b17;
-  --home-rust: #b84418;
+  --home-brand: #175e55;
+  --home-tint: #edf5f3;
+  --home-accent: #a7dace;
   --home-muted: #70655d;
   --home-border: #eee7e1;
-  background: #fffdfa;
+  background: #fafbfc;
   color: var(--home-ink);
   min-height: 100vh;
   font-size: 1rem;
@@ -44,7 +46,7 @@ body:has(.restaurant-home) {
 .restaurant-home a:focus-visible,
 .restaurant-home button:focus-visible,
 .restaurant-home [tabindex]:focus-visible {
-  outline: 3px solid #c55a2c;
+  outline: 3px solid var(--home-brand);
   outline-offset: 5px;
 }
 .home-container {
@@ -80,11 +82,11 @@ body:has(.restaurant-home) {
   letter-spacing: -0.04em;
 }
 .home-brand img {
-  border-radius: 50%;
-  object-fit: cover;
+  border-radius: 0.75rem;
+  object-fit: contain;
 }
 .home-brand-house {
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-brand small {
   display: block;
@@ -101,7 +103,7 @@ body:has(.restaurant-home) {
   font-size: 0.9375rem;
 }
 .home-nav [aria-current="page"] {
-  color: var(--home-rust);
+  color: var(--home-brand);
   text-decoration: underline;
   text-underline-offset: 12px;
 }
@@ -122,7 +124,7 @@ body:has(.restaurant-home) {
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: var(--home-rust);
+  color: var(--home-brand);
   margin: 0 0 18px;
 }
 .home-hero-eyebrow {
@@ -130,7 +132,7 @@ body:has(.restaurant-home) {
   align-items: center;
   gap: 8px;
   border-radius: 24px;
-  background: #fff0e4;
+  background: var(--home-tint);
   padding: 8px 14px;
   letter-spacing: 0.04em;
 }
@@ -148,7 +150,7 @@ body:has(.restaurant-home) {
 .home-hero h1 em {
   display: block;
   font-style: normal;
-  color: var(--home-rust);
+  color: var(--home-brand);
   margin-top: 8px;
 }
 .restaurant-home[lang="my"] h1,
@@ -189,24 +191,24 @@ body:has(.restaurant-home) {
   flex-shrink: 0;
 }
 .home-button-primary {
-  background: var(--home-rust);
+  background: var(--home-brand);
   color: white;
 }
 .home-button-primary:hover {
-  background: #943512;
+  background: color-mix(in srgb, var(--home-brand) 86%, black);
 }
 .home-button-outline {
-  border-color: #b8441845;
-  color: var(--home-rust);
+  border-color: var(--home-border);
+  color: var(--home-brand);
   background: transparent;
 }
 .home-button-outline:hover {
-  background: #fff0e4;
+  background: var(--home-tint);
 }
 .home-text-link {
   display: inline-block;
   font-weight: 600;
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-greeting {
   display: flex;
@@ -214,7 +216,7 @@ body:has(.restaurant-home) {
   gap: 12px;
   align-items: center;
   margin-top: 28px;
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-greeting span {
   font-size: 0.875rem;
@@ -228,7 +230,7 @@ body:has(.restaurant-home) {
 .home-hero-shape {
   position: absolute;
   inset: 2% -3% 0 5%;
-  background: #ffe4cd;
+  background: var(--home-accent);
   border-radius: 40% 58% 36% 50%;
   transform: rotate(-12deg);
 }
@@ -258,7 +260,7 @@ body:has(.restaurant-home) {
 }
 .home-hero-art figcaption svg {
   width: 24px;
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-hero-art figcaption strong {
   font-size: 1rem;
@@ -295,8 +297,8 @@ body:has(.restaurant-home) {
   height: 58px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #fff0e4;
-  color: var(--home-rust);
+  background: var(--home-tint);
+  color: var(--home-brand);
 }
 .home-service-icon svg {
   width: 26px;
@@ -347,9 +349,9 @@ body:has(.restaurant-home) {
 }
 .home-menu-language select {
   padding: 12px 16px;
-  border: 1px solid #87462655;
+  border: 1px solid var(--home-border);
   border-radius: 8px;
-  color: #382117;
+  color: var(--home-ink);
   background: #fff;
 }
 /* No visible carousel chrome; keyboard users can still stop automatic rotation. */
@@ -371,8 +373,8 @@ body:has(.restaurant-home) {
   margin: 16px 0 0;
   padding: 8px 14px;
   clip-path: none;
-  background: #fff0e4;
-  color: var(--home-rust);
+  background: var(--home-tint);
+  color: var(--home-brand);
   border-radius: 6px;
 }
 .home-menu .home-section-top {
@@ -449,11 +451,11 @@ body:has(.restaurant-home) {
   width: 100%;
   aspect-ratio: 3/4;
   border-radius: 24px;
-  background: #f5f2ed;
+  background: var(--home-tint);
   overflow: hidden;
   display: grid;
   place-items: center;
-  box-shadow: 0 8px 24px #3821170a;
+  box-shadow: 0 8px 24px rgb(25 40 50 / 4%);
 }
 .home-dish-photo img {
   position: absolute;
@@ -464,7 +466,7 @@ body:has(.restaurant-home) {
   object-position: center 72%;
 }
 .home-dish-photo > svg {
-  color: var(--home-rust);
+  color: var(--home-brand);
   width: 32px;
   height: 32px;
 }
@@ -484,7 +486,7 @@ body:has(.restaurant-home) {
 }
 .home-dish-copy strong {
   flex-shrink: 0;
-  color: var(--home-rust);
+  color: var(--home-brand);
   font-size: 0.95rem;
   font-weight: 600;
 }
@@ -529,7 +531,7 @@ body:has(.restaurant-home) {
 }
 .home-locator-heading svg {
   width: 20px;
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-locator-heading p {
   color: var(--home-muted);
@@ -543,7 +545,7 @@ body:has(.restaurant-home) {
 }
 .home-locator-list {
   padding: 28px;
-  background: #f3efe7;
+  background: var(--home-tint);
   border: 0;
   border-radius: 20px;
   min-width: 0;
@@ -581,7 +583,7 @@ body:has(.restaurant-home) {
   color: #8b8177;
 }
 .is-selected .home-location-pin {
-  color: var(--home-rust);
+  color: var(--home-brand);
   background: transparent;
 }
 .home-location-pin svg {
@@ -617,7 +619,7 @@ body:has(.restaurant-home) {
   flex-shrink: 0;
 }
 .is-selected .home-location-radio {
-  border: 5px solid var(--home-rust);
+  border: 5px solid var(--home-brand);
 }
 .home-location-meta {
   display: flex;
@@ -638,7 +640,7 @@ body:has(.restaurant-home) {
   color: var(--home-muted);
 }
 .home-location-selected {
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-locator-note {
   color: var(--home-muted);
@@ -665,7 +667,7 @@ body:has(.restaurant-home) {
   font-weight: 600;
 }
 .home-locator-map-caption a {
-  color: var(--home-rust);
+  color: var(--home-brand);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -701,7 +703,8 @@ body:has(.restaurant-home) {
   line-height: 1.4;
 }
 .home-footer-brand img {
-  border-radius: 50%;
+  border-radius: 0.75rem;
+  object-fit: contain;
 }
 .home-footer-brand small {
   display: block;
@@ -774,10 +777,10 @@ body:has(.restaurant-home) {
   height: 44px;
   border: 1px solid var(--home-border);
   border-radius: 50%;
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-back-to-top:hover {
-  background: #f8efe5;
+  background: var(--home-tint);
 }
 .home-back-to-top > svg {
   width: 18px;
@@ -946,7 +949,7 @@ body:has(.restaurant-home) {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #382117;
+  color: var(--home-ink);
   padding: 10px;
   cursor: pointer;
 }
@@ -973,7 +976,7 @@ body:has(.restaurant-home) {
   max-width: min(260px, calc(100vw - 48px));
   border-radius: 10px;
   border: 1px solid #eee7e1;
-  background: #fffaf4;
+  background: #ffffff;
   color: #211b17;
   box-shadow: 0 8px 30px #0003;
   padding: 12px 16px;
@@ -985,11 +988,11 @@ body:has(.restaurant-home) {
   min-width: 0;
 }
 .home-contact-tooltip > span {
-  color: #5b4b40;
+  color: var(--home-muted);
 }
 .home-contact-tooltip small {
   font-size: 0.875rem;
-  color: #b84418;
+  color: var(--home-brand);
 }
 .home-contact-item:last-child .home-contact-tooltip {
   left: auto;
@@ -1109,10 +1112,10 @@ body:has(.restaurant-home) {
 }
 
 .home-location-select[aria-pressed="true"] .home-location-name strong {
-  color: var(--home-rust);
+  color: var(--home-brand);
 }
 .home-contact-icon:hover {
-  background: #f3efe8;
+  background: var(--home-tint);
 }
 @media (max-width: 760px) {
   .home-location-meta {
@@ -1124,3 +1127,9 @@ body:has(.restaurant-home) {
     padding-left: 46px;
   }
 }
+
+.restaurant-home :is(h1, h2, .home-intro, .home-brand, .home-button) {
+  overflow-wrap: anywhere;
+}
+.home-hero-copy, .home-brand { min-width: 0; }
+.home-brand img { flex-shrink: 0; }

@@ -1,28 +1,13 @@
 import { prisma } from "../config/prisma";
 import { ApiError } from "../utils/errors";
 
-const parseMenuId = (value: unknown): string => {
-  const id = typeof value === "string" ? value.trim() : String(value ?? "").trim();
-  if (!id) {
-    throw new ApiError(400, "menuId is required");
-  }
-  return id;
-};
+import { z } from "zod";
+import { inventoryId, positiveNumber, requiredText } from "../validators/inventoryFields";
 
-const parseIngredientId = (value: unknown): number => {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new ApiError(400, "ingredientId is invalid");
-  }
+const parseMenuId = (value: unknown) => {
+  const id = requiredText(value, "menuId");
+  if (!z.guid().safeParse(id).success) throw new ApiError(400, "menuId is invalid");
   return id;
-};
-
-const parseQuantity = (value: unknown): number => {
-  const qty = Number(value);
-  if (!Number.isFinite(qty) || qty <= 0) {
-    throw new ApiError(400, "quantity must be > 0");
-  }
-  return qty;
 };
 
 const normalizeIngredients = (value: unknown) => {
@@ -31,8 +16,8 @@ const normalizeIngredients = (value: unknown) => {
   }
 
   const normalized = value.map((item) => {
-    const ingredientId = parseIngredientId(item?.ingredientId);
-    const quantity = parseQuantity(item?.quantity);
+    const ingredientId = inventoryId(item?.ingredientId, "ingredientId");
+    const quantity = positiveNumber(item?.quantity, "quantity");
     return { ingredientId, quantity };
   });
 

@@ -129,6 +129,10 @@ test("the English showcase ignores staff language preferences and keeps shop con
               catalogue: [{ id: "main", label: "Our shop", apiUrl: "https://api.example.test" }],
             },
           };
+        if (name.endsWith("/shared/BrandImage")) return load("../src/shared/BrandImage.tsx", dependencies);
+        if (name.endsWith("/config/product")) return load("../src/config/product.ts", dependencies);
+        if (name.endsWith("/shared/useBrandIdentity")) return load("../src/shared/useBrandIdentity.ts", dependencies);
+        if (name.endsWith("/presentation")) return load("../src/shared/presentation.ts", dependencies);
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsx;
         if (name === "react-router-dom") return router;
@@ -234,6 +238,7 @@ test("a shared hosted demo exposes staff login and authenticated kitchen routes 
               React.createElement(router.MemoryRouter, { initialEntries: [path] }, children),
           };
         if (name === "react-hot-toast") return { Toaster: () => null };
+        if (name.endsWith("/OrderingLayout")) return { OrderingLayout: router.Outlet };
         if (name.includes("CustomerCartContext")) return { CustomerCartProvider: passthrough };
         if (name.includes("CustomerOrderStatusListener"))
           return { CustomerOrderStatusListener: () => null };

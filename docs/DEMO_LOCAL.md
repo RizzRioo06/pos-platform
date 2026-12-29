@@ -6,6 +6,9 @@ its current database until the operator resets it. Private visitor workspaces co
 
 ## Start the prepared demo
 
+For an older checkout, follow the [upgrade checklist](PHASE35_READINESS.md#upgrade-an-existing-local-demo)
+before starting the updated services. Existing shops keep their saved settings.
+
 This workspace already has its demo configuration, database, migrations and seed. Start
 these in two terminals from the product root:
 
@@ -58,14 +61,20 @@ Redis is disabled for this local demo. Hosted use needs the next infrastructure 
 
 ## Data and behavior
 
-The dedicated fixture includes five categories, 15 menus, seven add-ons, six modifier groups,
-18 modifier options, 15 ingredients, 51 recipe lines and six tables. Eight supplied dish photos
-were visually reviewed without client branding. Three branded photos were excluded; seven
-menus use the existing neutral fallback instead of an exported photo.
+For a fresh workspace, optionally choose `npm run demo:seed -- --catalog=retail`,
+`--catalog=shop` or `--catalog=cafe` instead of the default seed. In an existing demo,
+open **Admin → Settings → Branding → Demo catalogs** to add items without a reset.
+See [catalog and inventory checks](PHASE9D_CATALOG.md).
+
+Fresh retail and shop demos use the counter preset. The café uses table service.
+Importing sample items into an existing demo leaves its ordering preferences alone.
+
+The default full restaurant fixture includes five categories, 15 menus, seven add-ons, six modifier groups,
+18 modifier options, 15 ingredients, 51 recipe lines and six tables. All 15 dishes use fictional names
+and original illustrations. Existing seeded workspaces keep their original data.
 
 Prices, menu stock, inventory units/costs, recipes, expenses and 31 historical/open orders are
-fictional. Names have incidental whitespace/punctuation normalized. An additional fictional
-required rice-portion group demonstrates a default choice and a linked-menu option.
+fictional. A required rice-portion group demonstrates a default choice and a linked-menu option.
 
 FIFO fixtures contain restocks, usage, waste and balanced batches; chili paste demonstrates
 low stock. Ingredient FIFO and menu-item stock remain separate existing application features.
@@ -115,6 +124,14 @@ directory. Review ownership and recover/clean those local demo artifacts before 
 is not a cross-resource transaction or a replacement for backups.
 
 ## Automated checks
+
+To check the **running** local demo without resetting it, run `npm run demo:check`.
+It reads the database and upload ownership markers, migration list, outstanding
+checkout and receipt counts, API runtime, customer menu and web entry pages.
+It makes no Stripe calls and sends no print jobs. See the
+[Phase 35 checklist](PHASE35_MANUAL.md) before testing devices.
+
+Only use the following reset-based suite on an expendable demo.
 
 ```sh
 npm run build

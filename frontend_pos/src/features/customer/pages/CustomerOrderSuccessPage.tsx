@@ -1,3 +1,4 @@
+import { StripeCustomerPayment } from "../components/StripeCustomerPayment";
 import { useOrderingShop } from "../usePublicShop";
 import { CheckCircle2, Home, ReceiptText } from "lucide-react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -6,7 +7,12 @@ import { formatCurrency } from "../../../utils/format";
 import { CustomerEmptyState } from "../components/CustomerEmptyState";
 import { CustomerShell } from "../components/CustomerShell";
 import { useCustomerCart } from "../CustomerCartContext";
-import { findCustomerSessionOrder, getCustomerMenuPath } from "../customerSessionOrders";
+import { useEffect, useState } from "react";
+import {
+  CUSTOMER_SESSION_ORDERS_UPDATED_EVENT,
+  findCustomerSessionOrder,
+  getCustomerMenuPath,
+} from "../customerSessionOrders";
 
 export function CustomerOrderSuccessPage() {
   const shop = useOrderingShop();
@@ -16,7 +22,13 @@ export function CustomerOrderSuccessPage() {
   const [searchParams] = useSearchParams();
   const { orderMode, orderSource, tableId: contextTableId, identity } = useCustomerCart();
   const state = location.state as { order?: Order; tableId?: string | null } | null;
-  const order = state?.order ?? (orderId ? findCustomerSessionOrder(orderId) : null);
+  const [latest, setLatest] = useState(() => (orderId ? findCustomerSessionOrder(orderId) : null));
+  useEffect(() => {
+    const refresh = () => setLatest(orderId ? findCustomerSessionOrder(orderId) : null);
+    window.addEventListener(CUSTOMER_SESSION_ORDERS_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(CUSTOMER_SESSION_ORDERS_UPDATED_EVENT, refresh);
+  }, [orderId]);
+  const order = latest && latest.id === orderId ? latest : state?.order;
   const tableId = contextTableId ?? state?.tableId ?? searchParams.get("tableId");
   const menuPath = getCustomerMenuPath(
     identity ?? {
@@ -48,7 +60,7 @@ export function CustomerOrderSuccessPage() {
   }
 
   const orderCode = order.code ?? order.orderNumber ?? order.id.slice(0, 8);
-  const total = order.totalAmount ?? Number(order.grandTotal ?? 0);
+  const total = Number(order.grandTotal ?? order.totalAmount ?? 0);
   const orderNote = order.orderNote?.trim();
 
   return (
@@ -75,6 +87,11 @@ export function CustomerOrderSuccessPage() {
             <span className="text-sm text-muted-foreground">Total</span>
             <span className="font-semibold text-primary">{formatCurrency(total)}</span>
           </div>
+          {Number(order.discountAmount) > 0 && (
+            <p className="mt-2 text-sm">
+              Discount included · {formatCurrency(-Number(order.discountAmount))}
+            </p>
+          )}
           {orderNote && (
             <div className="mt-3 border-t border-dashed border-border pt-3">
               <span className="text-sm text-muted-foreground">Order note</span>
@@ -83,6 +100,11 @@ export function CustomerOrderSuccessPage() {
           )}
         </div>
 
+        <StripeCustomerPayment
+          key={order.id + "/" + order.grandTotal + "/" + order.discountAmount + "/" + order.updatedAt}
+          id={order.id}
+          confirmation
+        />
         <div className="mt-6 grid w-full gap-3">
           <button
             type="button"

@@ -60,7 +60,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         restaurantDialog = new AlertDialog.Builder(this)
-            .setTitle("Switch restaurant")
+            .setTitle("Switch shop")
             .setSingleChoiceItems(labels, restaurant.ordinal(), (dialog, which) -> {
                 dialog.dismiss();
                 switchRestaurant(targets[which]);
@@ -90,7 +90,7 @@ public class MainActivity extends BridgeActivity {
             recreate();
         } else {
             new AlertDialog.Builder(this)
-                .setMessage("Could not save the restaurant selection. Try again.")
+                .setMessage("Could not save the shop selection. Try again.")
                 .setPositiveButton("OK", null)
                 .show();
         }

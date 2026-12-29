@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 export interface RuntimeInfo {
   demoMode: boolean;
+  stripeSandbox?: boolean;
   deploymentId?: string;
   generation?: string;
   notice?: string;

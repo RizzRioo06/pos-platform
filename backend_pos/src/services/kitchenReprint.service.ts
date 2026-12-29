@@ -62,6 +62,7 @@ export const buildKitchenReprintSnapshot = async (db: any, orderIds: string[]) =
   if (!primary) fail("Select at least one order.");
   const seen = new Set<string>();
   for (const order of orders) {
+    if (order.automaticKitchen === false) fail("This order was created without a kitchen ticket.");
     if (order.status === "CANCELLED")
       fail("A selected order was cancelled. Review the items again.");
     if (order.orderType !== primary.orderType)
@@ -84,10 +85,7 @@ export const buildKitchenReprintSnapshot = async (db: any, orderIds: string[]) =
       if (primary.orderType === "TAKEAWAY") fail("Takeaway orders must be reprinted separately.");
       if (
         primary.paymentStatus === "PAID" &&
-        (!order.paidAt ||
-          !primary.paidAt ||
-          Math.floor(order.paidAt.getTime() / 60000) !==
-            Math.floor(primary.paidAt.getTime() / 60000))
+        (!primary.paymentId || order.paymentId !== primary.paymentId)
       )
         fail("Separately settled orders must be reprinted separately.");
     }
@@ -96,7 +94,11 @@ export const buildKitchenReprintSnapshot = async (db: any, orderIds: string[]) =
         if (!item.id || item.orderId !== order.id || seen.has(item.id))
           fail("Item provenance could not be verified.");
         seen.add(item.id);
-        return item.status !== "CANCELLED" && Boolean(item.menuItemId || item.manualPrintToKitchen);
+        return (
+          item.sendToKitchen !== false &&
+          item.status !== "CANCELLED" &&
+          Boolean(item.menuItemId || item.manualPrintToKitchen)
+        );
       })
       .sort((a: any, b: any) => a.id.localeCompare(b.id));
     for (const item of order.items) {

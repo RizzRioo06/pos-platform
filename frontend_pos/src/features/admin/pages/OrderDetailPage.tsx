@@ -1,40 +1,45 @@
+import { OrderCustomer } from "../components/OrderCustomer";
+import { useAuthStore } from "../../../stores/authStore";
+import { ReceiptDialog } from "../components/ReceiptDialog";
+import { StripeOrderPayment } from "../components/StripeOrderPayment";
+import { RetailReturnForm } from "../components/RetailReturnForm";
+import { LEGACY_BOX_FEE } from "../../../shared/legacyBoxFee";
+import { queuePaymentReceipt } from "../lib/paymentReceipt";
 import { CheckCircle, ChevronLeft, Clock, Globe, Plus, Printer, XCircle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   addOrderItem,
   cancelOrder,
   cancelOrderItems,
-  getOrderById,
   listOrders,
   updateOrderDeliveryFee,
 } from "../../../api/orderApi";
 import type { OrderGroupPaymentResult } from "../../../api/paymentApi";
 import { createPrintJob } from "../../../api/printJobApi";
 import { getShopSettings } from "../../../api/settingsApi";
-import { listMenuAdmin } from "../../../api/menuApi";
+import { getCustomerMenu } from "../../../api/customerMenuApi";
+import { ManualItemDialog } from "../components/ManualItemDialog";
+import { needsItemOptions } from "../manualOrder";
+import type { CustomerCartItem } from "../../customer/customerTypes";
 import type { MenuItem, Order, OrderItemAddOn, OrderItemModifier } from "../../../types/domain";
 import { EmptyState } from "../../../shared/ui/EmptyState";
 import { Skeleton } from "../../../shared/ui/Skeleton";
 import { OrderGroupPaymentDialog } from "../components/OrderGroupPaymentDialog";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
 import { StatusPill } from "../../../shared/ui/StatusPill";
-import { getErrorMessage } from "../../../utils/errors";
+import { getErrorMessage, isUncertainWrite } from "../../../utils/errors";
 import { formatCurrency, formatDate, formatTime } from "../../../utils/format";
 import { getPrinterSettings } from "../../../utils/printerSettings";
-import { createAppSocket, destroyAppSocket } from "../../../lib/socket";
-import { applyPaymentConfirmation } from "../../../lib/paymentSocket";
+import { createAppSocket } from "../../../lib/socket";
+import { connectOrderFeed, isOrder, mergeOrder, useOrderSnapshot } from "../lib/useOrderHistory";
 import { formatOrderPaymentMethod, getOrderDisplaySummary } from "../lib/orderDisplaySummary";
 import { useLanguage } from "../../../contexts/LanguageContext";
 
-const isPaidOrder = (order: Order) =>
-  order.paymentStatus === "PAID" || order.paymentStatus === "CONFIRMED";
+import { useStaffWorkflow } from "../layout/staffWorkflow";
+import { isPaidOrder, isPayableOrder, isCancelledOrder } from "../lib/orderSessions";
 
-const isCancelledOrder = (order: Order) => order.status === "CANCELLED";
-
-const isPayableOrder = (order: Order) =>
-  order.status === "OPEN" && order.paymentStatus === "UNPAID";
 const getActiveOrderItems = (order: Order) =>
   (order.items ?? []).filter((item) => item.status !== "CANCELLED");
 const hasActiveOrderItems = (order: Order) => getActiveOrderItems(order).length > 0;
@@ -43,9 +48,10 @@ const getPrintableOrders = (orders: Order[]) =>
     .filter((order) => !isCancelledOrder(order))
     .map((order) => ({ ...order, items: getActiveOrderItems(order) }))
     .filter((order) => (order.items ?? []).length > 0);
-const ORDER_DETAIL_FETCH_LIMIT = 1000;
 
 export function OrderDetailPage() {
+  const { timeZone } = useStaffWorkflow();
+  const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
   const navigate = useNavigate();
   const { language, setLanguage } = useLanguage();
   const [searchParams] = useSearchParams();
@@ -54,9 +60,7 @@ export function OrderDetailPage() {
   const orderIds = searchParams.get("orderIds");
   const deliverySessionId = searchParams.get("deliverySessionId");
 
-  const [orders, setOrders] = useState<Order[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [paymentAnchor, setPaymentAnchor] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelItemTarget, setCancelItemTarget] = useState<{
@@ -66,10 +70,10 @@ export function OrderDetailPage() {
   } | null>(null);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
   const [shopName, setShopName] = useState("Your shop");
-  const [deliveryFeeDraft, setDeliveryFeeDraft] = useState("10");
+  const [deliveryFeeDraft, setDeliveryFeeDraft] = useState("");
   const [deliveryFeeSaving, setDeliveryFeeSaving] = useState(false);
   const [deliverySlipPrinting, setDeliverySlipPrinting] = useState(false);
-  const [receiptReprinting, setReceiptReprinting] = useState(false);
+  const [receiptOrderId, setReceiptOrderId] = useState<string | null>(null);
   const [addItemOrder, setAddItemOrder] = useState<Order | null>(null);
   const [addItemMode, setAddItemMode] = useState<"MENU_ITEM" | "CUSTOM">("MENU_ITEM");
   const [menuSearch, setMenuSearch] = useState("");
@@ -80,73 +84,58 @@ export function OrderDetailPage() {
   const [customItemUnitPrice, setCustomItemUnitPrice] = useState("");
   const [customItemReason, setCustomItemReason] = useState("");
   const [customPrintToKitchen, setCustomPrintToKitchen] = useState(false);
+  const [choosingOptions, setChoosingOptions] = useState(false);
+  const [menuError, setMenuError] = useState(false);
+  const [menuAttempt, setMenuAttempt] = useState(0);
   const [addItemSubmitting, setAddItemSubmitting] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [ordersData, menuData] = await Promise.all([
-        listOrders({ limit: ORDER_DETAIL_FETCH_LIMIT }),
-        listMenuAdmin().catch(() => []),
-      ]);
-      setOrders(ordersData ?? []);
-      setMenuItems(menuData ?? []);
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to load data"));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchGroup = useCallback(() => {
+    if (orderIds || orderId) return listOrders({ orderIds: orderIds || orderId! });
+    if (tableId) return listOrders({ tableId, status: "OPEN", paymentStatus: "UNPAID" });
+    if (deliverySessionId)
+      return listOrders({ deliverySessionId, status: "OPEN", paymentStatus: "UNPAID" });
+    return Promise.resolve([]);
+  }, [orderIds, orderId, tableId, deliverySessionId]);
+  const {
+    orders,
+    loading,
+    loadError,
+    apply,
+    recordPayment,
+    loadOrders: loadData,
+  } = useOrderSnapshot(fetchGroup);
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    if (!addItemOrder) return;
+    setMenuError(false);
+    void getCustomerMenu()
+      .then(({ items, categories }) => {
+        if (!active) return;
+        const byId = new Map(categories.map((category) => [category.id, category]));
+        setMenuItems(items.map((item) => ({ ...item, category: byId.get(item.categoryId) })));
+      })
+      .catch(() => {
+        if (active) setMenuError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [addItemOrder, menuAttempt]);
+
+  useEffect(() => {
+    let active = true;
     getShopSettings()
-      .then((settings) => setShopName(settings.name))
+      .then((settings) => {
+        if (active) setShopName(settings.name);
+      })
       .catch(() => {
         /* keep default shop name */
       });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  const getReceiptIdempotencyKey = (ordersToPrint: Order[], paymentMethod: "CASH" | "PROMPTPAY") =>
-    `receipt:${ordersToPrint
-      .map((order) => order.id)
-      .sort()
-      .join(",")}:payment:${paymentMethod}:v1`;
-
-  const queueReceiptPrintJob = async ({
-    orders: ordersToPrint,
-    paymentMethod,
-    receivedAmount,
-    isReprint = false,
-  }: {
-    orders: Order[];
-    paymentMethod: "CASH" | "PROMPTPAY";
-    receivedAmount?: number;
-    isReprint?: boolean;
-  }) => {
-    const printableOrders = getPrintableOrders(ordersToPrint);
-    const primaryOrder = printableOrders[0];
-    if (!primaryOrder) throw new Error("No orders available to print.");
-    const printerSettings = getPrinterSettings();
-
-    await createPrintJob({
-      orderId: primaryOrder.id,
-      printType: "RECEIPT",
-      payload: {
-        orders: printableOrders,
-        paymentMethod,
-        receivedAmount,
-        shopName,
-        isReprint,
-        paperSize: printerSettings.paperSize,
-        receiptLanguage: printerSettings.receiptLanguage,
-        queuedAt: new Date().toISOString(),
-      },
-      idempotencyKey: isReprint
-        ? undefined
-        : getReceiptIdempotencyKey(printableOrders, paymentMethod),
-    });
-  };
 
   const queueDeliverySlipPrintJob = async (ordersToPrint: Order[]) => {
     const printableOrders = getPrintableOrders(ordersToPrint);
@@ -173,30 +162,20 @@ export function OrderDetailPage() {
       label: "admin-order-detail",
     });
 
-    const handleOrderCreated = (newOrder: Order) => {
-      setOrders((prev) => [newOrder, ...prev]);
-    };
-
-    const handleOrderUpdated = (updatedOrder: Order) => {
-      setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
-    };
-
-    const handlePaymentConfirmed = (payload: unknown) => {
-      setOrders((prev) => applyPaymentConfirmation(prev, payload));
-    };
-
-    socket.on("order-created", handleOrderCreated);
-    socket.on("order-updated", handleOrderUpdated);
-    socket.on("payment-confirmed", handlePaymentConfirmed);
-    socket.connect();
-
-    return () => {
-      socket.off("order-created", handleOrderCreated);
-      socket.off("order-updated", handleOrderUpdated);
-      socket.off("payment-confirmed", handlePaymentConfirmed);
-      destroyAppSocket(socket);
-    };
-  }, []);
+    socket.on("order-created", (incoming: unknown) => {
+      if (!isOrder(incoming)) return;
+      if (
+        (tableId && incoming.tableId === tableId) ||
+        (deliverySessionId && incoming.deliverySessionId === deliverySessionId)
+      )
+        apply((rows) => mergeOrder(rows, incoming, true));
+    });
+    socket.on("order-updated", (incoming: unknown) => {
+      if (isOrder(incoming)) apply((rows) => mergeOrder(rows, incoming, false));
+    });
+    socket.on("payment-confirmed", recordPayment);
+    return connectOrderFeed(socket, loadData);
+  }, [apply, recordPayment, tableId, deliverySessionId, loadData]);
 
   // Filter orders based on route params
   const displayOrders = useMemo(() => {
@@ -262,7 +241,7 @@ export function OrderDetailPage() {
   );
 
   useEffect(() => {
-    setDeliveryFeeDraft(String(Number(deliveryOrder?.deliveryFee ?? 10)));
+    setDeliveryFeeDraft(String(Number(deliveryOrder?.deliveryFee ?? 0)));
   }, [deliveryOrder]);
 
   const payableDisplayOrders = useMemo(
@@ -274,6 +253,14 @@ export function OrderDetailPage() {
     [displayOrders],
   );
   const bill = getOrderDisplaySummary(payableDisplayOrders, paidDisplayOrders);
+  // Direct links from the register and activity log select just one order.
+  const partialGroup = Boolean((orderId || orderIds) && bill.history.grouped);
+  const shownTotal = partialGroup ? bill.history.amount : bill.due.total;
+  const totalLabel = partialGroup
+    ? "Selected orders"
+    : payableDisplayOrders.length
+      ? "Amount due"
+      : "Total";
 
   const getName = (
     value?: {
@@ -290,7 +277,16 @@ export function OrderDetailPage() {
   };
 
   const getOrderItemName = (item: NonNullable<Order["items"]>[number]) =>
-    getName(item.menuItem) || item.manualName || getName(item) || "Item";
+    (item.soldSku &&
+      getName({
+        nameEn: item.soldNameEn ?? "",
+        nameMy: item.soldNameMy ?? "",
+        nameTh: item.soldNameTh ?? "",
+      })) ||
+    getName(item.menuItem) ||
+    item.manualName ||
+    getName(item) ||
+    "Item";
 
   const getAddOnPrice = (entry: OrderItemAddOn) => Number(entry.price ?? entry.addOn?.price ?? 0);
 
@@ -330,29 +326,20 @@ export function OrderDetailPage() {
   };
 
   const getBoxFee = (item: NonNullable<Order["items"]>[number]) =>
-    Number(item.boxFeeTotal ?? (item.menuItem?.boxFeeEnabled ? (item.menuItem?.boxFee ?? 5) : 0));
+    Number(
+      item.boxFeeTotal ??
+        (item.menuItem?.boxFeeEnabled ? (item.menuItem?.boxFee ?? LEGACY_BOX_FEE) : 0),
+    );
 
   const handlePaymentRecorded = async (
     payment: OrderGroupPaymentResult,
-    reviewedOrders: Order[],
+    _reviewedOrders: Order[],
     shouldPrintReceipt: boolean,
   ) => {
-    setOrders((previous) =>
-      previous.map((order) => {
-        const updated = payment.orders.find((result) => result.id === order.id);
-        return updated ? { ...order, ...updated } : order;
-      }),
-    );
+    recordPayment(payment);
 
     if (shouldPrintReceipt) {
-      const printableOrders = await Promise.all(
-        reviewedOrders.map((order) => getOrderById(order.id).catch(() => order)),
-      );
-      await queueReceiptPrintJob({
-        orders: printableOrders,
-        paymentMethod: payment.paymentMethod,
-        receivedAmount: payment.receivedAmount ?? undefined,
-      });
+      await queuePaymentReceipt(payment.orders);
       toast.success(`Payment confirmed via ${payment.paymentMethod} and receipt queued`);
     } else {
       toast.success(`Payment confirmed via ${payment.paymentMethod} without receipt`);
@@ -403,48 +390,6 @@ export function OrderDetailPage() {
     }
   };
 
-  const handleReprintPaymentReceipt = async () => {
-    if (receiptReprinting) return;
-
-    const paidOrders = paidDisplayOrders;
-    if (!paidOrders.length) {
-      toast.error("No paid orders available to reprint");
-      return;
-    }
-
-    setReceiptReprinting(true);
-    try {
-      const printableOrders = await Promise.all(
-        paidOrders.map((order) => getOrderById(order.id).catch(() => order)),
-      );
-      const paymentMethod =
-        printableOrders.find((order) => order.paymentMethod === "PROMPTPAY")?.paymentMethod ===
-        "PROMPTPAY"
-          ? "PROMPTPAY"
-          : "CASH";
-      const receivedAmount =
-        paymentMethod === "CASH"
-          ? printableOrders.reduce(
-              (sum, order) =>
-                sum + Number(order.receivedAmount ?? order.grandTotal ?? order.totalAmount ?? 0),
-              0,
-            )
-          : undefined;
-
-      await queueReceiptPrintJob({
-        orders: printableOrders,
-        paymentMethod,
-        receivedAmount,
-        isReprint: true,
-      });
-      toast.success("Payment receipt queued");
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to reprint payment receipt"));
-    } finally {
-      setReceiptReprinting(false);
-    }
-  };
-
   const handleCancelOrder = async () => {
     if (!cancelTarget) return;
 
@@ -454,7 +399,7 @@ export function OrderDetailPage() {
       if (deliverySessionId) {
         await loadData();
       } else {
-        setOrders((prev) => prev.map((order) => (order.id === updated.id ? updated : order)));
+        apply((rows) => mergeOrder(rows, updated, false));
       }
       toast.success("Order cancelled");
       setCancelTarget(null);
@@ -467,6 +412,8 @@ export function OrderDetailPage() {
 
   const openAddItem = (order: Order) => {
     setAddItemOrder(order);
+    setMenuItems([]);
+    setChoosingOptions(false);
     setAddItemMode("MENU_ITEM");
     setMenuSearch("");
     setSelectedMenuItemId("");
@@ -484,7 +431,16 @@ export function OrderDetailPage() {
       .filter((item) => item.isActive !== false)
       .filter((item) => {
         if (!query) return true;
-        return [item.nameEn, item.nameMy, item.nameTh, item.category?.nameEn]
+        return [
+          item.nameEn,
+          item.nameMy,
+          item.nameTh,
+          item.category?.nameEn,
+          item.sku,
+          item.barcode,
+          item.variantSize,
+          item.variantColor,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase()
@@ -498,15 +454,24 @@ export function OrderDetailPage() {
     [menuItems, selectedMenuItemId],
   );
 
-  const handleAddItemToOrder = async () => {
-    if (!addItemOrder) return;
+  const hasOptions =
+    addItemMode === "MENU_ITEM" && !!selectedMenuItem && needsItemOptions(selectedMenuItem);
+  const availableUnits = selectedMenuItem?.hasStockTracking ? (selectedMenuItem.stock ?? 0) : null;
+  const exceedsStock =
+    availableUnits !== null && (hasOptions ? 1 : Number(addItemQuantity)) > availableUnits;
+  const handleAddItemToOrder = async (line?: CustomerCartItem) => {
+    if (!addItemOrder || addItemSubmitting) return;
+    if (hasOptions && !line) {
+      setChoosingOptions(true);
+      return;
+    }
 
     if (isPaidOrder(addItemOrder)) {
       toast.error("This order is already paid. Reopen or create a new order before adding items.");
       return;
     }
 
-    const quantity = Number(addItemQuantity);
+    const quantity = line?.quantity ?? Number(addItemQuantity);
     if (!Number.isInteger(quantity) || quantity < 1) {
       toast.error("Quantity must be greater than 0");
       return;
@@ -520,7 +485,9 @@ export function OrderDetailPage() {
               type: "MENU_ITEM",
               menuItemId: selectedMenuItemId,
               quantity,
-              customerNote: addItemNote.trim() || null,
+              addOnIds: line?.addOnIds,
+              modifierOptionIds: line?.modifierOptionIds,
+              customerNote: (line?.note ?? addItemNote).trim() || null,
             })
           : await addOrderItem(addItemOrder.id, {
               type: "CUSTOM",
@@ -531,11 +498,19 @@ export function OrderDetailPage() {
               printToKitchen: customPrintToKitchen,
             });
 
-      setOrders((prev) => prev.map((order) => (order.id === updated.id ? updated : order)));
+      apply((rows) => mergeOrder(rows, updated, false));
       toast.success("Item added to order");
       setAddItemOrder(null);
     } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to add item"));
+      if (isUncertainWrite(error)) {
+        // A committed addition may already have changed inventory and printed.
+        setAddItemOrder(null);
+        toast.error(
+          "Item status unknown. Check the refreshed bill and kitchen ticket before adding it again.",
+          { duration: 9000 },
+        );
+        await loadData();
+      } else toast.error(getErrorMessage(error, "Unable to add item"));
     } finally {
       setAddItemSubmitting(false);
     }
@@ -550,7 +525,7 @@ export function OrderDetailPage() {
       if (deliverySessionId) {
         await loadData();
       } else {
-        setOrders((prev) => prev.map((order) => (order.id === updated.id ? updated : order)));
+        apply((rows) => mergeOrder(rows, updated, false));
       }
       toast.success(`${cancelItemTarget.itemName} cancelled`);
       setCancelItemTarget(null);
@@ -600,7 +575,18 @@ export function OrderDetailPage() {
 
       {/* Main Content */}
       <div className="p-6">
-        {loading ? (
+        {loadError ? (
+          <div role="alert" className="rounded-xl border border-border bg-card p-4">
+            {loadError}{" "}
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => void loadData()}
+            >
+              Retry
+            </button>
+          </div>
+        ) : loading ? (
           <div className="space-y-4">
             {[...Array(3)].map((_, i) => (
               <Skeleton key={i} className="h-32" />
@@ -651,7 +637,7 @@ export function OrderDetailPage() {
                       {displayOrders.length} order{displayOrders.length !== 1 ? "s" : ""}
                     </span>
                     <span>•</span>
-                    <span>{formatTime(displayOrders[0]?.createdAt || "")}</span>
+                    <span>{formatTime(displayOrders[0]?.createdAt || "", "en-GB", timeZone)}</span>
                   </div>
                 </div>
                 <div className="text-right">
@@ -667,9 +653,9 @@ export function OrderDetailPage() {
                   {bill.showAmountDue && (
                     <>
                       <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                        Amount due
+                        {totalLabel}
                       </p>
-                      <p className="text-3xl font-bold">{formatCurrency(bill.due.total)}</p>
+                      <p className="text-3xl font-bold">{formatCurrency(shownTotal)}</p>
                     </>
                   )}
                 </div>
@@ -699,9 +685,15 @@ export function OrderDetailPage() {
                         </span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span>Final total</span>
+                        <span>
+                          {partialGroup
+                            ? totalLabel
+                            : payableDisplayOrders.some((o) => o.splitBillId)
+                              ? "Remaining balance"
+                              : "Final total"}
+                        </span>
                         <span className="text-right font-semibold text-foreground">
-                          {formatCurrency(bill.due.total)}
+                          {formatCurrency(shownTotal)}
                         </span>
                       </div>
                     </div>
@@ -710,7 +702,7 @@ export function OrderDetailPage() {
 
                 {takeawayOrder && (
                   <div className="mb-5 rounded-xl border border-border/70 bg-muted/40 p-4 text-sm">
-                    <p className="font-semibold">Takeaway Info</p>
+                    <p className="font-semibold">Counter / takeaway details</p>
                     <div className="mt-2 space-y-1 text-muted-foreground">
                       <div className="flex justify-between gap-4">
                         <span>Name</span>
@@ -781,9 +773,9 @@ export function OrderDetailPage() {
 
                             <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                               <Clock className="h-3 w-3" />
-                              <span>{formatDate(order.createdAt || "")}</span>
+                              <span>{formatDate(order.createdAt || "", "en-GB", timeZone)}</span>
                               <span>•</span>
-                              <span>{formatTime(order.createdAt || "")}</span>
+                              <span>{formatTime(order.createdAt || "", "en-GB", timeZone)}</span>
                             </div>
                           </div>
 
@@ -813,6 +805,14 @@ export function OrderDetailPage() {
                           </div>
                         </div>
 
+                        {isAdmin && <OrderCustomer orderId={order.id} />}
+                        {order.stripePayments?.[0] && (
+                          <StripeOrderPayment
+                            id={order.id}
+                            status={order.stripePayments[0].status}
+                            onSaved={loadData}
+                          />
+                        )}
                         {getOrderNote(order) && (
                           <div className="mt-3 rounded-lg bg-muted/40 px-3 py-2 text-sm">
                             <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -890,11 +890,30 @@ export function OrderDetailPage() {
                                     </span>
                                   </div>
                                 ))}
+                                {!itemCancelled && Number(item.discountAmount) > 0 && (
+                                  <div className="mt-1 flex justify-between gap-3 pl-3 text-xs text-primary">
+                                    <span>Discount</span>
+                                    <span>{formatCurrency(-Number(item.discountAmount))}</span>
+                                  </div>
+                                )}
                                 {item.customerNote && (
                                   <p className="mt-1 pl-3 text-xs font-medium text-muted-foreground">
                                     Note: {item.customerNote}
                                   </p>
                                 )}
+                                {isPaid &&
+                                  !itemCancelled &&
+                                  !isCancelledOrder(order) &&
+                                  item.id &&
+                                  item.soldSku &&
+                                  item.trackedAtSale &&
+                                  item.sendToKitchen === false && (
+                                    <RetailReturnForm
+                                      orderId={order.id}
+                                      item={item}
+                                      onSaved={loadData}
+                                    />
+                                  )}
                                 {itemCancelled ? (
                                   <span className="mt-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
                                     Cancelled
@@ -979,8 +998,8 @@ export function OrderDetailPage() {
                 )}
                 {bill.showAmountDue && (
                   <div className="flex justify-between text-lg font-semibold">
-                    <span>{payableDisplayOrders.length ? "Amount due" : "Total"}</span>
-                    <span>{formatCurrency(bill.due.total)}</span>
+                    <span>{totalLabel}</span>
+                    <span>{formatCurrency(shownTotal)}</span>
                   </div>
                 )}
               </div>
@@ -988,12 +1007,11 @@ export function OrderDetailPage() {
               {payableDisplayOrders.length === 0 && paidDisplayOrders.length > 0 && (
                 <button
                   type="button"
-                  onClick={handleReprintPaymentReceipt}
-                  disabled={receiptReprinting}
+                  onClick={() => setReceiptOrderId(paidDisplayOrders[0]!.id)}
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-base font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Printer className="h-5 w-5" />
-                  {receiptReprinting ? "Reprinting..." : "Reprint Receipt"}
+                  Receipts
                 </button>
               )}
 
@@ -1005,7 +1023,11 @@ export function OrderDetailPage() {
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-success px-4 py-3 text-base font-semibold text-white hover:bg-success/90"
                 >
                   <CheckCircle className="h-5 w-5" />
-                  Confirm Payment
+                  {payableDisplayOrders.some((o) => o.splitBillId)
+                    ? "Continue split payment"
+                    : partialGroup
+                      ? "Review full bill"
+                      : "Confirm Payment"}
                 </button>
               )}
             </div>
@@ -1013,6 +1035,13 @@ export function OrderDetailPage() {
         )}
       </div>
 
+      {receiptOrderId && (
+        <ReceiptDialog
+          key={receiptOrderId}
+          orderId={receiptOrderId}
+          onClose={() => setReceiptOrderId(null)}
+        />
+      )}
       {paymentAnchor && (
         <OrderGroupPaymentDialog
           anchorOrderId={paymentAnchor}
@@ -1024,13 +1053,28 @@ export function OrderDetailPage() {
                 : "Confirm Payment"
           }
           onClose={() => setPaymentAnchor(null)}
+          onReconcile={loadData}
           onPaid={handlePaymentRecorded}
         />
       )}
 
-      {addItemOrder && (
+      {addItemOrder && choosingOptions && selectedMenuItem && (
+        <ManualItemDialog
+          item={selectedMenuItem}
+          busy={addItemSubmitting}
+          orderType={
+            addItemOrder.orderType === "TAKEAWAY" || addItemOrder.orderType === "DELIVERY"
+              ? addItemOrder.orderType
+              : "DINE_IN"
+          }
+          maxQuantity={availableUnits}
+          onSave={handleAddItemToOrder}
+          onClose={() => setChoosingOptions(false)}
+        />
+      )}
+      {addItemOrder && !choosingOptions && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="w-full max-w-xl rounded-2xl border border-border bg-card shadow-xl">
+          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-card shadow-xl">
             <div className="border-b border-border px-5 py-4">
               <h2 className="text-lg font-semibold">Add Item to Order</h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -1049,7 +1093,7 @@ export function OrderDetailPage() {
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  Existing Menu Item
+                  Catalog item
                 </button>
                 <button
                   type="button"
@@ -1067,18 +1111,39 @@ export function OrderDetailPage() {
               {addItemMode === "MENU_ITEM" ? (
                 <div className="space-y-3">
                   <div>
-                    <label className="text-sm font-medium">Search menu</label>
+                    <label htmlFor="add-catalog-search" className="text-sm font-medium">
+                      Search catalog
+                    </label>
                     <input
+                      id="add-catalog-search"
                       type="text"
                       value={menuSearch}
-                      onChange={(event) => setMenuSearch(event.target.value)}
-                      placeholder="Search by English, Thai, or Myanmar name"
+                      onChange={(event) => {
+                        setMenuSearch(event.target.value);
+                        setSelectedMenuItemId("");
+                      }}
+                      placeholder="Search by name, SKU, barcode or variant"
                       className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="text-sm font-medium">Item</label>
+                    {menuError && (
+                      <p role="alert">
+                        Could not load catalog.{" "}
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => setMenuAttempt((n) => n + 1)}
+                        >
+                          Retry
+                        </button>
+                      </p>
+                    )}
+                    <label htmlFor="add-catalog-item" className="text-sm font-medium">
+                      Item
+                    </label>
                     <select
+                      id="add-catalog-item"
                       value={selectedMenuItemId}
                       onChange={(event) => setSelectedMenuItemId(event.target.value)}
                       className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
@@ -1086,7 +1151,10 @@ export function OrderDetailPage() {
                       <option value="">Select item</option>
                       {filteredMenuItems.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.nameEn} - {formatCurrency(Number(item.price))}
+                          {[item.nameEn, item.variantSize, item.variantColor, item.sku]
+                            .filter(Boolean)
+                            .join(" · ")}{" "}
+                          - {formatCurrency(Number(item.price))}
                           {item.hasStockTracking && item.stock != null
                             ? ` - stock ${item.stock}`
                             : ""}
@@ -1096,24 +1164,24 @@ export function OrderDetailPage() {
                     {selectedMenuItem && selectedMenuItem.isAvailable === false && (
                       <p className="mt-1 text-xs text-destructive">This item is unavailable.</p>
                     )}
-                    {selectedMenuItem?.hasStockTracking &&
-                      selectedMenuItem.stock != null &&
-                      Number(addItemQuantity) > selectedMenuItem.stock && (
-                        <p className="mt-1 text-xs text-destructive">
-                          Only {selectedMenuItem.stock} left in stock.
-                        </p>
-                      )}
+                    {exceedsStock && (
+                      <p className="mt-1 text-xs text-destructive">
+                        Only {availableUnits} left in stock.
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <label className="text-sm font-medium">Optional note</label>
-                    <input
-                      type="text"
-                      value={addItemNote}
-                      onChange={(event) => setAddItemNote(event.target.value)}
-                      placeholder="Customer requested after ordering"
-                      className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
-                    />
-                  </div>
+                  {!hasOptions && (
+                    <div>
+                      <label className="text-sm font-medium">Optional note</label>
+                      <input
+                        type="text"
+                        value={addItemNote}
+                        onChange={(event) => setAddItemNote(event.target.value)}
+                        placeholder="Customer requested after ordering"
+                        className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
+                      />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1123,7 +1191,7 @@ export function OrderDetailPage() {
                       type="text"
                       value={customItemName}
                       onChange={(event) => setCustomItemName(event.target.value)}
-                      placeholder="Extra fried egg, broken cup charge"
+                      placeholder="Gift wrapping or service charge"
                       className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
                     />
                   </div>
@@ -1151,6 +1219,7 @@ export function OrderDetailPage() {
                   <label className="flex items-start gap-3 rounded-lg border border-border px-3 py-2 text-sm">
                     <input
                       type="checkbox"
+                      disabled={addItemOrder.automaticKitchen === false}
                       checked={customPrintToKitchen}
                       onChange={(event) => setCustomPrintToKitchen(event.target.checked)}
                       className="mt-1 h-4 w-4"
@@ -1158,29 +1227,32 @@ export function OrderDetailPage() {
                     <span>
                       <span className="block font-medium">Send to kitchen</span>
                       <span className="block text-xs text-muted-foreground">
-                        Turn this on for custom food/drink requests like extra fried egg or new ice.
-                        Leave it off for charges like broken cup.
+                        Turn this on when the kitchen needs to prepare this item. Leave it off for
+                        charges like broken cup.
                       </span>
                     </span>
                   </label>
                   <div className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-                    Custom items always update the bill and receipt. Only checked custom items print
-                    on kitchen tickets.
+                    {addItemOrder.automaticKitchen === false
+                      ? "This order has no kitchen tickets. Custom items still update the bill and receipt."
+                      : "Custom items update the bill and receipt. Only checked items go to the kitchen."}
                   </div>
                 </div>
               )}
 
-              <div>
-                <label className="text-sm font-medium">Quantity</label>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={addItemQuantity}
-                  onChange={(event) => setAddItemQuantity(event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
-                />
-              </div>
+              {!hasOptions && (
+                <div>
+                  <label className="text-sm font-medium">Quantity</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={addItemQuantity}
+                    onChange={(event) => setAddItemQuantity(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-border bg-input-background px-3 py-2"
+                  />
+                </div>
+              )}
 
               {isPaidOrder(addItemOrder) && (
                 <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
@@ -1199,20 +1271,16 @@ export function OrderDetailPage() {
               </button>
               <button
                 type="button"
-                onClick={handleAddItemToOrder}
+                onClick={() => void handleAddItemToOrder()}
                 disabled={
                   addItemSubmitting ||
                   isPaidOrder(addItemOrder) ||
                   (addItemMode === "MENU_ITEM" &&
-                    (!selectedMenuItemId ||
-                      selectedMenuItem?.isAvailable === false ||
-                      (selectedMenuItem?.hasStockTracking &&
-                        selectedMenuItem.stock != null &&
-                        Number(addItemQuantity) > selectedMenuItem.stock)))
+                    (!selectedMenuItem || selectedMenuItem.isAvailable === false || exceedsStock))
                 }
                 className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
               >
-                {addItemSubmitting ? "Adding..." : "Add to Order"}
+                {addItemSubmitting ? "Adding..." : hasOptions ? "Choose options" : "Add to Order"}
               </button>
             </div>
           </div>

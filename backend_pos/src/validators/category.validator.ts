@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const createCategorySchema = z.object({
+  scheduledOnly: z.boolean().optional(),
   nameEn: z.string().min(1),
   nameMy: z.string().min(1).optional(),
   nameTh: z.string().min(1).optional(),
@@ -10,6 +11,7 @@ export const createCategorySchema = z.object({
 
 export const updateCategorySchema = z
   .object({
+    scheduledOnly: z.boolean().optional(),
     nameEn: z.string().min(1).optional(),
     nameMy: z.string().min(1).optional(),
     nameTh: z.string().min(1).optional(),

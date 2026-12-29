@@ -49,7 +49,7 @@ export function RestaurantSwitchControl({
       await selector.openPicker();
       onOpen?.();
     } catch {
-      toast.error("Unable to open the restaurant selector.");
+      toast.error("Unable to open the shop selector.");
     }
   };
 
@@ -62,7 +62,7 @@ export function RestaurantSwitchControl({
           className="rounded px-1 py-2 text-primary underline underline-offset-2 hover:text-primary/80"
           onClick={() => void openPicker()}
         >
-          Switch restaurant
+          Switch shop
         </button>
       </div>
     );
@@ -71,8 +71,8 @@ export function RestaurantSwitchControl({
   return (
     <button
       type="button"
-      aria-label="Switch restaurant"
-      title={restaurant ? `Switch restaurant · ${restaurant}` : "Switch restaurant"}
+      aria-label="Switch shop"
+      title={restaurant ? `Switch shop · ${restaurant}` : "Switch shop"}
       className={cn(
         "flex min-h-11 w-full items-center gap-3 rounded-lg px-4 py-2 text-left transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         collapsed && "md:justify-center md:px-0",
@@ -81,7 +81,7 @@ export function RestaurantSwitchControl({
     >
       <ArrowLeftRight className="h-5 w-5 shrink-0" aria-hidden />
       <span className={cn("min-w-0", collapsed && "md:hidden")}>
-        <span className="block">Switch restaurant</span>
+        <span className="block">Switch shop</span>
         {restaurant && <span className="block truncate text-xs opacity-70">{restaurant}</span>}
       </span>
     </button>

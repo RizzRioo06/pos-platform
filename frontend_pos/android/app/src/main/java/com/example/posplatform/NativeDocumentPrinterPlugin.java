@@ -17,6 +17,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class NativeDocumentPrinterPlugin extends Plugin {
     private WebView activePrintView;
 
+    private static PrintAttributes.MediaSize paperFor(String media) {
+        switch (media) {
+            case "labelsA4":
+                return PrintAttributes.MediaSize.ISO_A4;
+            case "label50":
+                return new PrintAttributes.MediaSize("POS_PLATFORM_LABEL_50", "50 x 30 mm", 1969, 1181);
+            case "label70":
+                return new PrintAttributes.MediaSize("POS_PLATFORM_LABEL_70", "70 x 40 mm", 2756, 1575);
+            default:
+                return new PrintAttributes.MediaSize("POS_PLATFORM_5X8", "5 x 8 in", 5000, 8000);
+        }
+    }
+
     @PluginMethod
     public void printHtml(PluginCall call) {
         String html = call.getString("html");
@@ -48,10 +61,8 @@ public class NativeDocumentPrinterPlugin extends Plugin {
                         }
 
                         PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(jobName);
-                        PrintAttributes.MediaSize fiveByEight =
-                            new PrintAttributes.MediaSize("POS_PLATFORM_5X8", "5 x 8 in", 5000, 8000);
                         PrintAttributes attributes = new PrintAttributes.Builder()
-                            .setMediaSize(fiveByEight)
+                            .setMediaSize(paperFor(call.getString("media", "")))
                             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                             .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                             .build();

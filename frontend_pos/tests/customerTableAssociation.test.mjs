@@ -74,6 +74,8 @@ function modules(api) {
         require: (name) => {
           if (name.endsWith("/usePublicShop"))
             return { useOrderingShop: () => ({ name: "Fictional Tea", logoUrl: null }) };
+          if (name.endsWith("/shared/BrandImage")) return load("shared/BrandImage.tsx");
+          if (name.endsWith("/config/product")) return load("config/product.ts");
           if (name === "react") return React;
           if (name === "react/jsx-runtime") return jsx;
           if (name === "react-router-dom") return router;
@@ -85,6 +87,7 @@ function modules(api) {
               __esModule: true,
               default: { isAxiosError: (error) => Boolean(error.isAxiosError) },
             };
+          if (name.endsWith("/legacyBoxFee")) return load("shared/legacyBoxFee.ts");
           if (name.endsWith("/api/client")) return { API_BASE_URL: "https://api.test" };
           if (name.endsWith("/customerDrafts")) return load("features/customer/customerDrafts.ts");
           if (name.endsWith("/useCustomerTableSelection"))
@@ -103,6 +106,7 @@ function modules(api) {
           if (name.endsWith("/customerI18n")) return load("features/customer/customerI18n.ts");
           if (name.endsWith("/LanguageContext"))
             return { useLanguage: () => ({ language: "EN", setLanguage() {} }) };
+          if (name.endsWith("/settingsApi")) return { getDeliveryFee: api.getDeliveryFee };
           if (name.endsWith("/tableApi")) return { getTableById: api.getTable };
           if (name.endsWith("/orderApi"))
             return { listPublicActiveTableOrders: api.activeOrders, createOrder: api.createOrder };
@@ -158,9 +162,11 @@ function modules(api) {
             return load("features/customer/components/StickyCheckoutFooter.tsx");
           if (name.endsWith("/CustomerHeader"))
             return load("features/customer/components/CustomerHeader.tsx");
+          if (name.endsWith("/stripeApi")) return {checkoutKey:()=>null};
           const visual = name.split("/").at(-1);
           if (
             [
+              "StripeCustomerPayment",
               "CustomerShell",
               "CustomerHeader",
               "CustomerLoadingSkeleton",
@@ -195,6 +201,7 @@ async function mount(initial = pathFor(table5), overrides = {}) {
   const activeCalls = [];
   const api = {
     sockets: [],
+    getDeliveryFee: overrides.getDeliveryFee ?? (async () => 10),
     getTable: async (id) => {
       tableCalls.push(id);
       return overrides.getTable ? overrides.getTable(id) : id === table5.id ? table5 : table6;
@@ -1182,6 +1189,65 @@ test("URL changes during validation require review before a request can be sent"
     assert.equal(app.context.tableId, table5.id);
   } finally {
     validation.resolve([]);
+    await app.close();
+  }
+});
+
+test("delivery refuses to submit without a quote and preserves a free quote on retry", async () => {
+  let calls = 0;
+  const app = await mount("/delivery/menu?orderMode=DELIVERY", {
+    getDeliveryFee: async (id) => {
+      assert.equal(id, "simulated-delivery");
+      if (++calls === 1) throw new Error("offline");
+      return 0;
+    },
+  });
+  try {
+    await app.add();
+    await app.go("/delivery/checkout");
+    assert.match(app.element.textContent, /Unable to check the delivery fee/);
+    const retry = Array.from(app.element.querySelectorAll("button")).find(
+      (button) => button.textContent === "Try again",
+    );
+    assert.equal(app.element.textContent.includes("Place Order"), false);
+    await flush(() => retry.click());
+    await fill(app, 'input[placeholder*="name"]', "Simulated customer");
+    await fill(app, "textarea[required]", "Simulated address");
+    await app.submit();
+    assert.equal(app.sent.length, 1);
+    assert.equal(app.sent[0].payload.deliveryFee, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a stale delivery quote unlocks the same cart and requires a second confirmation", async () => {
+  let fee = 3.75;
+  const app = await mount("/delivery/menu?orderMode=DELIVERY", {
+    getDeliveryFee: async () => fee,
+    createOrder: async (payload) => {
+      if (payload.deliveryFee === fee) return { ...payload, id: "accepted", status: "PENDING" };
+      throw Object.assign(new Error("Delivery fee changed"), {
+        isAxiosError: true,
+        response: { status: 409, data: { code: "DELIVERY_FEE_CHANGED" } },
+      });
+    },
+  });
+  try {
+    await app.add();
+    await app.go("/delivery/checkout");
+    await fill(app, 'input[placeholder*="name"]', "Simulated customer");
+    await fill(app, "textarea[required]", "Simulated address");
+    fee = 6;
+    await app.submit();
+    assert.equal(app.sent.length, 1);
+    assert.equal(app.sent[0].payload.deliveryFee, 3.75);
+    assert.equal(app.context.cartLocked, false);
+    assert.equal(app.context.cart.length, 1);
+    await app.submit();
+    assert.equal(app.sent[1].payload.deliveryFee, 6);
+    assert.notEqual(app.sent[1].key, app.sent[0].key);
+  } finally {
     await app.close();
   }
 });

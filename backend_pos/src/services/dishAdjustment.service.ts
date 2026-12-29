@@ -1,3 +1,10 @@
+import { captureCosts } from "./costSnapshot.service";
+import { dateRange, shopDateLabel } from "../utils/shopCalendar";
+import { shopDayBounds } from "./shopDayBounds";
+import { syncDailyMenuAvailability } from "./dailyMenu.service";
+import { recordMovement } from "./stockMovement";
+import { notifyStockChange } from "./productStock.service";
+import { lockShopOrders } from "./orderLock";
 import { DishAdjustmentReason, Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { ApiError } from "../utils/errors";
@@ -19,41 +26,10 @@ type DishAdjustmentRecord = {
   };
 };
 
-const normalizeDate = (value: unknown, fieldName: string): Date => {
-  const date = value instanceof Date ? value : new Date(String(value));
-  if (Number.isNaN(date.getTime())) {
-    throw new ApiError(400, `${fieldName} is invalid`);
-  }
-  return date;
-};
-
-const normalizeDateRange = (start?: unknown, end?: unknown) => {
-  if (start === undefined && end === undefined) {
-    return undefined;
-  }
-  if (start === undefined || end === undefined) {
-    throw new ApiError(400, "start and end are required together");
-  }
-
-  const startDate = normalizeDate(start, "start");
-  const endDate = normalizeDate(end, "end");
-
-  const rangeStart = new Date(startDate);
-  rangeStart.setHours(0, 0, 0, 0);
-  const rangeEnd = new Date(endDate);
-  rangeEnd.setHours(23, 59, 59, 999);
-
-  if (rangeStart > rangeEnd) {
-    throw new ApiError(400, "start must be before or equal to end");
-  }
-
-  return { gte: rangeStart, lte: rangeEnd };
-};
-
 const parseQuantity = (value: unknown): number => {
   const quantity = Number(value);
-  if (!Number.isInteger(quantity) || quantity < 1) {
-    throw new ApiError(400, "Quantity must be at least 1");
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2147483647) {
+    throw new ApiError(400, "Quantity must be a whole number between 1 and 2147483647");
   }
   return quantity;
 };
@@ -112,8 +88,11 @@ const dishAdjustmentInclude = {
   },
 } as const;
 
-export const getDishAdjustments = async (params?: { start?: unknown; end?: unknown }) => {
-  const range = normalizeDateRange(params?.start, params?.end);
+export const getDishAdjustments = async (params?: { start?: string; end?: string }) => {
+  const range =
+    params?.start === undefined && params?.end === undefined
+      ? undefined
+      : await shopDayBounds(dateRange(params.start, params.end));
 
   const records = await prisma.dishAdjustment.findMany({
     where: {
@@ -128,32 +107,25 @@ export const getDishAdjustments = async (params?: { start?: unknown; end?: unkno
 };
 
 export const getTodayDishAdjustments = async () => {
-  const today = new Date();
-  const start = new Date(today);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(today);
-  end.setHours(23, 59, 59, 999);
-
-  const records = await prisma.dishAdjustment.findMany({
-    where: {
-      reason: DishAdjustmentReason.STAFF_CONSUMPTION,
-      createdAt: { gte: start, lte: end },
-    },
-    include: dishAdjustmentInclude,
-    orderBy: { createdAt: "desc" },
-  });
-
-  return records.map(mapRecord);
+  const today = shopDateLabel(new Date());
+  return getDishAdjustments({ start: today, end: today });
 };
 
-export const createDishAdjustment = async (payload: { menuItemId?: unknown; quantity?: unknown }) => {
+export const createDishAdjustment = async (
+  payload: { menuItemId?: unknown; quantity?: unknown },
+  actorId?: string,
+) => {
   const menuItemId = parseMenuItemId(payload.menuItemId);
   const quantity = parseQuantity(payload.quantity);
 
   const created = await prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
     const menuItem = await tx.menuItem.findUnique({
       where: { id: menuItemId },
       select: {
+        sku: true,
+        sendToKitchen: true,
+        isDailyItem: true,
         id: true,
         nameEn: true,
         nameMy: true,
@@ -182,36 +154,57 @@ export const createDishAdjustment = async (payload: { menuItemId?: unknown; quan
         },
         data: {
           stock: { decrement: quantity },
+          ...(currentStock === quantity ? { isAvailable: false } : {}),
         },
       });
 
       if (stockUpdate.count !== 1) {
         throw new ApiError(400, `Insufficient stock. Only ${currentStock} item(s) remaining.`);
       }
+      if (quantity === currentStock) await syncDailyMenuAvailability(tx, menuItem, false);
     }
 
     const adjustment = await tx.dishAdjustment.create({
       data: {
         menuItemId,
         quantity,
+        trackedAtUse: menuItem.hasStockTracking,
         reason: DishAdjustmentReason.STAFF_CONSUMPTION,
       },
       include: dishAdjustmentInclude,
     });
 
+    if (menuItem.hasStockTracking && menuItem.stock !== null)
+      await recordMovement(tx, menuItem, {
+        kind: "STAFF_USE",
+        before: menuItem.stock,
+        after: menuItem.stock - quantity,
+        reference: adjustment.id,
+        actorId,
+      });
+    await captureCosts(tx, [
+      {
+        source: { adjustmentId: adjustment.id },
+        menuItemId,
+        quantity,
+        kitchen: menuItem.sendToKitchen,
+      },
+    ]);
     return adjustment;
   });
 
+  if (created.menuItem.hasStockTracking) await notifyStockChange();
   return mapRecord(created);
 };
 
-export const deleteDishAdjustment = async (id: string) => {
+export const deleteDishAdjustment = async (id: string, actorId?: string) => {
   const adjustmentId = typeof id === "string" ? id.trim() : "";
   if (!adjustmentId) {
     throw new ApiError(400, "Dish adjustment id is required");
   }
 
   const deleted = await prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
     const existing = await tx.dishAdjustment.findUnique({
       where: { id: adjustmentId },
       include: dishAdjustmentInclude,
@@ -221,14 +214,29 @@ export const deleteDishAdjustment = async (id: string) => {
       throw new ApiError(404, "Dish adjustment not found");
     }
 
-    if (existing.menuItem.hasStockTracking) {
-      await tx.menuItem.update({
+    if (
+      existing.trackedAtUse !== false &&
+      existing.menuItem.hasStockTracking &&
+      existing.menuItem.stock !== null
+    ) {
+      if (existing.menuItem.stock > 2147483647 - existing.quantity)
+        throw new ApiError(409, "Not enough stock capacity to undo this adjustment.");
+      const restored = await tx.menuItem.update({
         where: { id: existing.menuItemId },
         data: {
+          ...(existing.menuItem.stock === 0 ? { isAvailable: true } : {}),
           stock: {
             increment: existing.quantity,
           },
         },
+      });
+      if (existing.menuItem.stock === 0) await syncDailyMenuAvailability(tx, restored, true);
+      await recordMovement(tx, restored, {
+        kind: "STAFF_REVERSAL",
+        before: existing.menuItem.stock,
+        after: restored.stock,
+        reference: existing.id,
+        actorId,
       });
     }
 
@@ -239,5 +247,6 @@ export const deleteDishAdjustment = async (id: string) => {
     return existing;
   });
 
+  if (deleted.menuItem.hasStockTracking) await notifyStockChange();
   return mapRecord(deleted);
 };

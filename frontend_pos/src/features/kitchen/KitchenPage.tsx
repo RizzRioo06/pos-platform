@@ -8,6 +8,7 @@ import { Button } from "../../shared/ui/Button";
 import { getErrorMessage } from "../../utils/errors";
 import { useKitchenBoard } from "./useKitchenBoard";
 import { elapsedLabel, kitchenName, ticketActions, type KitchenLanguage } from "./kitchenDisplay";
+import { createKitchenAudio, playKitchenChime } from "./kitchenSound";
 import "./kitchen.css";
 
 export function KitchenPage() {
@@ -15,6 +16,8 @@ export function KitchenPage() {
   const [now, setNow] = useState(Date.now);
   const [language, setLanguage] = useState<KitchenLanguage>("EN");
   const [sound, setSound] = useState(false);
+  const [audioState, setAudioState] = useState<AudioContextState>("suspended");
+  const [soundError, setSoundError] = useState("");
   const [showRecent, setShowRecent] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const busy = useRef(false);
@@ -27,7 +30,12 @@ export function KitchenPage() {
   }, []);
   useEffect(
     () => () => {
-      void audio.current?.close();
+      const context = audio.current;
+      if (context) {
+        context.onstatechange = null;
+        void context.close().catch(() => {});
+        audio.current = null;
+      }
     },
     [],
   );
@@ -43,27 +51,36 @@ export function KitchenPage() {
       );
     known.current = notifications;
     if (!added || !sound || !audio.current || audio.current.state !== "running") return;
-    const oscillator = audio.current.createOscillator(),
-      gain = audio.current.createGain();
-    oscillator.connect(gain);
-    gain.connect(audio.current.destination);
-    gain.gain.value = 0.08;
-    oscillator.frequency.value = 740;
-    oscillator.start();
-    oscillator.stop(audio.current.currentTime + 0.18);
+    playKitchenChime(audio.current);
   }, [board, sound]);
-  const toggleSound = async () => {
-    if (sound) {
-      setSound(false);
-      return;
-    }
+  const testSound = async (enable = false) => {
     try {
-      audio.current ??= new AudioContext();
-      await audio.current.resume();
-      setSound(true);
-    } catch {
-      toast.error("Sound is unavailable on this device.");
+      if (!audio.current || audio.current.state === "closed") {
+        audio.current = createKitchenAudio();
+        audio.current.onstatechange = () => {
+          if (audio.current) setAudioState(audio.current.state);
+        };
+      }
+      const context = audio.current;
+      await context.resume();
+      setAudioState(context.state);
+      if (!playKitchenChime(context))
+        throw new Error("Sound is paused by the browser. Tap Test sound again to resume.");
+      setSoundError("");
+      if (enable) setSound(true);
+    } catch (error) {
+      if (enable) setSound(false);
+      setSoundError(
+        getErrorMessage(
+          error,
+          "Unable to play sound. Check device media volume and browser audio permissions.",
+        ),
+      );
     }
+  };
+  const toggleSound = () => {
+    if (sound) setSound(false);
+    else void testSound(true);
   };
   const act = async (ticket: KitchenTicket, action: KitchenAction) => {
     if (busy.current || !available || !lastSync || now - lastSync > 15000) return;
@@ -237,6 +254,9 @@ export function KitchenPage() {
           <Button variant="outline" onClick={() => void toggleSound()} aria-pressed={sound}>
             {sound ? <Volume2 size={18} /> : <VolumeX size={18} />} Sound {sound ? "on" : "off"}
           </Button>
+          <Button variant="outline" onClick={() => void testSound()}>
+            Test sound
+          </Button>
           <Button
             variant="outline"
             onClick={() => void refresh()}
@@ -253,6 +273,20 @@ export function KitchenPage() {
           </Button>
         </div>
       </header>
+      {soundError ? (
+        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          {soundError}
+        </p>
+      ) : sound && audioState !== "running" ? (
+        <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          Sound is paused by the browser. Tap Test sound to resume alerts.
+        </p>
+      ) : sound ? (
+        <p className="text-sm text-muted-foreground">
+          Sound enabled for new tickets and cancellations. Test sound should play two tones; check
+          your device media volume and keep this page open.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p role="status" className={fresh ? "text-emerald-700" : "font-semibold text-red-700"}>
           {fresh

@@ -1,0 +1,4 @@
+category,nameEn,price,sendToKitchen,sku,barcode,productCode,variantSize,variantColor,stock,initialStock
+Demo footwear,Trail shoe,890,false,DEMO-TRAIL-38,00038001,DEMO-TRAIL,38,Blue,3,8
+Demo footwear,Trail shoe,890,false,DEMO-TRAIL-39,00039001,DEMO-TRAIL,39,Blue,0,8
+Demo drinks,"Tea, iced",45,true,,,,,,,

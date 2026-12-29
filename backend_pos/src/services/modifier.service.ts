@@ -1,3 +1,4 @@
+import { visibleModifierOptions, withVisibleDefault } from "./catalogAvailability";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { ApiError } from "../utils/errors";
@@ -10,7 +11,7 @@ export const listModifierGroups = async (includeInactive = false) => {
     ...(includeInactive ? {} : { where: { isActive: true } }),
     include: {
       options: {
-        ...(includeInactive ? {} : { where: { isActive: true } }),
+        ...(includeInactive ? {} : { where: visibleModifierOptions() }),
         orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
       },
     },
@@ -23,7 +24,7 @@ export const getModifierGroupById = async (id: string) => {
     where: { id },
     include: {
       options: {
-        where: { isActive: true },
+        where: visibleModifierOptions(),
         orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
       },
     },
@@ -187,14 +188,14 @@ export const deleteModifierOption = async (id: string) => {
 // Menu Item Modifier Assignment Functions
 
 export const getMenuItemModifiers = async (menuItemId: string, includeInactive = false) => {
-  return prisma.menuItemModifierGroup.findMany({
+  const assignments = await prisma.menuItemModifierGroup.findMany({
     where: includeInactive ? { menuItemId } : { menuItemId, modifierGroup: { isActive: true } },
     include: {
       defaultModifierOption: true,
       modifierGroup: {
         include: {
           options: {
-            ...(includeInactive ? {} : { where: { isActive: true } }),
+            ...(includeInactive ? {} : { where: visibleModifierOptions() }),
             orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
           },
         },
@@ -202,6 +203,7 @@ export const getMenuItemModifiers = async (menuItemId: string, includeInactive =
     },
     orderBy: { modifierGroup: { createdAt: "asc" } },
   });
+  return includeInactive ? assignments : assignments.map(withVisibleDefault);
 };
 
 type ModifierGroupAssignmentInput = {

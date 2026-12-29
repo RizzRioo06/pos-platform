@@ -5,6 +5,8 @@ import * as modifierController from "../controllers/modifier.controller";
 import { validate } from "../middleware/validate.middleware";
 import {
   createMenuSchema,
+  stockReceiptParams,
+  stockReceiptSchema,
   updateAvailabilitySchema,
   updateMenuSchema,
   updateMenuStockSchema,
@@ -51,6 +53,13 @@ router.patch(
   requireAdmin,
   validate({ body: updateMenuStockSchema }),
   menuController.updateMenuStock,
+);
+router.post(
+  "/:id/receipts",
+  requireAuth,
+  requireAdmin,
+  validate({ params: stockReceiptParams, body: stockReceiptSchema }),
+  menuController.receiveStock,
 );
 router.patch("/:id/restock", requireAuth, requireAdmin, menuController.restockMenu);
 

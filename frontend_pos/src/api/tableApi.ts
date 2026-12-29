@@ -3,6 +3,7 @@ import type { ApiResponse } from "../types/api";
 import type { RestaurantTable } from "../types/domain";
 
 export interface TablePayload {
+  deliveryLink?: boolean;
   name?: string;
   isActive?: boolean;
   availabilityMode?: RestaurantTable["availabilityMode"];

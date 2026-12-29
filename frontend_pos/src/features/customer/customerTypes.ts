@@ -1,3 +1,4 @@
+import { LEGACY_BOX_FEE } from "../../shared/legacyBoxFee";
 import type { AddOn, LanguageCode, MenuItem, ModifierOption, RestaurantTable } from "../../types/domain";
 import { API_BASE_URL } from "../../api/client";
 
@@ -61,7 +62,7 @@ export const shouldApplyBoxFee = (orderMode: CustomerOrderType) =>
   orderMode === "TAKEAWAY" || orderMode === "DELIVERY";
 
 export const getMenuItemBoxFee = (item: Pick<MenuItem, "boxFeeEnabled" | "boxFee">) =>
-  item.boxFeeEnabled ? Number(item.boxFee ?? 5) : 0;
+  item.boxFeeEnabled ? Number(item.boxFee ?? LEGACY_BOX_FEE) : 0;
 
 export const getCustomerLineUnitPrice = (
   item: Pick<MenuItem, "price" | "boxFeeEnabled" | "boxFee">,

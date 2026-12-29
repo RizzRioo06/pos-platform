@@ -75,7 +75,12 @@ export async function handleCreateTable(req: Request, res: Response, next: NextF
       throw new ApiError(400, "Table name is required");
     }
 
-    const table = await tableService.createTable({ name, isActive, availabilityMode });
+    const table = await tableService.createTable({
+      name,
+      isActive,
+      availabilityMode,
+      deliveryLink: req.body.deliveryLink,
+    });
 
     res.status(201).json({
       success: true,
@@ -123,7 +128,7 @@ export async function handleDeleteTable(req: Request, res: Response, next: NextF
       throw new ApiError(400, "Table ID is required");
     }
 
-    const table = await tableService.deleteTable(id);
+    const table = await tableService.deleteTable(id, req.user?.id);
 
     res.json({
       success: true,

@@ -1,45 +1,14 @@
+import { lockIngredient } from "./ingredientLock";
+import {
+  inventoryId,
+  positiveNumber,
+  requiredText,
+  nonNegativeNumber,
+} from "../validators/inventoryFields";
 import { prisma } from "../config/prisma";
 import type { Ingredient, Prisma } from "@prisma/client";
 import { ApiError } from "../utils/errors";
 import { consumeFIFO, createBatch } from "./inventoryBatch.service";
-
-const parseId = (value: string, fieldName: string): number => {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new ApiError(400, `${fieldName} is invalid`);
-  }
-  return id;
-};
-
-const parseNumber = (value: unknown, fieldName: string): number => {
-  const num = typeof value === "string" ? Number(value) : Number(value);
-  if (!Number.isFinite(num)) {
-    throw new ApiError(400, `${fieldName} is invalid`);
-  }
-  return num;
-};
-
-const ensureNonNegative = (value: number, fieldName: string): number => {
-  if (value < 0) {
-    throw new ApiError(400, `${fieldName} must be >= 0`);
-  }
-  return value;
-};
-
-const ensurePositive = (value: number, fieldName: string): number => {
-  if (value <= 0) {
-    throw new ApiError(400, `${fieldName} must be > 0`);
-  }
-  return value;
-};
-
-const normalizeString = (value: unknown, fieldName: string): string => {
-  const text = typeof value === "string" ? value.trim() : "";
-  if (!text) {
-    throw new ApiError(400, `${fieldName} is required`);
-  }
-  return text;
-};
 
 const getUnitConversionFactor = (fromUnit: string, toUnit: string): number | null => {
   const unitsInBase = new Map([
@@ -65,7 +34,7 @@ export const getInventory = async (includeArchived = false) => {
 };
 
 export const getIngredientById = async (id: string) => {
-  const ingredientId = parseId(id, "Ingredient id");
+  const ingredientId = inventoryId(id, "Ingredient id");
   const ingredient = await prisma.ingredient.findUnique({
     where: { id: ingredientId },
   });
@@ -85,23 +54,17 @@ export const createIngredient = async (payload: {
   unit?: unknown;
   initial_cost?: unknown;
 }) => {
-  const name = normalizeString(payload.name, "Name");
+  const name = requiredText(payload.name, "Name");
   const nameMmValue = payload.name_mm ?? name;
-  const name_mm = normalizeString(nameMmValue, "Myanmar name");
-  const unit = normalizeString(payload.unit, "Unit");
-  const current_stock = ensureNonNegative(
-    parseNumber(payload.current_stock, "current_stock"),
-    "current_stock",
-  );
-  const minimum_stock = ensureNonNegative(
-    parseNumber(payload.minimum_stock, "minimum_stock"),
-    "minimum_stock",
-  );
+  const name_mm = requiredText(nameMmValue, "Myanmar name");
+  const unit = requiredText(payload.unit, "Unit");
+  const current_stock = nonNegativeNumber(payload.current_stock, "current_stock");
+  const minimum_stock = nonNegativeNumber(payload.minimum_stock, "minimum_stock");
 
   // If there is an initial stock > 0, create ingredient and restock atomically
   if (current_stock > 0) {
     const initialCost = payload.initial_cost;
-    const cost = ensurePositive(parseNumber(initialCost, "initial_cost"), "initial_cost");
+    const cost = positiveNumber(initialCost, "initial_cost");
     const purchased_at = new Date();
 
     return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -136,7 +99,7 @@ export const createIngredient = async (payload: {
         },
       });
 
-      const expense = await tx.expense.create({
+      await tx.expense.create({
         data: {
           title: `${ingredient.name} restock`,
           amount: cost,
@@ -178,64 +141,69 @@ export const updateIngredient = async (
     unit?: unknown;
   },
 ) => {
-  const ingredientId = parseId(id, "Ingredient id");
-  const existing = await prisma.ingredient.findUnique({
-    where: { id: ingredientId },
-  });
-
-  if (!existing) {
-    throw new ApiError(404, "Ingredient not found");
-  }
-
-  const nextUnit = payload.unit === undefined
-    ? existing.unit
-    : normalizeString(payload.unit, "Unit");
-  const unitConversionFactor = getUnitConversionFactor(existing.unit, nextUnit);
-  const unitChanged = existing.unit.trim().toLowerCase() !== nextUnit.trim().toLowerCase();
-
-  const data: {
-    name?: string;
-    name_mm?: string;
-    current_stock?: number;
-    minimum_stock?: number;
-    unit?: string;
-  } = {};
-  if (payload.name !== undefined) {
-    data.name = normalizeString(payload.name, "Name");
-  }
-  if (payload.name_mm !== undefined) {
-    data.name_mm = normalizeString(payload.name_mm, "Myanmar name");
-  }
-  if (payload.minimum_stock !== undefined) {
-    data.minimum_stock = ensureNonNegative(
-      parseNumber(payload.minimum_stock, "minimum_stock"),
-      "minimum_stock",
-    );
-  }
-  if (payload.unit !== undefined) {
-    data.unit = nextUnit;
-    if (unitChanged && unitConversionFactor !== null) {
-      data.current_stock = existing.current_stock * unitConversionFactor;
-    }
-  }
-
-  if (Object.keys(data).length === 0) {
-    throw new ApiError(400, "No fields to update");
-  }
-
-  if (!unitChanged || unitConversionFactor === null) {
-    return prisma.ingredient.update({
-      where: { id: ingredientId },
-      data,
-    });
-  }
-
+  const ingredientId = inventoryId(id, "Ingredient id");
   return prisma.$transaction(async (tx) => {
+    await lockIngredient(tx, ingredientId);
+    const existing = await tx.ingredient.findUnique({
+      where: { id: ingredientId },
+    });
+
+    if (!existing) {
+      throw new ApiError(404, "Ingredient not found");
+    }
+
+    const nextUnit =
+      payload.unit === undefined ? existing.unit : requiredText(payload.unit, "Unit");
+    const unitConversionFactor = getUnitConversionFactor(existing.unit, nextUnit);
+    const unitChanged = existing.unit.trim().toLowerCase() !== nextUnit.trim().toLowerCase();
+
+    const data: {
+      name?: string;
+      name_mm?: string;
+      current_stock?: number;
+      minimum_stock?: number;
+      unit?: string;
+    } = {};
+    if (payload.name !== undefined) {
+      data.name = requiredText(payload.name, "Name");
+    }
+    if (payload.name_mm !== undefined) {
+      data.name_mm = requiredText(payload.name_mm, "Myanmar name");
+    }
+    if (payload.minimum_stock !== undefined) {
+      data.minimum_stock = nonNegativeNumber(payload.minimum_stock, "minimum_stock");
+    }
+    if (payload.unit !== undefined) {
+      data.unit = nextUnit;
+      if (unitChanged && unitConversionFactor !== null) {
+        data.current_stock = existing.current_stock * unitConversionFactor;
+      }
+    }
+
+    if (Object.keys(data).length === 0) {
+      throw new ApiError(400, "No fields to update");
+    }
+
+    if (!unitChanged || unitConversionFactor === null) {
+      return tx.ingredient.update({
+        where: { id: ingredientId },
+        data,
+      });
+    }
+
     await tx.inventoryBatch.updateMany({
       where: { ingredient_id: ingredientId },
       data: {
         original_quantity: { multiply: unitConversionFactor },
         remaining_quantity: { multiply: unitConversionFactor },
+        unit_cost: { divide: unitConversionFactor },
+      },
+    });
+    await tx.inventoryBatchUsage.updateMany({
+      where: { inventoryBatch: { ingredient_id: ingredientId } },
+      data: {
+        quantity: { multiply: unitConversionFactor },
+        unit_cost: { divide: unitConversionFactor },
       },
     });
     await tx.inventoryTransaction.updateMany({
@@ -259,43 +227,46 @@ export const updateIngredient = async (
 };
 
 export const deleteIngredient = async (id: string) => {
-  const ingredientId = parseId(id, "Ingredient id");
-  const existing = await prisma.ingredient.findUnique({
-    where: { id: ingredientId },
+  const ingredientId = inventoryId(id, "Ingredient id");
+  return prisma.$transaction(async (tx) => {
+    await lockIngredient(tx, ingredientId);
+    const existing = await tx.ingredient.findUnique({
+      where: { id: ingredientId },
+    });
+
+    if (!existing) {
+      throw new ApiError(404, "Ingredient not found");
+    }
+
+    const [transactions, expenses, batches, recipes] = await Promise.all([
+      tx.inventoryTransaction.count({ where: { ingredient_id: ingredientId } }),
+      tx.expense.count({ where: { ingredient_id: ingredientId } }),
+      tx.inventoryBatch.count({ where: { ingredient_id: ingredientId } }),
+      tx.recipeItem.count({ where: { ingredient_id: ingredientId } }),
+    ]);
+
+    if (recipes > 0) {
+      throw new ApiError(409, "Remove this ingredient from all recipes before archiving it");
+    }
+    if (existing.current_stock !== 0) {
+      throw new ApiError(409, "Stock must be zero before this ingredient can be archived");
+    }
+
+    if (transactions + expenses + batches === 0) {
+      const ingredient = await tx.ingredient.delete({ where: { id: ingredientId } });
+      return { ingredient, disposition: "DELETED" as const };
+    }
+
+    const ingredient = await tx.ingredient.update({
+      where: { id: ingredientId },
+      data: { is_active: false },
+    });
+    return { ingredient, disposition: "ARCHIVED" as const };
   });
-
-  if (!existing) {
-    throw new ApiError(404, "Ingredient not found");
-  }
-
-  const [transactions, expenses, batches, recipes] = await Promise.all([
-    prisma.inventoryTransaction.count({ where: { ingredient_id: ingredientId } }),
-    prisma.expense.count({ where: { ingredient_id: ingredientId } }),
-    prisma.inventoryBatch.count({ where: { ingredient_id: ingredientId } }),
-    prisma.recipeItem.count({ where: { ingredient_id: ingredientId } }),
-  ]);
-
-  if (recipes > 0) {
-    throw new ApiError(409, "Remove this ingredient from all recipes before archiving it");
-  }
-  if (existing.current_stock !== 0) {
-    throw new ApiError(409, "Stock must be zero before this ingredient can be archived");
-  }
-
-  if (transactions + expenses + batches === 0) {
-    const ingredient = await prisma.ingredient.delete({ where: { id: ingredientId } });
-    return { ingredient, disposition: "DELETED" as const };
-  }
-
-  const ingredient = await prisma.ingredient.update({
-    where: { id: ingredientId },
-    data: { is_active: false },
-  });
-  return { ingredient, disposition: "ARCHIVED" as const };
 };
 
 export const restoreIngredient = async (id: string) => {
-  const ingredientId = parseId(id, "Ingredient id");
+  const ingredientId = inventoryId(id, "Ingredient id");
   const existing = await prisma.ingredient.findUnique({ where: { id: ingredientId } });
   if (!existing) throw new ApiError(404, "Ingredient not found");
 
@@ -314,15 +285,16 @@ export const restockIngredient = async (payload: {
   notes?: unknown;
 }) => {
   const ingredientIdValue = payload.ingredientId ?? payload.ingredient_id ?? undefined;
-  const ingredientId = parseId(String(ingredientIdValue), "ingredientId");
-  const quantity = ensurePositive(parseNumber(payload.quantity, "quantity"), "quantity");
-  const cost = ensurePositive(parseNumber(payload.cost, "cost"), "cost");
+  const ingredientId = inventoryId(ingredientIdValue, "ingredientId");
+  const quantity = positiveNumber(payload.quantity, "quantity");
+  const cost = positiveNumber(payload.cost, "cost");
   const noteValue = payload.note ?? payload.notes;
   const notes = typeof noteValue === "string" ? noteValue.trim() : undefined;
   const unit_cost = cost / quantity;
   const purchased_at = new Date();
 
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await lockIngredient(tx, ingredientId);
     const ingredient = await tx.ingredient.findUnique({
       where: { id: ingredientId },
     });
@@ -387,12 +359,13 @@ const reduceStock = async (payload: {
   type: "USED" | "WASTE";
 }) => {
   const ingredientIdValue = payload.ingredientId ?? payload.ingredient_id ?? undefined;
-  const ingredientId = parseId(String(ingredientIdValue), "ingredientId");
-  const quantity = ensurePositive(parseNumber(payload.quantity, "quantity"), "quantity");
+  const ingredientId = inventoryId(ingredientIdValue, "ingredientId");
+  const quantity = positiveNumber(payload.quantity, "quantity");
   const noteValue = payload.note ?? payload.notes;
   const notes = typeof noteValue === "string" ? noteValue.trim() : undefined;
 
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await lockIngredient(tx, ingredientId);
     const ingredient = await tx.ingredient.findUnique({
       where: { id: ingredientId },
     });
@@ -484,7 +457,7 @@ export const getTransactions = async () => {
 };
 
 export const getIngredientTransactions = async (id: string) => {
-  const ingredientId = parseId(id, "Ingredient id");
+  const ingredientId = inventoryId(id, "Ingredient id");
   const existing = await prisma.ingredient.findUnique({
     where: { id: ingredientId },
   });
@@ -503,7 +476,7 @@ export const getIngredientTransactions = async (id: string) => {
 export const getBatches = async (filters?: { ingredientId?: unknown }) => {
   const ingredientId =
     filters?.ingredientId !== undefined && filters?.ingredientId !== null
-      ? parseId(String(filters.ingredientId), "Ingredient id")
+      ? inventoryId(filters.ingredientId, "Ingredient id")
       : undefined;
 
   return prisma.inventoryBatch.findMany({
@@ -516,13 +489,11 @@ export const getBatches = async (filters?: { ingredientId?: unknown }) => {
 export const getBatchUsages = async (filters?: { ingredientId?: unknown }) => {
   const ingredientId =
     filters?.ingredientId !== undefined && filters?.ingredientId !== null
-      ? parseId(String(filters.ingredientId), "Ingredient id")
+      ? inventoryId(filters.ingredientId, "Ingredient id")
       : undefined;
 
   return prisma.inventoryBatchUsage.findMany({
-    ...(ingredientId
-      ? { where: { inventoryBatch: { ingredient_id: ingredientId } } }
-      : {}),
+    ...(ingredientId ? { where: { inventoryBatch: { ingredient_id: ingredientId } } } : {}),
     include: {
       inventoryBatch: {
         include: {

@@ -1,3 +1,4 @@
+import { LEGACY_BOX_FEE } from "../shared/legacyBoxFee";
 import { getReceiptProfile, type ReceiptProfile } from "../api/settingsApi";
 import { API_BASE_URL } from "../api/client";
 import { shopLogoUrl } from "../shared/shopProfile";
@@ -81,6 +82,9 @@ const getActivePrinterSettings = () => {
 
 const renderPrintScript = (pageWidth: string, autoPrint: boolean) => `
   window.onload = () => {
+    for (const image of Array.from(document.images)) {
+      if (!image.naturalWidth) image.remove();
+    }
     const slip = document.querySelector("main");
     const slipHeightPx = slip ? slip.getBoundingClientRect().height : document.body.scrollHeight;
     const heightMm = Math.ceil(slipHeightPx * 25.4 / 96) + 6;
@@ -227,7 +231,7 @@ const getItemBoxFee = (item: OrderItem, orderType?: string) =>
   Number(
     item.boxFeeTotal ??
       ((orderType === "TAKEAWAY" || orderType === "DELIVERY") && item.menuItem?.boxFeeEnabled
-        ? (item.menuItem?.boxFee ?? 5)
+        ? (item.menuItem?.boxFee ?? LEGACY_BOX_FEE)
         : 0),
   );
 
@@ -254,10 +258,15 @@ const getReceiptFreeOptions = (item: OrderItem, myanmar = false) => {
   return options.join(" + ");
 };
 
-const getReceiptPaidExtras = (item: OrderItem, myanmar = false) => [
-  ...getItemModifiers(item, myanmar).filter((entry) => entry.price > 0),
-  ...getItemAddOns(item, myanmar),
-];
+const getReceiptAdjustments = (item: OrderItem, myanmar = false) => {
+  const rows = [
+    ...getItemModifiers(item, myanmar).filter((entry) => entry.price > 0),
+    ...getItemAddOns(item, myanmar),
+  ].map((entry) => ({ name: entry.name, amount: entry.price * Number(item.quantity || 0) }));
+  const discount = Number(item.discountAmount);
+  if (discount > 0) rows.push({ name: "Discount", amount: -discount });
+  return rows;
+};
 
 const getActiveReceiptItems = (order: Order) =>
   (order.items ?? []).filter((item) => item.status !== "CANCELLED");
@@ -466,7 +475,7 @@ const renderReceiptItems = (orders: Order[], myanmar: boolean) =>
       getActiveReceiptItems(order).map((item) => {
         const quantity = Number(item.quantity || 0);
         const freeOptions = getReceiptFreeOptions(item, myanmar);
-        const paidExtras = getReceiptPaidExtras(item, myanmar);
+        const paidExtras = getReceiptAdjustments(item, myanmar);
         const itemAmount = getReceiptItemBaseAmount(item, order.orderType);
         return `
           <div class="item">
@@ -489,7 +498,7 @@ const renderReceiptItems = (orders: Order[], myanmar: boolean) =>
                 (entry) => `
                   <div class="item-sub">
                     <span>${escapeHtml(entry.name)}</span>
-                    <span>${escapeHtml(formatPrintAmount(entry.price * quantity))}</span>
+                    <span>${escapeHtml(formatPrintAmount(entry.amount))}</span>
                   </div>
                 `,
               )
@@ -568,10 +577,13 @@ const appendReceiptTextBlock = (lines: string[], label: string, value: string) =
   }
 };
 
+const receiptMethodLabel = (method: "CASH" | "PROMPTPAY" | "CARD" | "SPLIT") =>
+  method === "SPLIT" ? "Split payment" : method === "CARD" ? "Card" : method === "PROMPTPAY" ? "PromptPay" : "Cash";
+
 const buildReceiptTextInfoRows = (
   orders: Order[],
   paidAt: Date,
-  paymentMethod: "CASH" | "PROMPTPAY",
+  paymentMethod: "CASH" | "PROMPTPAY" | "CARD" | "SPLIT",
   paperSize: PrinterPaperSize,
 ) => {
   const order = orders[0];
@@ -589,7 +601,7 @@ const buildReceiptTextInfoRows = (
       formatReceiptTextRow("Time", formatTime(paidAt), paperSize),
       formatReceiptTextRow(
         "Method",
-        paymentMethod === "PROMPTPAY" ? "PromptPay" : "Cash",
+        receiptMethodLabel(paymentMethod),
         paperSize,
       ),
     );
@@ -604,14 +616,14 @@ const buildReceiptTextInfoRows = (
     formatReceiptTextRow("Table", order ? getTableLabel(order) : "Walk-in", paperSize),
     formatReceiptTextRow("Date", formatDate(paidAt), paperSize),
     formatReceiptTextRow("Time", formatTime(paidAt), paperSize),
-    formatReceiptTextRow("Method", paymentMethod === "PROMPTPAY" ? "PromptPay" : "Cash", paperSize),
+    formatReceiptTextRow("Method", receiptMethodLabel(paymentMethod), paperSize),
   ];
 };
 
 const renderBrowserReceiptInfoRows = (
   orders: Order[],
   paidAt: Date,
-  paymentMethod: "CASH" | "PROMPTPAY",
+  paymentMethod: "CASH" | "PROMPTPAY" | "CARD" | "SPLIT",
 ) => {
   const order = orders[0];
 
@@ -649,7 +661,7 @@ const renderBrowserReceiptInfoRows = (
       }
       <div class="row">
         <span class="label">Method</span>
-        <span>${escapeHtml(paymentMethod === "PROMPTPAY" ? "PromptPay" : "Cash")}</span>
+        <span>${escapeHtml(receiptMethodLabel(paymentMethod))}</span>
       </div>
     `;
   }
@@ -677,7 +689,7 @@ const renderBrowserReceiptInfoRows = (
     </div>
     <div class="row">
       <span class="label">Method</span>
-      <span>${escapeHtml(paymentMethod === "PROMPTPAY" ? "PromptPay" : "Cash")}</span>
+      <span>${escapeHtml(receiptMethodLabel(paymentMethod))}</span>
     </div>
   `;
 };
@@ -714,6 +726,7 @@ const buildKitchenTicketText = (
 const buildHybridPaymentReceiptBytes = async ({
   orders,
   paymentMethod,
+  splitTenders=[],
   receivedAmount,
   shopName,
   receiptProfile,
@@ -722,8 +735,8 @@ const buildHybridPaymentReceiptBytes = async ({
   await ensureReceiptFont();
   const paidAt = new Date();
   const total = orders.reduce((sum, order) => sum + getOrderTotal(order), 0);
-  const received = paymentMethod === "CASH" ? (receivedAmount ?? total) : total;
-  const change = paymentMethod === "CASH" ? Math.max(received - total, 0) : 0;
+  const received = (paymentMethod === "CASH" || paymentMethod === "SPLIT") ? (receivedAmount ?? total) : total;
+  const change = (paymentMethod === "CASH" || paymentMethod === "SPLIT") ? Math.max(received - total, 0) : 0;
   const tableLabel = orders[0] ? getTableLabel(orders[0]) : "Walk-in";
   const orderLabel = orders.length === 1 ? getOrderLabel(orders[0]) : `${tableLabel} session`;
   const solidDivider = receiptDivider(paperSize, "=");
@@ -762,11 +775,11 @@ const buildHybridPaymentReceiptBytes = async ({
           renderReceiptRasterRow(`  ${freeOptions}`, formatPrintAmount(0), paperSize, false),
         );
       }
-      for (const extra of getReceiptPaidExtras(item, true)) {
+      for (const extra of getReceiptAdjustments(item, true)) {
         chunks.push(
           renderReceiptRasterRow(
             `  ${extra.name}`,
-            formatPrintAmount(extra.price * quantity),
+            formatPrintAmount(extra.amount),
             paperSize,
             false,
           ),
@@ -789,6 +802,7 @@ const buildHybridPaymentReceiptBytes = async ({
               ),
             ]
           : []),
+        ...receiptShares(splitTenders).map(t=>formatReceiptTextRow(t.label,t.amount,paperSize)),
         formatReceiptTextRow("Total", formatPrintAmount(total), paperSize),
         formatReceiptTextRow("Received", formatPrintAmount(received), paperSize),
         formatReceiptTextRow("Change", formatPrintAmount(change), paperSize),
@@ -899,6 +913,7 @@ const buildKitchenSessionTicketText = (
 const buildPaymentReceiptText = ({
   orders,
   paymentMethod,
+  splitTenders=[],
   receivedAmount,
   shopName,
   receiptProfile,
@@ -910,8 +925,8 @@ const buildPaymentReceiptText = ({
 }): string => {
   const paidAt = new Date();
   const total = orders.reduce((sum, order) => sum + getOrderTotal(order), 0);
-  const effectiveReceivedAmount = paymentMethod === "CASH" ? (receivedAmount ?? total) : total;
-  const changeAmount = paymentMethod === "CASH" ? Math.max(effectiveReceivedAmount - total, 0) : 0;
+  const effectiveReceivedAmount = (paymentMethod === "CASH" || paymentMethod === "SPLIT") ? (receivedAmount ?? total) : total;
+  const changeAmount = (paymentMethod === "CASH" || paymentMethod === "SPLIT") ? Math.max(effectiveReceivedAmount - total, 0) : 0;
   const tableLabel = orders[0] ? getTableLabel(orders[0]) : "Walk-in";
   const receiptOrderLabel =
     orders.length === 1 ? getOrderLabel(orders[0]) : `${tableLabel} session`;
@@ -943,11 +958,11 @@ const buildPaymentReceiptText = ({
       if (freeOptions) {
         lines.push(formatReceiptTextRow(`  ${freeOptions}`, formatPrintAmount(0), paperSize));
       }
-      for (const extra of getReceiptPaidExtras(item, myanmar)) {
+      for (const extra of getReceiptAdjustments(item, myanmar)) {
         lines.push(
           formatReceiptTextRow(
             `  ${extra.name}`,
-            formatPrintAmount(extra.price * quantity),
+            formatPrintAmount(extra.amount),
             paperSize,
           ),
         );
@@ -968,6 +983,7 @@ const buildPaymentReceiptText = ({
 
   lines.push(
     solidDivider,
+    ...receiptShares(splitTenders).map(t=>formatReceiptTextRow(t.label,t.amount,paperSize)),
     formatReceiptTextRow("Total", formatPrintAmount(total), paperSize),
     formatReceiptTextRow("Received", formatPrintAmount(effectiveReceivedAmount), paperSize),
     formatReceiptTextRow("Change", formatPrintAmount(changeAmount), paperSize),
@@ -1027,9 +1043,9 @@ const buildDeliverySlipText = ({
       if (freeOptions) {
         lines.push(formatRow(`  ${freeOptions}`, formatPrintAmount(0), paperSize));
       }
-      for (const extra of getReceiptPaidExtras(item, myanmar)) {
+      for (const extra of getReceiptAdjustments(item, myanmar)) {
         lines.push(
-          formatRow(`  ${extra.name}`, formatPrintAmount(extra.price * quantity), paperSize),
+          formatRow(`  ${extra.name}`, formatPrintAmount(extra.amount), paperSize),
         );
       }
       lines.push(dashedDivider);
@@ -1173,11 +1189,11 @@ const buildHybridDeliverySlipBytes = async ({
           renderReceiptRasterRow(`  ${freeOptions}`, formatPrintAmount(0), paperSize, false),
         );
       }
-      for (const extra of getReceiptPaidExtras(item, myanmar)) {
+      for (const extra of getReceiptAdjustments(item, myanmar)) {
         chunks.push(
           renderReceiptRasterRow(
             `  ${extra.name}`,
-            formatPrintAmount(extra.price * quantity),
+            formatPrintAmount(extra.amount),
             paperSize,
             false,
           ),
@@ -1678,9 +1694,15 @@ export const printKitchenSessionTicket = async (orders: Order[], shopName = DEFA
   printWindow.document.close();
 };
 
+type ReceiptShare={method:"CASH"|"CARD"|"PROMPTPAY";amount:number;received:number;online?:boolean};
+const receiptShares=(parts:ReceiptShare[])=>parts.map((part,i)=>({
+  label:(i+1)+". "+receiptMethodLabel(part.method)+(part.online?" (Sandbox)":""),
+  amount:formatPrintAmount(part.amount/100),
+}));
 interface PaymentReceiptInput {
+  splitTenders?:ReceiptShare[];
   orders: Order[];
-  paymentMethod: "CASH" | "PROMPTPAY";
+  paymentMethod: "CASH" | "PROMPTPAY" | "CARD" | "SPLIT";
   receivedAmount?: number;
   shopName?: string;
   receiptProfile?: ReceiptProfile;
@@ -1691,10 +1713,16 @@ const getOrderTotal = (order: Order) => Number(order.grandTotal || order.totalAm
 export const printPaymentReceipt = async ({
   orders,
   paymentMethod,
+  splitTenders=[],
   receivedAmount,
   shopName,
 }: PaymentReceiptInput) => {
   const printableOrders = getPrintableReceiptOrders(orders);
+  if (paymentMethod==="SPLIT"){
+    const total=printableOrders.reduce((n,o)=>n+Math.round(getOrderTotal(o)*100),0);
+    if(!splitTenders.length||splitTenders.some(t=>!Number.isSafeInteger(t.amount)||!Number.isSafeInteger(t.received)||t.amount<=0||t.received<t.amount)||splitTenders.reduce((n,t)=>n+t.amount,0)!==total)throw new Error("Review the payment shares before printing.");
+    receivedAmount=splitTenders.reduce((n,t)=>n+t.received,0)/100;
+  }
   if (printableOrders.length === 0) {
     throw new Error("There are no active orders to print.");
   }
@@ -1715,6 +1743,7 @@ export const printPaymentReceipt = async ({
   }
   const receiptText = buildPaymentReceiptText({
     orders: printableOrders,
+    splitTenders,
     paymentMethod,
     receivedAmount,
     shopName,
@@ -1727,6 +1756,7 @@ export const printPaymentReceipt = async ({
     ["bluetooth", "usb", "network_ip"].includes(printerSettings.connectionMode)
       ? await buildHybridPaymentReceiptBytes({
           orders: printableOrders,
+          splitTenders,
           paymentMethod,
           receivedAmount,
           shopName,
@@ -1772,8 +1802,8 @@ export const printPaymentReceipt = async ({
 
   const paidAt = new Date();
   const total = printableOrders.reduce((sum, order) => sum + getOrderTotal(order), 0);
-  const effectiveReceivedAmount = paymentMethod === "CASH" ? (receivedAmount ?? total) : total;
-  const changeAmount = paymentMethod === "CASH" ? Math.max(effectiveReceivedAmount - total, 0) : 0;
+  const effectiveReceivedAmount = (paymentMethod === "CASH" || paymentMethod === "SPLIT") ? (receivedAmount ?? total) : total;
+  const changeAmount = (paymentMethod === "CASH" || paymentMethod === "SPLIT") ? Math.max(effectiveReceivedAmount - total, 0) : 0;
   const tableLabel = printableOrders[0] ? getTableLabel(printableOrders[0]) : "Walk-in";
   const orderLabels = printableOrders.map(getOrderLabel).join(", ");
   const receiptOrderLabel =
@@ -1931,6 +1961,7 @@ export const printPaymentReceipt = async ({
                 </div>`
               : ""
           }
+          ${receiptShares(splitTenders).map(t=>'<div class="row"><span>'+escapeHtml(t.label)+'</span><span>'+escapeHtml(t.amount)+'</span></div>').join("")}
           <div class="row total">
             <span>Total</span>
             <span>${escapeHtml(formatPrintAmount(total))}</span>

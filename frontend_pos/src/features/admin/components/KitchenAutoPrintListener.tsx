@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { getShopSettings } from "../../../api/settingsApi";
+import { hasKitchenWork } from "../lib/kitchenRouting";
 import { getKitchenSettings } from "../../../api/kitchenApi";
 import type { Order } from "../../../types/domain";
 import { getErrorMessage } from "../../../utils/errors";
@@ -24,20 +24,9 @@ const shouldSkipForegroundPrint = async () => {
 };
 
 export const KitchenAutoPrintListener = () => {
-  const shopNameRef = useRef("Your shop");
   const printedOrderIds = useRef(new Set<string>());
   const queuedOrderIds = useRef(new Set<string>());
   const printQueue = useRef(Promise.resolve());
-
-  useEffect(() => {
-    getShopSettings()
-      .then((settings) => {
-        shopNameRef.current = settings.name || "Your shop";
-      })
-      .catch(() => {
-        /* keep default shop name */
-      });
-  }, []);
 
   useEffect(() => {
     const socket = createAppSocket({
@@ -47,6 +36,7 @@ export const KitchenAutoPrintListener = () => {
     socket.on("order-created", (payload: Order) => {
       if (
         !payload?.id ||
+        !hasKitchenWork(payload) ||
         printedOrderIds.current.has(payload.id) ||
         queuedOrderIds.current.has(payload.id)
       ) {

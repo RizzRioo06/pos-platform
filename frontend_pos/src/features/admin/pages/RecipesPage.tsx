@@ -6,7 +6,7 @@ import {
   getRecipeByMenuId,
   updateRecipe,
 } from "../../../api/recipeApi";
-import { listMenu } from "../../../api/menuApi";
+import { listMenuAdmin } from "../../../api/menuApi";
 import { listInventory } from "../../../api/inventoryApi";
 import type { InventoryItem, MenuItem } from "../../../types/domain";
 import { Skeleton } from "../../../shared/ui/Skeleton";
@@ -33,7 +33,7 @@ export const RecipesPage = () => {
       setLoading(true);
       try {
         const [menuData, ingredientData] = await Promise.all([
-          listMenu(),
+          listMenuAdmin(),
           listInventory(),
         ]);
 

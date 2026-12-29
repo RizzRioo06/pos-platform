@@ -99,12 +99,13 @@ function request(
         const chunks = [];
         res.on("data", (chunk) => chunks.push(chunk));
         res.on("end", () => {
-          const text = Buffer.concat(chunks).toString();
+          const bytes = Buffer.concat(chunks);
+          const text = bytes.toString();
           let json;
           try {
             json = JSON.parse(text);
           } catch {}
-          done({ status: res.statusCode, headers: res.headers, text, json });
+          done({ status: res.statusCode, headers: res.headers, text, json, bytes });
         });
       },
     );
@@ -140,7 +141,7 @@ try {
   assert.equal(runtime.demoMode, true);
   assert.equal(runtime.deploymentId, "pos-platform-hosted-demo");
   assert.equal((await request("/api/v1/menu")).json.data.length, 15);
-  assert.equal((await request("/uploads/menu/demo/menu-002.jpg")).status, 200);
+  assert.equal((await request("/uploads/menu/demo/milk-tea.svg")).status, 200);
   assert.equal((await request("/uploads/.demo-owner.json")).status, 404);
   pass("built images boot with fictional data; access gate covers frontend/API/uploads");
   const admin = runtime.accounts.find((account) => account.role === "ADMIN");
@@ -152,7 +153,10 @@ try {
   const token = login.json.data.token;
   assert.ok(token);
   assert.equal((await request("/api/v1/auth/me", { token })).status, 200);
-  const table = (await request("/api/v1/tables", { token })).json.data[0];
+  const table = (await request("/api/v1/tables", { token })).json.data.find(
+    (row) => row.deliveryLink === false,
+  );
+  assert.ok(table, "Expected a dining table for the QR check");
   const qr = await request(`/api/v1/qr/table/${table.id}`);
   assert.equal(qr.status, 200);
   const expectedQr = await QRCode.toString(`${origin}/waiter?tableId=${table.id}`, {
@@ -205,14 +209,14 @@ try {
     assert.ok(paid.json.data.paymentNote.startsWith("SIMULATED PAYMENT - NO MONEY MOVED"));
   }
   const menus = (await request("/api/v1/menu")).json.data;
-  const paratha = menus.find((item) => item.nameEn === "Paratha");
+  const bread = menus.find((item) => item.sku === "DEMO-KITCHEN-01");
   const created = await request("/api/v1/orders/manual", {
     method: "POST",
     token,
     data: {
       orderType: "TAKEAWAY",
       customerName: "Fictional Hosted Guest",
-      items: [{ menuItemId: paratha.id, quantity: 1 }],
+      items: [{ menuItemId: bread.id, quantity: 1 }],
     },
   });
   assert.equal(created.status, 201);
@@ -314,11 +318,44 @@ try {
   );
   assert.notEqual(activeReset, 0, "Reset must refuse an active API");
   assert.equal((await request("/api/v1/runtime")).json.data.generation, runtime.generation);
-  await request("/api/v1/settings/shop", {
+  // Use a unique upload, since seeded files are identical before and after reset.
+  const logo = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const form = new FormData();
+  form.set("image", new Blob([logo], { type: "image/png" }), "test-logo.png");
+  const multipart = new Response(form);
+  const uploaded = await request("/api/v1/uploads/image", {
+    method: "POST",
+    token,
+    type: multipart.headers.get("content-type"),
+    data: Buffer.from(await multipart.arrayBuffer()),
+  });
+  assert.equal(uploaded.status, 200);
+  const logoUrl = uploaded.json.data.url;
+  assert.match(logoUrl, /^\/uploads\/images\/.+\.png$/);
+  assert.deepEqual((await request(logoUrl)).bytes, logo);
+  const edited = await request("/api/v1/settings/shop", {
     method: "PATCH",
     token,
-    data: { name: "Edited hosted test cafe" },
+    data: { name: "Edited hosted test cafe", logoUrl },
   });
+  assert.equal(edited.status, 200);
+  const ordering = "/api/v1/settings/ordering";
+  const { settings, presets } = (await request(ordering, { token })).json.data;
+  assert.equal(settings.tableOrdering, true);
+  const saved = await request(ordering, {
+    method: "PATCH",
+    token,
+    data: { ...settings, ...presets.counterService },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.data.tableOrdering, false);
+  assert.equal(saved.json.data.automaticKitchen, false);
+  assert.equal(saved.json.data.stockedProductDefault, true);
+  assert.equal(saved.json.data.printReceiptByDefault, false);
+  pass("uploaded a fictional logo and saved counter preferences on the clean install");
   compose(["stop", "gateway", "api"]);
   maintenance("init"); // Idempotent seed must preserve edits.
   const dump = join(directory, "database.dump"),
@@ -363,6 +400,7 @@ try {
   maintenance("reset", "--confirm=pos_platform_hosted_demo");
   compose(["up", "-d", "--no-build", "--wait", "--wait-timeout", "90", "api", "gateway"]);
   assert.notEqual((await request("/api/v1/runtime")).json.data.generation, runtime.generation);
+  assert.equal((await request(logoUrl)).status, 404);
   assert.equal((await request("/api/v1/auth/me", { token })).status, 401);
   assert.equal((await request("/api/v1/settings/shop")).json.data.name, "Maple Demo Cafe");
   pass("guarded reset rotates generation, revokes old staff tokens and restores fixtures");
@@ -408,8 +446,19 @@ try {
   }
   compose(["up", "-d", "--no-build", "--wait", "--wait-timeout", "90", "api", "gateway"]);
   assert.equal((await request("/api/v1/runtime")).json.data.generation, runtime.generation);
-  assert.equal((await request("/api/v1/settings/shop")).json.data.name, "Edited hosted test cafe");
-  pass("database and uploads restore together and the prior demo data returns");
+  const restored = (await request("/api/v1/settings/shop")).json.data;
+  assert.equal(restored.name, "Edited hosted test cafe");
+  assert.equal(restored.logoUrl, logoUrl);
+  assert.deepEqual((await request(logoUrl)).bytes, logo);
+  const freshLogin = await request("/api/v1/auth/login", {
+    method: "POST",
+    data: { email: admin.email, password: admin.password },
+  });
+  assert.equal(freshLogin.status, 200);
+  const restoredRules = await request(ordering, { token: freshLogin.json.data.token });
+  assert.deepEqual(restoredRules.json.data.settings, saved.json.data);
+  assert.deepEqual(restoredRules.json.data.previousSettings, settings);
+  pass("restored database, exact uploaded logo bytes and saved ordering preferences together");
 } catch (error) {
   compose(["logs", "--tail", "30", "api", "gateway", "demo-db"]);
   throw error;

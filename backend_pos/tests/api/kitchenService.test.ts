@@ -459,3 +459,227 @@ test("paying before preparation does not remove the ticket and handover never re
   assert.equal(after.paidAt?.toISOString(), before.paidAt?.toISOString());
   assert.equal(after.status, before.status);
 });
+
+test("settled bills reject both cancellation routes and edits without stock or ticket changes", async () => {
+  await mode("SCREEN");
+  const created = await order("DELIVERY");
+  const ticket = await ticketFor(created.id);
+  const stock = () =>
+    prisma.menuItem.findUniqueOrThrow({ where: { id: menuItemId } }).then((item) => item.stock);
+  const before = await stock();
+  const paid = await request("/payments/confirm", {
+    orderIds: [created.id],
+    paymentMethod: "PROMPTPAY",
+    paymentNote: "private note",
+  });
+  assert.equal(paid.status, 200);
+  const audit = await prisma.auditEvent.findMany({ where: { entityId: paid.body.data.paymentId } });
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0]?.actorId, actor);
+  assert(!JSON.stringify(audit).includes("private note"));
+  for (const [path, body, method] of [
+    ["cancel", {}, "PATCH"],
+    ["status", { status: "CANCELLED" }, "PATCH"],
+    ["items/cancel", { orderItemIds: [created.items[0].id] }, "PATCH"],
+    ["delivery-fee", { deliveryFee: 14.75 }, "PATCH"],
+    ["items", { type: "CUSTOM", name: "Extra", quantity: 1, unitPrice: 2 }, "POST"],
+  ] as const) {
+    const result = await request(`/orders/${created.id}/${path}`, body, waiter, method);
+    assert.equal(result.status, 409, JSON.stringify(result.body));
+    assert.equal(result.body.code, "ORDER_SETTLED");
+  }
+  assert.equal(await stock(), before);
+  assert.deepEqual(await ticketFor(created.id), ticket);
+  const saved = await prisma.order.findUniqueOrThrow({ where: { id: created.id } });
+  assert.equal(saved.status, "OPEN");
+  assert.equal(saved.paymentStatus, "PAID");
+  assert.equal(saved.paymentId, paid.body.data.paymentId);
+  assert.equal(
+    await prisma.auditEvent.count({ where: { entityId: created.id, action: "CANCELLED" } }),
+    0,
+  );
+});
+
+test("racing cancellation, charge or delivery fee against checkout commits only one side", async () => {
+  for (const [path, body, method] of [
+    ["cancel", {}, "PATCH"],
+    ["items", { type: "CUSTOM", name: "Extra", quantity: 1, unitPrice: 0.35 }, "POST"],
+    ["delivery-fee", { deliveryFee: 43.21 }, "PATCH"],
+  ] as const) {
+    const created = await order("DELIVERY");
+    const [paid, edited] = await Promise.all([
+      request("/payments/confirm", {
+        orderIds: [created.id],
+        expectedTotal: Number(created.grandTotal),
+        paymentMethod: "PROMPTPAY",
+      }),
+      request(`/orders/${created.id}/${path}`, body, admin, method),
+    ]);
+    const saved = await prisma.order.findUniqueOrThrow({ where: { id: created.id } });
+    if (paid.status === 200) {
+      assert.equal(edited.status, 409);
+      assert.equal(saved.paymentStatus, "PAID");
+      assert.equal(saved.status, "OPEN");
+      assert.equal(Number(saved.grandTotal), Number(created.grandTotal));
+    } else {
+      assert.equal(paid.status, 409);
+      assert.equal(edited.status, method === "POST" ? 201 : 200);
+      assert.equal(saved.paymentStatus, "UNPAID");
+      assert.equal(saved.paymentId, null);
+      assert(
+        path === "cancel"
+          ? saved.status === "CANCELLED"
+          : Number(saved.grandTotal) !== Number(created.grandTotal),
+      );
+    }
+  }
+});
+
+test("cancel retries restore tracked stock once and terminal cancellations cannot reopen", async () => {
+  const created = await order();
+  const originalStock = (await prisma.menuItem.findUniqueOrThrow({ where: { id: menuItemId } }))
+    .stock!;
+  const responses = await Promise.all([
+    request(`/orders/${created.id}/cancel`, {}),
+    request(`/orders/${created.id}/status`, { status: "CANCELLED" }),
+  ]);
+  assert.deepEqual(
+    responses.map((r) => r.status),
+    [200, 200],
+  );
+  assert.equal((await request(`/orders/${created.id}/status`, { status: "OPEN" })).status, 409);
+  assert.equal(
+    (await prisma.menuItem.findUniqueOrThrow({ where: { id: menuItemId } })).stock,
+    originalStock + 2,
+  );
+  assert.equal(
+    await prisma.auditEvent.count({ where: { entityId: created.id, action: "CANCELLED" } }),
+    1,
+  );
+});
+
+test("receipt ignores mixed client data and reconstructs the complete payment with sold names", async () => {
+  const first = await order("DINE_IN");
+  const second = await order("DINE_IN");
+  const ids = [first.id, second.id];
+  const cash = await request("/payments/confirm", {
+    orderIds: ids,
+    paymentMethod: "CASH",
+    receivedAmount: 500,
+  });
+  assert.equal(cash.status, 200);
+  const other = await order("DINE_IN");
+  const bank = await request("/payments/confirm", {
+    orderIds: [other.id],
+    paymentMethod: "PROMPTPAY",
+  });
+  assert.equal(bank.status, 200);
+  assert.notEqual(bank.body.data.paymentId, cash.body.data.paymentId);
+  const original = await prisma.menuItem.findUniqueOrThrow({ where: { id: menuItemId } });
+  try {
+    await prisma.menuItem.update({ where: { id: menuItemId }, data: { nameEn: "Renamed" } });
+    const result = await request(
+      "/print-jobs",
+      {
+        orderId: first.id,
+        printType: "RECEIPT",
+        payload: {
+          isReprint: true,
+          orders: [other],
+          paymentMethod: "PROMPTPAY",
+          receivedAmount: 1,
+        },
+      },
+      admin,
+      "POST",
+    );
+    assert.equal(result.status, 201, JSON.stringify(result.body));
+    const receipt = result.body.data.payload;
+    assert.deepEqual(receipt.orders.map((o: any) => o.id).sort(), ids.sort());
+    assert.equal(receipt.orders[0].items[0].menuItem.nameEn, original.nameEn);
+    assert.equal(receipt.paymentMethod, "CASH");
+    assert.equal(receipt.receivedAmount, 500);
+    assert.equal(receipt.paymentId, cash.body.data.paymentId);
+    const path = "/print-jobs/receipts/" + ids[1];
+    const history = async () => (await request(path, undefined, waiter)).body.data.documents[0];
+    const job = result.body.data;
+    assert.equal((await request(path, undefined, "")).status, 401);
+    assert.equal((await history()).activeJobId, job.id);
+    assert.equal((await history()).history[0].payload, undefined);
+    const copy = {
+      documentId: "payment",
+      previousJobId: job.id,
+      paperSize: "58mm",
+      receiptLanguage: "EN",
+      confirmed: true,
+    };
+    assert.equal((await request(path, copy, waiter, "POST")).status, 409);
+    const ack = (status: string) =>
+      request(
+        "/print-jobs/" + job.id + "/ack",
+        {
+          printerId: job.printerId,
+          androidDeviceId: "test-cashier",
+          status,
+          retryable: false,
+        },
+        waiter,
+      );
+    assert.equal((await ack("CANCELLED")).status, 409);
+    assert.equal((await ack("PRINTING")).status, 200);
+    assert.equal((await ack("FAILED")).status, 200);
+    const [a, b] = await Promise.all([
+      request(path, copy, waiter, "POST"),
+      request("/print-jobs/receipts/" + ids[0], copy, admin, "POST"),
+    ]);
+    assert.equal(a.status, 201, JSON.stringify(a.body));
+    assert.equal(a.body.data.id, b.body.data.id);
+    assert.equal((await history()).history.length, 2);
+    assert.equal((await history()).history[0].isReprint, true);
+    assert.equal((await history()).history[1].status, "FAILED");
+    assert.equal(
+      (await request(path, { ...copy, previousJobId: randomUUID() }, admin, "POST")).status,
+      409,
+    );
+    assert.equal((await request(path, { ...copy, amount: 9999 }, admin, "POST")).status, 400);
+    assert.equal(
+      (
+        await request(
+          "/print-jobs",
+          { orderId: first.id, printType: "RECEIPT", payload: { refundReceipt: { amount: 1 } } },
+          admin,
+          "POST",
+        )
+      ).status,
+      400,
+    );
+    assert.equal((await request(path, copy, admin, "POST")).body.data.id, a.body.data.id);
+    const stalled = a.body.data.id;
+    const close = (token: string) =>
+      request(path + "/close-stalled", { jobId: stalled, printerChecked: true }, token, "POST");
+    const start = () =>
+      request(
+        "/print-jobs/" + stalled + "/ack",
+        { printerId: job.printerId, androidDeviceId: "test-cashier", status: "PRINTING" },
+        waiter,
+      );
+    assert.equal((await start()).status, 200);
+    assert.equal((await close(admin)).status, 409);
+    await prisma.printJob.update({
+      where: { id: stalled },
+      data: { leaseExpiresAt: new Date(Date.now() - 10000) },
+    });
+    assert.equal((await history()).canClose, false);
+    assert.equal((await request(path, undefined, admin)).body.data.documents[0].canClose, true);
+    assert.equal((await close(waiter)).status, 403);
+    assert.equal((await close(admin)).status, 200);
+    assert.equal((await close(admin)).status, 409);
+    assert.equal((await start()).status, 410);
+    const closed = await history();
+    assert.equal(closed.history.length, 2);
+    assert.equal(closed.history[0].errorCode, "DELIVERY_UNCERTAIN");
+    assert.equal(closed.activeJobId, null);
+  } finally {
+    await prisma.menuItem.update({ where: { id: menuItemId }, data: { nameEn: original.nameEn } });
+  }
+});

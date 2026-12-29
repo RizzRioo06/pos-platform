@@ -28,6 +28,14 @@ public final class EscPosTicketBuilder {
     }
 
     public static byte[] buildPaymentReceiptBytes(Context context, JSONObject payload, String paperSize, String language, boolean compactMyanmarSpacing) throws Exception {
+        if (payload.has("shareReceipt")) {
+            String share = shareText(payload, paperSize);
+            return ReceiptProfile.requiresRaster(payload) ? wrapRasterTicket(context, share, paperSize) : wrapTicket(share);
+        }
+        if (payload.has("refundReceipt")) {
+            String refund = refundText(payload, paperSize);
+            return ReceiptProfile.requiresRaster(payload) ? wrapRasterTicket(context, refund, paperSize) : wrapTicket(refund);
+        }
         if ("MM".equals(language)) return buildHybridPaymentReceiptBytes(context, payload, paperSize, compactMyanmarSpacing);
         String text = buildPaymentReceiptText(payload, paperSize, language);
         return ReceiptProfile.requiresRaster(payload) ? wrapRasterTicket(context, text, paperSize) : wrapTicket(text);
@@ -67,7 +75,7 @@ public final class EscPosTicketBuilder {
         String paymentMethod = optString(payload, "paymentMethod", "CASH");
         double total = sumOrderTotals(orders);
         double received = payload.has("receivedAmount") ? payload.optDouble("receivedAmount", total) : total;
-        double change = "CASH".equals(paymentMethod) ? Math.max(0, received - total) : 0;
+        double change = ("CASH".equals(paymentMethod) || "SPLIT".equals(paymentMethod)) ? Math.max(0, received - total) : 0;
         JSONObject firstOrder = orders.optJSONObject(0);
         String tableLabel = firstOrder == null ? "Walk-in" : getTableLabel(firstOrder);
         String orderLabel = orders.length() == 1 ? getOrderLabel(firstOrder) : tableLabel + " session";
@@ -79,7 +87,7 @@ public final class EscPosTicketBuilder {
         appendProfileRaster(output, context, payload, paperSize, compactMyanmarSpacing);
         writeAscii(
             output,
-            center("PAYMENT RECEIPT", paperSize) + "\n" +
+            receiptHeading(payload, paperSize) + "\n" +
             solidDivider + "\n"
         );
         appendHybridReceiptInfoRows(output, context, orders, paymentMethod, paperSize, true, compactMyanmarSpacing);
@@ -91,6 +99,7 @@ public final class EscPosTicketBuilder {
             output,
             solidDivider + "\n" +
             (isDeliveryReceipt(orders) ? formatRow("Delivery fee", formatAmount(sumDeliveryFees(orders)), paperSize) + "\n" : "") +
+            splitRows(payload, paperSize) +
             formatRow("Total", formatAmount(total), paperSize) + "\n" +
             formatRow("Received", formatAmount(received), paperSize) + "\n" +
             formatRow("Change", formatAmount(change), paperSize) + "\n" +
@@ -162,6 +171,13 @@ public final class EscPosTicketBuilder {
         return output.toByteArray();
     }
 
+    private static String paymentLabel(String method) {
+        if ("SPLIT".equals(method)) return "Split payment";
+        if ("CARD".equals(method)) return "Card";
+        if ("PROMPTPAY".equals(method)) return "PromptPay";
+        return "Cash";
+    }
+
     private static void appendHybridReceiptInfoRows(
         ByteArrayOutputStream output,
         Context context,
@@ -191,7 +207,7 @@ public final class EscPosTicketBuilder {
             }
             write(output, renderReceiptRasterParagraph(context, "Time: " + formatTime(""), paperSize, false, compactMyanmarSpacing));
             if (includeMethod) {
-                writeAscii(output, formatRow("Method", "PROMPTPAY".equals(paymentMethod) ? "PromptPay" : "Cash", paperSize) + "\n");
+                writeAscii(output, formatRow("Method", paymentLabel(paymentMethod), paperSize) + "\n");
             }
             return;
         }
@@ -204,7 +220,7 @@ public final class EscPosTicketBuilder {
             formatRow("Table", order == null ? "Walk-in" : getTableLabel(order), paperSize) + "\n" +
             formatRow("Date", formatDate(""), paperSize) + "\n" +
             formatRow("Time", formatTime(""), paperSize) + "\n" +
-            (includeMethod ? formatRow("Method", "PROMPTPAY".equals(paymentMethod) ? "PromptPay" : "Cash", paperSize) + "\n" : "")
+            (includeMethod ? formatRow("Method", paymentLabel(paymentMethod), paperSize) + "\n" : "")
         );
     }
 
@@ -244,6 +260,8 @@ public final class EscPosTicketBuilder {
                 }
 
                 appendHybridReceiptPaidExtras(output, context, item, quantity, paperSize, compactMyanmarSpacing);
+                double discount = item.optDouble("discountAmount", 0);
+                if (discount > 0) writeAscii(output, formatRow("  Discount", "-" + formatAmount(discount), paperSize) + "\n");
 
                 String note = optString(item, "customerNote", "").trim();
                 if (!note.isEmpty()) {
@@ -324,12 +342,80 @@ public final class EscPosTicketBuilder {
         writeAscii(output, "\n\n");
     }
 
+    private static String receiptHeading(JSONObject payload, String paperSize) {
+        String title = "unpaid".equals(payload.optString("receiptDocument")) ? "UNPAID BILL" :
+            payload.has("shareReceipt") ? "PAYMENT SHARE" :
+            payload.has("refundReceipt") ? "REFUND RECEIPT" : "PAYMENT RECEIPT";
+        return center(title, paperSize) + (payload.optBoolean("isReprint", false) ? "\n" + center("*** COPY ***", paperSize) : "");
+    }
+
+    private static String splitRows(JSONObject payload, String paperSize) {
+        JSONArray parts = payload.optJSONArray("splitTenders");
+        if (parts == null) return "";
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < parts.length(); i++) {
+            JSONObject part = parts.optJSONObject(i);
+            if (part == null || part.optLong("amount") <= 0) throw new IllegalArgumentException("Invalid payment share");
+            String label = (i + 1) + ". " + paymentLabel(part.optString("method"));
+            rows.append(formatRow(label, formatAmount(part.optLong("amount") / 100.0), paperSize)).append("\n");
+            if (part.optBoolean("online")) rows.append(center("STRIPE SANDBOX", paperSize)).append("\n");
+        }
+        return rows.toString();
+    }
+
+    private static String shareText(JSONObject payload, String paperSize) {
+        JSONObject part = payload.optJSONObject("shareReceipt");
+        String number = ReceiptProfile.text(part, "orderNumber");
+        String reference = ReceiptProfile.text(part, "reference");
+        String currency = ReceiptProfile.text(part, "currency");
+        String date = ReceiptProfile.text(part, "date");
+        long amount = part == null ? 0 : part.optLong("amount", 0);
+        long received = part == null ? 0 : part.optLong("received", 0);
+        if (amount <= 0 || received < amount || reference.isEmpty() || number.isEmpty() ||
+                date.isEmpty() || !currency.matches("[A-Z]{3}")) throw new IllegalArgumentException("Invalid payment share");
+        return profileHeaderText(payload, paperSize) + receiptHeading(payload, paperSize) + "\n" +
+            (part.optBoolean("online") ? center("STRIPE SANDBOX", paperSize) + "\n" : "") +
+            profileLines("Order " + number, paperSize) +
+            formatRow("Recorded", date, paperSize) + "\n" +
+            formatRow("Method", paymentLabel(part.optString("method")), paperSize) + "\n" +
+            formatRow("Paid " + currency, formatAmount(amount / 100.0), paperSize) + "\n" +
+            formatRow("Received", formatAmount(received / 100.0), paperSize) + "\n" +
+            formatRow("Change", formatAmount((received - amount) / 100.0), paperSize) + "\n" +
+            profileLines(reference, paperSize) +
+            profileLines(ReceiptProfile.footer(payload, "Thank you"), paperSize);
+    }
+
+    private static String refundText(JSONObject payload, String paperSize) {
+        JSONObject refund = payload.optJSONObject("refundReceipt");
+        String source = ReceiptProfile.text(refund, "source");
+        String currency = ReceiptProfile.text(refund, "currency");
+        String number = ReceiptProfile.text(refund, "orderNumber");
+        String reference = ReceiptProfile.text(refund, "reference");
+        String date = ReceiptProfile.text(refund, "date");
+        long amount = refund == null ? 0 : refund.optLong("amount", 0);
+        if (!currency.matches("[A-Z]{3}") || amount <= 0 || number.isEmpty() || reference.isEmpty() || date.isEmpty() ||
+            !("stripe".equals(source) || "retail".equals(source) || "manual".equals(source))) {
+            throw new IllegalArgumentException("Invalid refund receipt");
+        }
+        String total = java.math.BigDecimal.valueOf(amount, 2).toPlainString();
+        return profileHeaderText(payload, paperSize) +
+            receiptHeading(payload, paperSize) + "\n" + divider(paperSize, "=") + "\n" +
+            center("stripe".equals(source) ? "STRIPE SANDBOX" : "manual".equals(source) ? "SHARE REFUND" : "RETAIL RETURN", paperSize) + "\n" +
+            profileLines("Order " + number, paperSize) +
+            formatRow("Recorded", date, paperSize) + "\n" +
+            formatRow("Original method", paymentLabel(payload.optString("paymentMethod")), paperSize) + "\n" +
+            formatRow("Refund " + currency, total, paperSize) + "\n" +
+            divider(paperSize, "-") + "\n" + center("Refund reference", paperSize) + "\n" +
+            profileLines(reference, paperSize) +
+            profileLines(ReceiptProfile.footer(payload, "Thank you"), paperSize);
+    }
+
     private static String buildPaymentReceiptText(JSONObject payload, String paperSize, String language) {
         JSONArray orders = getPayloadOrders(payload);
         String paymentMethod = optString(payload, "paymentMethod", "CASH");
         double total = sumOrderTotals(orders);
         double received = payload.has("receivedAmount") ? payload.optDouble("receivedAmount", total) : total;
-        double change = "CASH".equals(paymentMethod) ? Math.max(0, received - total) : 0;
+        double change = ("CASH".equals(paymentMethod) || "SPLIT".equals(paymentMethod)) ? Math.max(0, received - total) : 0;
         JSONObject firstOrder = orders.optJSONObject(0);
         String tableLabel = firstOrder == null ? "Walk-in" : getTableLabel(firstOrder);
         String orderLabel = orders.length() == 1 ? getOrderLabel(firstOrder) : tableLabel + " session";
@@ -338,7 +424,7 @@ public final class EscPosTicketBuilder {
         StringBuilder builder = new StringBuilder();
         builder
             .append(profileHeaderText(payload, paperSize))
-            .append(center("PAYMENT RECEIPT", paperSize)).append("\n")
+            .append(receiptHeading(payload, paperSize)).append("\n")
             .append(solidDivider).append("\n");
 
         appendReceiptInfoRows(builder, orders, paymentMethod, paperSize, true);
@@ -360,6 +446,7 @@ public final class EscPosTicketBuilder {
 
         builder
             .append(solidDivider).append("\n")
+            .append(splitRows(payload, paperSize))
             .append(formatRow("Total", formatAmount(total), paperSize)).append("\n")
             .append(formatRow("Received", formatAmount(received), paperSize)).append("\n")
             .append(formatRow("Change", formatAmount(change), paperSize)).append("\n")
@@ -480,6 +567,8 @@ public final class EscPosTicketBuilder {
                 builder.append(formatRow("  " + normalize(freeOptions, language), formatAmount(0), paperSize)).append("\n");
             }
             appendReceiptPaidExtras(builder, item, quantity, language, paperSize);
+            double discount = item.optDouble("discountAmount", 0);
+            if (discount > 0) builder.append(formatRow("  Discount", "-" + formatAmount(discount), paperSize)).append("\n");
             builder.append(dashedDivider).append("\n");
         }
     }
@@ -501,7 +590,7 @@ public final class EscPosTicketBuilder {
             builder.append(formatRow("Time", formatTime(""), paperSize)).append("\n");
             if (includeMethod) {
                 builder
-                    .append(formatRow("Method", "PROMPTPAY".equals(paymentMethod) ? "PromptPay" : "Cash", paperSize))
+                    .append(formatRow("Method", paymentLabel(paymentMethod), paperSize))
                     .append("\n");
             }
             return;
@@ -516,7 +605,7 @@ public final class EscPosTicketBuilder {
             .append(formatRow("Time", formatTime(""), paperSize)).append("\n");
         if (includeMethod) {
             builder
-                .append(formatRow("Method", "PROMPTPAY".equals(paymentMethod) ? "PromptPay" : "Cash", paperSize))
+                .append(formatRow("Method", paymentLabel(paymentMethod), paperSize))
                 .append("\n");
         }
     }

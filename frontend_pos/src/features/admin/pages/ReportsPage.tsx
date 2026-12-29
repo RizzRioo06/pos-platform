@@ -1,576 +1,216 @@
-import { Banknote, Calculator, Download, Package, Receipt, ShoppingCart, Smartphone, TrendingDown, TrendingUp, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+  Banknote,
+  Calculator,
+  Download,
+  Package,
+  Receipt,
+  ShoppingCart,
+  Smartphone,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { ReportInsightsPanel } from "../components/ReportInsightsPanel";
 import toast from "react-hot-toast";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   getDailySalesBreakdown,
   getDailyUsage,
+  getIngredientUsageSummary,
   getExpensesDetail,
   getHourlySales,
-  getReportSummary,
+  getReportInsights,
+  type ReportPeriod,
+  type ReportInsights,
+  type InsightRequest,
   getSalesTrend,
   getStaffConsumptionReport,
   getTopItems,
 } from "../../../api/reportApi";
-import { listInventoryBatchUsages } from "../../../api/inventoryApi";
 import { listMenuAdmin } from "../../../api/menuApi";
 import type {
   DailyUsageItem,
   HourlySalesPoint,
-  InventoryBatchUsage,
   MenuItem,
-  ReportSummary,
   SalesTrendPoint,
-  StaffConsumptionReportRow,
   TopItemReport,
 } from "../../../types/domain";
 import { EmptyState } from "../../../shared/ui/EmptyState";
 import { Tooltip } from "../../../shared/ui/Tooltip";
 import { Skeleton } from "../../../shared/ui/Skeleton";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "../../../shared/ui/chart";
-import { saveBlobAsFile } from "../../../utils/fileDownload";
-import { deployment } from "../../../config/runtime";
-import { stampDemoReport, type DemoReportDocument } from "../../../demo/report";
-import { formatCurrency } from "../../../utils/format";
+import {
+  type PdfDocLike,
+  loadPdfTools,
+  downloadReportPdf,
+  renderHtmlReportToPdf,
+} from "../lib/reportPdf";
+import {
+  type ExportLanguage,
+  REPORT_LABELS,
+  escapeHtml,
+  buildHtmlTable,
+  buildHtmlSection,
+  formatUsageQuantity,
+  buildStaffConsumptionTable,
+} from "../lib/reportTables";
+import { CURRENCY_CODE, formatCurrency, formatReportAmount as pdfFmt } from "../../../utils/format";
 import { getErrorMessage } from "../../../utils/errors";
 
-type ReportPeriod = "today" | "weekly" | "monthly" | "yearly" | "custom";
-type ExportLanguage = "EN" | "MM";
-
 const salesTrendConfig = {
-  revenue: { label: "Revenue", color: "#2563eb" },
+  revenue: { label: "Gross sales", color: "#2563eb" },
 };
 
 const hourlySalesConfig = {
   sales: { label: "Sales", color: "#16a34a" },
 };
 
-type PdfDocLike = DemoReportDocument & {
-  internal: { pageSize: { height: number } };
-  addPage: () => void;
-  setFontSize: (size: number) => void;
-  setFont: (family: string, style: string) => void;
-  text: (text: string, x: number, y: number) => void;
-  output: (type: "blob") => Blob;
-};
-
-type PdfFontDoc = PdfDocLike & {
-  addFileToVFS: (filename: string, data: string) => void;
-  addFont: (postScriptName: string, id: string, fontStyle: string) => void;
-};
-
-const loadPdfTools = async () => {
-  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
-    import("jspdf"),
-    import("jspdf-autotable"),
-  ]);
-  return { jsPDF, autoTable };
-};
-
-const loadRasterTools = async () => {
-  const [{ default: html2canvas }] = await Promise.all([import("html2canvas")]);
-  return { html2canvas };
-};
-
-const downloadReportPdf = async (doc: PdfDocLike, filename: string) => {
-  stampDemoReport(doc, deployment.demoMode);
-  const blob = doc.output("blob");
-  return saveBlobAsFile(blob, deployment.demoMode ? `DEMO_${filename}` : filename);
-};
-
-const toLocalDateInputValue = (value: Date) => {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
-const formatUsageQuantity = (quantity: number, unit: string) =>
-  `${quantity.toLocaleString("en-US", {
-    minimumFractionDigits: Number.isInteger(quantity) ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}${unit ? ` ${unit}` : ""}`;
-
-const escapeHtml = (value: unknown) =>
-  String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-
-type IngredientUsageSummaryRow = {
-  name: string;
-  quantity: number;
-  unit: string;
-  avgUnitCost: number;
-  totalCost: number;
-};
-
-const REPORT_LABELS: Record<
-  ExportLanguage,
-  Record<string, string>
-> = {
-  EN: {
-    report: "Report",
-    date: "Date",
-    period: "Period",
-    sale: "Sale",
-    saleSummary: "Sale Summary",
-    revenue: "Revenue",
-    expenses: "Expenses",
-    profit: "Profit",
-    totalOrders: "Total Orders",
-    avgOrderValue: "Avg Order Value",
-    cashSales: "Cash Sales",
-    promptPaySales: "PromptPay Sales",
-    topSellingItems: "Top Selling Items",
-    rank: "Rank",
-    item: "Item",
-    qtySold: "Qty Sold",
-    ingredientUsageSummary: "Ingredient Usage Summary",
-    ingredient: "Ingredient",
-    quantityUsed: "Quantity Used",
-    avgUnitCost: "Avg Unit Cost",
-    totalUsageCost: "Total Usage Cost",
-    summary: "Summary",
-    value: "Value",
-    totalIngredientsUsed: "Total ingredients used",
-    grandTotalUsageCost: "Grand total usage cost",
-    expenseBreakdown: "Expense Breakdown",
-    ingredientUsageCost: "Ingredient Usage Cost",
-    otherExpenses: "Other Expenses",
-    staffConsumption: "Staff Consumption",
-    unitPrice: "Unit Price",
-    totalPrice: "Total Price",
-    totalStaffCost: "Total Staff Cost",
-    name: "Name",
-    amount: "Amount",
-    grossProfit: "Gross Profit",
-    profitSummary: "Profit Summary",
-    totalIncome: "Total Income",
-    salary: "Salary",
-    rentalCost: "Rental Cost",
-    waterBill: "Water Bill",
-    electricBill: "Electric Bill",
-    totalOperationCost: "Total Operation Cost",
-    operationProfit: "Operation Profit (Net Profit)",
-    total: "Total",
-    to: "to",
-  },
-  MM: {
-    report: "Report",
-    date: "ရက်စွဲ",
-    period: "ကာလ",
-    sale: "ရောင်းအား",
-    saleSummary: "ရောင်းအား အကျဉ်းချုပ်",
-    revenue: "ဝင်ငွေ",
-    expenses: "ကုန်ကျစရိတ်",
-    profit: "အမြတ်",
-    totalOrders: "အော်ဒါ အရေအတွက်",
-    avgOrderValue: "ပျမ်းမျှ အော်ဒါတန်ဖိုး",
-    cashSales: "ငွေသား ရောင်းအား",
-    promptPaySales: "PromptPay ရောင်းအား",
-    topSellingItems: "အရောင်းကောင်းဆုံး မီနူးများ",
-    rank: "အဆင့်",
-    item: "ပစ္စည်း",
-    qtySold: "ရောင်းရ ပမာဏ",
-    ingredientUsageSummary: "ပါဝင်ပစ္စည်း အသုံးပြုမှု အကျဉ်းချုပ်",
-    ingredient: "ပါဝင်ပစ္စည်း",
-    quantityUsed: "အသုံးပြုထားသော ပမာဏ",
-    avgUnitCost: "ပျမ်းမျှ တစ်ယူနစ် ကုန်ကျစရိတ်",
-    totalUsageCost: "စုစုပေါင်း အသုံးပြုမှု ကုန်ကျစရိတ်",
-    summary: "အနှစ်ချုပ်",
-    value: "တန်ဖိုး",
-    totalIngredientsUsed: "အသုံးပြုထားသော ပါဝင်ပစ္စည်း အရေအတွက်",
-    grandTotalUsageCost: "စုစုပေါင်း အသုံးပြုမှု ကုန်ကျစရိတ်",
-    expenseBreakdown: "ကုန်ကျစရိတ် အမျိုးအစားခွဲ",
-    ingredientUsageCost: "ပါဝင်ပစ္စည်း အသုံးပြုမှု ကုန်ကျစရိတ်",
-    otherExpenses: "အခြား ကုန်ကျစရိတ်များ",
-    staffConsumption: "Staff Consumption",
-    unitPrice: "Unit Price",
-    totalPrice: "Total Price",
-    totalStaffCost: "Total Staff Cost",
-    name: "အမည်",
-    amount: "ပမာဏ",
-    grossProfit: "ကြမ်းအမြတ်",
-    profitSummary: "အမြတ် အကျဉ်းချုပ်",
-    totalIncome: "စုစုပေါင်း ဝင်ငွေ",
-    salary: "လစာ",
-    rentalCost: "အငှားခ",
-    waterBill: "ရေဖိုး",
-    electricBill: "မီးဖိုး",
-    totalOperationCost: "စုစုပေါင်း လုပ်ငန်းလည်ပတ် ကုန်ကျစရိတ်",
-    operationProfit: "လုပ်ငန်းအမြတ် (နောက်ဆုံးအမြတ်)",
-    total: "စုစုပေါင်း",
-    to: "မှ",
-  },
-};
-
-const renderHtmlReportToPdf = async (
-  doc: PdfDocLike & {
-    addImage: (
-      imageData: string,
-      format: string,
-      x: number,
-      y: number,
-      width: number,
-      height: number,
-      alias?: string,
-      compression?: string,
-    ) => void;
-    internal: {
-      pageSize: {
-        getWidth?: () => number;
-        getHeight?: () => number;
-        width?: number;
-        height?: number;
-      };
-    };
-  },
-  html: string,
-) => {
-  const { html2canvas } = await loadRasterTools();
-  const host = document.createElement("div");
-  host.style.position = "fixed";
-  host.style.left = "-10000px";
-  host.style.top = "0";
-  host.style.width = "900px";
-  host.style.background = "#ffffff";
-  host.style.color = "#111827";
-  host.style.fontFamily =
-    '"CodexNotoSansMyanmar", "Noto Sans Myanmar", "Myanmar Text", "Myanmar MN", "Myanmar Sangam MN", sans-serif';
-  host.innerHTML = `
-    <style>
-      @font-face {
-        font-family: "CodexNotoSansMyanmar";
-        src: url("/fonts/NotoSansMyanmar-Regular.ttf") format("truetype");
-        font-weight: 400;
-        font-style: normal;
-      }
-      .pdf-report-root, .pdf-report-root * {
-        font-family: "CodexNotoSansMyanmar", "Noto Sans Myanmar", "Myanmar Text", "Myanmar MN", "Myanmar Sangam MN", sans-serif;
-      }
-    </style>
-    <div class="pdf-report-root">${html}</div>
-  `;
-  document.body.appendChild(host);
-
-  await document.fonts?.load('400 16px "CodexNotoSansMyanmar"');
-  await document.fonts?.ready;
-  const canvas = await html2canvas(host, {
-    backgroundColor: "#ffffff",
-    scale: 2,
-    useCORS: true,
-  });
-  document.body.removeChild(host);
-
-  const pageWidth = doc.internal.pageSize.getWidth
-    ? doc.internal.pageSize.getWidth()
-    : doc.internal.pageSize.width ?? 210;
-  const pageHeight = doc.internal.pageSize.getHeight
-    ? doc.internal.pageSize.getHeight()
-    : doc.internal.pageSize.height ?? 297;
-  const margin = 12;
-  const contentWidth = pageWidth - margin * 2;
-  const pixelsPerMm = canvas.width / contentWidth;
-  let sourceY = 0;
-  let remainingHeight = canvas.height;
-  let currentY = margin;
-  let firstPage = true;
-
-  while (remainingHeight > 0) {
-    if (!firstPage) {
-      doc.addPage();
-      currentY = margin;
-    }
-    firstPage = false;
-
-    const availableMm = pageHeight - margin - currentY;
-    const sliceHeightPx = Math.min(
-      remainingHeight,
-      Math.max(1, Math.floor(availableMm * pixelsPerMm)),
-    );
-
-    const sliceCanvas = document.createElement("canvas");
-    sliceCanvas.width = canvas.width;
-    sliceCanvas.height = sliceHeightPx;
-    const sliceContext = sliceCanvas.getContext("2d");
-    if (!sliceContext) {
-      throw new Error("Unable to render Myanmar PDF.");
-    }
-    sliceContext.drawImage(
-      canvas,
-      0,
-      sourceY,
-      canvas.width,
-      sliceHeightPx,
-      0,
-      0,
-      canvas.width,
-      sliceHeightPx,
-    );
-
-    const renderHeightMm = sliceHeightPx / pixelsPerMm;
-    doc.addImage(
-      sliceCanvas.toDataURL("image/png"),
-      "PNG",
-      margin,
-      currentY,
-      contentWidth,
-      renderHeightMm,
-      undefined,
-      "FAST",
-    );
-
-    sourceY += sliceHeightPx;
-    remainingHeight -= sliceHeightPx;
-  }
-};
-
-const buildHtmlTable = (headers: string[], rows: string[][]) => `
-  <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
-    <thead>
-      <tr>
-        ${headers
-          .map(
-            (header) => `<th style="border: 1px solid #d1d5db; background: #eaf2fb; padding: 8px; text-align: left; font-weight: 700;">${escapeHtml(header)}</th>`,
-          )
-          .join("")}
-      </tr>
-    </thead>
-    <tbody>
-      ${rows
-        .map(
-          (row) => `<tr>${row
-            .map(
-              (cell) =>
-                `<td style="border: 1px solid #d1d5db; padding: 8px; text-align: left;">${escapeHtml(cell)}</td>`,
-            )
-            .join("")}</tr>`,
-        )
-        .join("")}
-    </tbody>
-  </table>
-`;
-
-const buildHtmlSection = (title: string, tableHtml: string) => `
-  <section style="margin-top: 18px;">
-    <h3 style="margin: 0 0 8px; font-size: 18px; font-weight: 700;">${escapeHtml(title)}</h3>
-    ${tableHtml}
-  </section>
-`;
-
-const buildIngredientUsageSummary = (
-  usages: InventoryBatchUsage[],
-  start: string,
-  end: string,
-): IngredientUsageSummaryRow[] => {
-  const rangeStart = new Date(start);
-  rangeStart.setHours(0, 0, 0, 0);
-  const rangeEnd = new Date(end);
-  rangeEnd.setHours(23, 59, 59, 999);
-
-  const grouped = new Map<
-    string,
-    { name: string; quantity: number; unit: string; totalCost: number }
-  >();
-
-  for (const usage of usages) {
-    const createdAt = new Date(usage.created_at);
-    if (Number.isNaN(createdAt.getTime()) || createdAt < rangeStart || createdAt > rangeEnd) {
-      continue;
-    }
-
-    const name = usage.inventoryBatch?.ingredient?.name ?? "-";
-    const unit =
-      (usage.inventoryBatch?.ingredient as { unit?: string } | undefined)?.unit ?? "";
-    const key = `${name}::${unit}`;
-    const current = grouped.get(key) ?? { name, quantity: 0, unit, totalCost: 0 };
-    current.quantity += Number(usage.quantity) || 0;
-    current.totalCost += Number(usage.total_cost) || 0;
-    grouped.set(key, current);
-  }
-
-  return Array.from(grouped.values())
-    .map((row) => ({
-      name: row.name,
-      quantity: row.quantity,
-      unit: row.unit,
-      avgUnitCost: row.quantity > 0 ? row.totalCost / row.quantity : 0,
-      totalCost: row.totalCost,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-};
-
-const getStaffConsumptionTotal = (rows: StaffConsumptionReportRow[]) =>
-  rows.reduce((sum, row) => sum + row.totalPrice, 0);
-
-const buildStaffConsumptionTable = (
-  rows: StaffConsumptionReportRow[],
-  labels: Record<string, string>,
-  isDaily: boolean,
-  pdfFmt: (value: number) => string,
-) => {
-  const total = getStaffConsumptionTotal(rows);
-
-  if (isDaily) {
-    return {
-      headers: [labels.item, labels.quantityUsed, labels.unitPrice, labels.totalPrice],
-      rows: [
-        ...rows.map((row) => [
-          row.menuItem,
-          String(row.quantity),
-          pdfFmt(row.unitPrice),
-          pdfFmt(row.totalPrice),
-        ]),
-        [labels.totalStaffCost, "", "", pdfFmt(total)],
-      ],
-    };
-  }
-
-  return {
-    headers: [labels.date, labels.item, labels.quantityUsed, labels.totalPrice],
-    rows: [
-      ...rows.map((row) => [
-        row.date,
-        row.menuItem,
-        String(row.quantity),
-        pdfFmt(row.totalPrice),
-      ]),
-      ["", labels.totalStaffCost, "", pdfFmt(total)],
-    ],
-  };
-};
-
 export function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>("today");
-  const [startDate, setStartDate] = useState(() => toLocalDateInputValue(new Date()));
-  const [endDate, setEndDate] = useState(() => toLocalDateInputValue(new Date()));
-  const [hourlyDate, setHourlyDate] = useState(() => toLocalDateInputValue(new Date()));
+  const [request, setRequest] = useState<InsightRequest>({ period: "today" });
+  const [snapshot, setSnapshot] = useState<{
+    request: InsightRequest;
+    data: ReportInsights | null;
+  }>();
+  const [draftStart, setDraftStart] = useState("");
+  const [draftEnd, setDraftEnd] = useState("");
+  const [hourlyDate, setHourlyDate] = useState("");
   const [trendItemId, setTrendItemId] = useState("all");
-  const [summary, setSummary] = useState<ReportSummary | null>(null);
+  const [detailsState, setDetailsState] = useState<"loading" | "ready" | "error">("loading");
   const [topItems, setTopItems] = useState<TopItemReport[]>([]);
   const [salesTrend, setSalesTrend] = useState<SalesTrendPoint[]>([]);
   const [hourlySales, setHourlySales] = useState<HourlySalesPoint[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [trendState, setTrendState] = useState<"loading" | "ready" | "error">("loading");
+  const [hourlyState, setHourlyState] = useState<"loading" | "ready" | "error">("loading");
   const [dailyUsage, setDailyUsage] = useState<DailyUsageItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [exportLanguage, setExportLanguage] = useState<ExportLanguage>("EN");
+  const loading = snapshot?.request !== request;
+  const report = loading ? null : snapshot?.data;
+  const summary = report?.summary;
+  const startDate = report?.start ?? "";
+  const endDate = report?.end ?? "";
+  const pendingRange =
+    period === "custom" &&
+    (request.period !== "custom" || request.start !== draftStart || request.end !== draftEnd);
 
-  const getDateRange = useCallback((selectedPeriod: ReportPeriod) => {
-    const today = new Date();
-    const end = toLocalDateInputValue(today);
-
-    if (selectedPeriod === "today") return { start: end, end };
-
-    if (selectedPeriod === "weekly") {
-      const start = new Date(today);
-      start.setDate(start.getDate() - 6);
-      return { start: toLocalDateInputValue(start), end };
-    }
-
-    if (selectedPeriod === "monthly") {
-      const start = new Date(today.getFullYear(), today.getMonth(), 1);
-      return { start: toLocalDateInputValue(start), end };
-    }
-
-    if (selectedPeriod === "yearly") {
-      const start = new Date(today.getFullYear(), 0, 1);
-      return { start: toLocalDateInputValue(start), end };
-    }
-
-    return { start: startDate, end: endDate };
-  }, [endDate, startDate]);
-
-  const loadMenuItems = useCallback(async () => {
-    try {
-      const data = await listMenuAdmin();
-      setMenuItems(Array.isArray(data) ? data : []);
-    } catch {
-      setMenuItems([]);
-    }
+  useEffect(() => {
+    let active = true;
+    void listMenuAdmin()
+      .then((data) => {
+        if (active) setMenuItems(data ?? []);
+      })
+      .catch(() => {
+        if (active) setMenuItems([]);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const loadReports = useCallback(async (selectedPeriod: ReportPeriod) => {
-    setLoading(true);
-    const range = getDateRange(selectedPeriod);
-    const hourlyTarget = selectedPeriod === "custom" ? hourlyDate : range.end;
+  useEffect(() => {
+    const controller = new AbortController();
+    void getReportInsights(request, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setSnapshot({ request, data });
+        setHourlyDate(data.end);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setSnapshot({ request, data: null });
+        toast.error(getErrorMessage(error, "Unable to load report data"));
+      });
+    return () => controller.abort();
+  }, [request]);
 
-    if (selectedPeriod !== "custom") {
-      setStartDate(range.start);
-      setEndDate(range.end);
-      setHourlyDate(range.end);
-    }
+  useEffect(() => {
+    if (!report) return;
+    let active = true;
+    void Promise.all([getTopItems(report.start, report.end), getDailyUsage(report.today)])
+      .then(([items, usage]) => {
+        if (!active) return;
+        setDetailsState("ready");
+        setTopItems(items ?? []);
+        setDailyUsage(usage ?? []);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setDetailsState("error");
+        setTopItems([]);
+        setDailyUsage([]);
+        toast.error(getErrorMessage(error, "Unable to load item details"));
+      });
+    return () => {
+      active = false;
+    };
+  }, [report]);
 
-    const itemParam = trendItemId === "all" ? undefined : trendItemId;
+  useEffect(() => {
+    if (!report) return;
+    let active = true;
+    void getSalesTrend({
+      start: report.start,
+      end: report.end,
+      itemId: trendItemId === "all" ? undefined : trendItemId,
+    })
+      .then((rows) => {
+        if (active) {
+          setSalesTrend(rows ?? []);
+          setTrendState("ready");
+        }
+      })
+      .catch((error) => {
+        if (!active) return;
+        setTrendState("error");
+        setSalesTrend([]);
+        toast.error(getErrorMessage(error, "Unable to load sales trend"));
+      });
+    return () => {
+      active = false;
+    };
+  }, [report, trendItemId]);
 
-    const today = toLocalDateInputValue(new Date());
+  useEffect(() => {
+    if (!report || !hourlyDate) return;
+    let active = true;
+    void getHourlySales(hourlyDate)
+      .then((rows) => {
+        if (active) {
+          setHourlySales(rows ?? []);
+          setHourlyState("ready");
+        }
+      })
+      .catch((error) => {
+        if (!active) return;
+        setHourlyState("error");
+        setHourlySales([]);
+        toast.error(getErrorMessage(error, "Unable to load hourly sales"));
+      });
+    return () => {
+      active = false;
+    };
+  }, [report, hourlyDate]);
 
-    try {
-      const [summaryData, items, trend, hourly, usage] = await Promise.all([
-        getReportSummary(range.start, range.end),
-        getTopItems(range.start, range.end),
-        getSalesTrend({ start: range.start, end: range.end, itemId: itemParam }),
-        getHourlySales(hourlyTarget),
-        getDailyUsage(today),
-      ]);
-      setSummary(summaryData ?? null);
-      setTopItems(items ?? []);
-      setSalesTrend(trend ?? []);
-      setHourlySales(hourly ?? []);
-      setDailyUsage(usage ?? []);
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to load report data"));
-      setSummary(null);
-      setTopItems([]);
-      setSalesTrend([]);
-      setHourlySales([]);
-      setDailyUsage([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [getDateRange, hourlyDate, trendItemId]);
-
-  const loadHourlyOnly = async (dateValue: string) => {
-    try {
-      const hourly = await getHourlySales(dateValue);
-      setHourlySales(hourly ?? []);
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to load hourly sales"));
-      setHourlySales([]);
-    }
+  const applyReport = (next: InsightRequest) => {
+    setDetailsState("loading");
+    setTrendState("loading");
+    setHourlyState("loading");
+    setTopItems([]);
+    setDailyUsage([]);
+    setSalesTrend([]);
+    setHourlySales([]);
+    setRequest(next);
   };
 
-  const loadTrendOnly = useCallback(async () => {
-    const range = getDateRange(period);
-    const itemParam = trendItemId === "all" ? undefined : trendItemId;
-    try {
-      const trend = await getSalesTrend({
-        start: range.start,
-        end: range.end,
-        itemId: itemParam,
-      });
-      setSalesTrend(trend ?? []);
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to load sales trend"));
-      setSalesTrend([]);
-    }
-  }, [getDateRange, period, trendItemId]);
-
-  useEffect(() => {
-    loadMenuItems();
-  }, [loadMenuItems]);
-
-  useEffect(() => {
-    loadReports(period);
-  }, [loadReports, period]);
-
-  useEffect(() => {
-    if (!loading) {
-      loadTrendOnly();
-    }
-  }, [loadTrendOnly, loading]);
+  const selectPeriod = (next: ReportPeriod) => {
+    setPeriod(next);
+    if (next === "custom") {
+      setDraftStart(startDate);
+      setDraftEnd(endDate);
+    } else applyReport({ period: next });
+  };
 
   const [exporting, setExporting] = useState(false);
   const [showCostDialog, setShowCostDialog] = useState(false);
@@ -583,9 +223,6 @@ export function ReportsPage() {
   const [extraCosts, setExtraCosts] = useState<{ label: string; amount: string }[]>([]);
 
   const parseAmt = (v: string) => Math.max(0, Number(v) || 0);
-
-  const pdfFmt = (n: number) =>
-    `THB ${n.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const pdfSection = (
     doc: PdfDocLike,
@@ -624,15 +261,23 @@ export function ReportsPage() {
     try {
       const { jsPDF, autoTable } = await loadPdfTools();
       const labels = REPORT_LABELS[exportLanguage];
+      const retail = summary?.retail;
+      const retailRows = retail
+        ? [
+            [labels.retailSales, pdfFmt(retail.sales)],
+            [labels.retailCost, pdfFmt(retail.knownCost)],
+            ...(retail.estimatedGrossProfit === null
+              ? [[labels.unpriced, String(retail.unknownUnits)]]
+              : [[labels.retailGross, pdfFmt(retail.estimatedGrossProfit)]]),
+          ]
+        : [];
       const emphasize = (text: string) =>
-        exportLanguage === "EN"
-          ? ({ content: text, styles: { fontStyle: "bold" as const } })
-          : text;
+        exportLanguage === "EN" ? { content: text, styles: { fontStyle: "bold" as const } } : text;
       const isDaily = period === "today";
-      const [expDetail, dailyBreakdown, batchUsages, staffConsumption] = await Promise.all([
+      const [expDetail, dailyBreakdown, ingredientUsageRows, staffConsumption] = await Promise.all([
         getExpensesDetail(startDate, endDate),
         isDaily ? Promise.resolve([]) : getDailySalesBreakdown(startDate, endDate),
-        listInventoryBatchUsages(),
+        getIngredientUsageSummary(startDate, endDate),
         getStaffConsumptionReport(startDate, endDate),
       ]);
       const staffConsumptionRows = staffConsumption ?? [];
@@ -643,18 +288,18 @@ export function ReportsPage() {
         pdfFmt,
       );
 
-      const ingredientUsageRows = buildIngredientUsageSummary(
-        batchUsages ?? [],
-        startDate,
-        endDate,
-      );
       const ingredientUsageCount = ingredientUsageRows.length;
       const ingredientUsageGrandTotal = ingredientUsageRows.reduce(
         (sum, row) => sum + row.totalCost,
         0,
       );
 
-      const doc = new jsPDF() as PdfFontDoc;
+      const doc = new jsPDF();
+      const nextTableY = () => {
+        const table = (doc as typeof doc & { lastAutoTable?: { finalY: number } }).lastAutoTable;
+        if (!table) throw new Error("Report table was not rendered");
+        return table.finalY + 8;
+      };
       const invTotal =
         ingredientUsageGrandTotal > 0
           ? ingredientUsageGrandTotal
@@ -662,7 +307,7 @@ export function ReportsPage() {
       const otherTotal = expDetail.other.reduce((s, e) => s + e.amount, 0);
 
       if (exportLanguage === "MM") {
-        const grossProfit = summary!.revenue - invTotal;
+        const grossProfit = summary!.net_sales - invTotal;
         const opRows: [string, string][] = [
           [labels.salary, pdfFmt(parseAmt(costs.salary))],
           [labels.rentalCost, pdfFmt(parseAmt(costs.rental))],
@@ -699,6 +344,9 @@ export function ReportsPage() {
               [labels.summary, labels.value],
               [
                 [labels.revenue, pdfFmt(summary!.revenue)],
+                [labels.refunds, pdfFmt(summary!.refunds)],
+                [labels.netSales, pdfFmt(summary!.net_sales)],
+                ...retailRows,
                 [labels.expenses, pdfFmt(summary!.expenses)],
                 [labels.profit, pdfFmt(summary!.profit)],
                 [labels.totalOrders, String(summary!.total_orders)],
@@ -819,7 +467,7 @@ export function ReportsPage() {
               buildHtmlTable(
                 [labels.item, labels.amount],
                 [
-                  [labels.totalIncome, pdfFmt(summary!.revenue)],
+                  [labels.netSales, pdfFmt(summary!.net_sales)],
                   [labels.ingredientUsageCost, pdfFmt(invTotal)],
                   [labels.grossProfit, pdfFmt(grossProfit)],
                   ...opRows,
@@ -832,14 +480,14 @@ export function ReportsPage() {
         }
 
         await renderHtmlReportToPdf(
-          doc as any,
+          doc,
           `<main style="padding: 18px 20px; background: #ffffff;">${htmlSections.join("")}</main>`,
         );
 
         const filename = isDaily
           ? `report_daily_${startDate}.pdf`
           : `report_${startDate}_to_${endDate}.pdf`;
-        const result = await downloadReportPdf(doc as any, filename);
+        const result = await downloadReportPdf(doc, filename);
         toast.success(result === "saved" ? "PDF saved to Downloads" : "PDF downloaded");
         return;
       }
@@ -864,7 +512,9 @@ export function ReportsPage() {
           [labels.rentalCost, pdfFmt(parseAmt(costs.rental))],
           [labels.waterBill, pdfFmt(parseAmt(costs.water))],
           [labels.electricBill, pdfFmt(parseAmt(costs.electric))],
-          ...extraCosts.filter((e) => e.label.trim() && parseAmt(e.amount) > 0).map((e) => [e.label.trim(), pdfFmt(parseAmt(e.amount))] as [string, string]),
+          ...extraCosts
+            .filter((e) => e.label.trim() && parseAmt(e.amount) > 0)
+            .map((e) => [e.label.trim(), pdfFmt(parseAmt(e.amount))] as [string, string]),
         ];
         const totalOpCost = opRows.reduce((sum, [, amt]) => {
           const num = parseFloat((amt || "").replace(/[^0-9.-]/g, ""));
@@ -880,18 +530,42 @@ export function ReportsPage() {
           </div>
         `);
 
-        htmlSections.push(buildHtmlSection(labels.sale, buildHtmlTable([labels.summary, labels.value], [
-          [labels.revenue, pdfFmt(summary!.revenue)],
-          [labels.expenses, pdfFmt(summary!.expenses)],
-          [labels.profit, pdfFmt(summary!.profit)],
-          [labels.totalOrders, String(summary!.total_orders)],
-          [labels.avgOrderValue, pdfFmt(summary!.avg_order_value)],
-          [labels.cashSales, pdfFmt(summary!.cash_sales)],
-          [labels.promptPaySales, pdfFmt(summary!.bank_sales)],
-        ])));
+        htmlSections.push(
+          buildHtmlSection(
+            labels.sale,
+            buildHtmlTable(
+              [labels.summary, labels.value],
+              [
+                [labels.revenue, pdfFmt(summary!.revenue)],
+                [labels.refunds, pdfFmt(summary!.refunds)],
+                [labels.netSales, pdfFmt(summary!.net_sales)],
+                ...retailRows,
+                [labels.expenses, pdfFmt(summary!.expenses)],
+                [labels.profit, pdfFmt(summary!.profit)],
+                [labels.totalOrders, String(summary!.total_orders)],
+                [labels.avgOrderValue, pdfFmt(summary!.avg_order_value)],
+                [labels.cashSales, pdfFmt(summary!.cash_sales)],
+                [labels.promptPaySales, pdfFmt(summary!.bank_sales)],
+              ],
+            ),
+          ),
+        );
 
         if (topItems.length > 0) {
-          htmlSections.push(buildHtmlSection(labels.topSellingItems, buildHtmlTable([labels.rank, labels.item, labels.qtySold, labels.revenue], topItems.map((item) => [String(item.rank), item.product, String(item.units_sold), pdfFmt(item.revenue)]))));
+          htmlSections.push(
+            buildHtmlSection(
+              labels.topSellingItems,
+              buildHtmlTable(
+                [labels.rank, labels.item, labels.qtySold, labels.revenue],
+                topItems.map((item) => [
+                  String(item.rank),
+                  item.product,
+                  String(item.units_sold),
+                  pdfFmt(item.revenue),
+                ]),
+              ),
+            ),
+          );
         }
 
         if (!isDaily) {
@@ -899,52 +573,113 @@ export function ReportsPage() {
           const grandCash = dailyBreakdown.reduce((s, d) => s + d.cash, 0);
           const grandBank = dailyBreakdown.reduce((s, d) => s + d.bank, 0);
           const grandTotal = grandCash + grandBank;
-          htmlSections.push(buildHtmlSection(labels.saleSummary, buildHtmlTable([labels.date, labels.cashSales, labels.promptPaySales, labels.totalIncome], [
-            ...activeDays.map((d) => [d.date, pdfFmt(d.cash), pdfFmt(d.bank), pdfFmt(d.total)]),
-            [labels.total, pdfFmt(grandCash), pdfFmt(grandBank), pdfFmt(grandTotal)],
-          ])));
+          htmlSections.push(
+            buildHtmlSection(
+              labels.saleSummary,
+              buildHtmlTable(
+                [labels.date, labels.cashSales, labels.promptPaySales, labels.totalIncome],
+                [
+                  ...activeDays.map((d) => [
+                    d.date,
+                    pdfFmt(d.cash),
+                    pdfFmt(d.bank),
+                    pdfFmt(d.total),
+                  ]),
+                  [labels.total, pdfFmt(grandCash), pdfFmt(grandBank), pdfFmt(grandTotal)],
+                ],
+              ),
+            ),
+          );
         }
 
         if (ingredientUsageRows.length > 0) {
-          htmlSections.push(buildHtmlSection(labels.ingredientUsageSummary, buildHtmlTable([labels.ingredient, labels.quantityUsed, labels.avgUnitCost, labels.totalUsageCost], [
-            ...ingredientUsageRows.map((row) => [row.name, formatUsageQuantity(row.quantity, row.unit), pdfFmt(row.avgUnitCost), pdfFmt(row.totalCost)]),
-            [labels.totalIngredientsUsed, String(ingredientUsageCount), "", ""],
-            [labels.grandTotalUsageCost, "", "", pdfFmt(ingredientUsageGrandTotal)],
-          ])));
+          htmlSections.push(
+            buildHtmlSection(
+              labels.ingredientUsageSummary,
+              buildHtmlTable(
+                [labels.ingredient, labels.quantityUsed, labels.avgUnitCost, labels.totalUsageCost],
+                [
+                  ...ingredientUsageRows.map((row) => [
+                    row.name,
+                    formatUsageQuantity(row.quantity, row.unit),
+                    pdfFmt(row.avgUnitCost),
+                    pdfFmt(row.totalCost),
+                  ]),
+                  [labels.totalIngredientsUsed, String(ingredientUsageCount), "", ""],
+                  [labels.grandTotalUsageCost, "", "", pdfFmt(ingredientUsageGrandTotal)],
+                ],
+              ),
+            ),
+          );
         }
 
         if (staffConsumptionRows.length > 0) {
-          htmlSections.push(buildHtmlSection(
-            labels.staffConsumption,
-            buildHtmlTable(staffConsumptionTable.headers, staffConsumptionTable.rows),
-          ));
+          htmlSections.push(
+            buildHtmlSection(
+              labels.staffConsumption,
+              buildHtmlTable(staffConsumptionTable.headers, staffConsumptionTable.rows),
+            ),
+          );
         }
 
-        htmlSections.push(buildHtmlSection(labels.expenseBreakdown, buildHtmlTable([labels.item, labels.amount], [
-          [labels.ingredientUsageCost, pdfFmt(invTotal)],
-          [labels.otherExpenses, pdfFmt(otherTotal)],
-          [labels.total, pdfFmt(invTotal + otherTotal)],
-        ])));
+        htmlSections.push(
+          buildHtmlSection(
+            labels.expenseBreakdown,
+            buildHtmlTable(
+              [labels.item, labels.amount],
+              [
+                [labels.ingredientUsageCost, pdfFmt(invTotal)],
+                [labels.otherExpenses, pdfFmt(otherTotal)],
+                [labels.total, pdfFmt(invTotal + otherTotal)],
+              ],
+            ),
+          ),
+        );
 
-        htmlSections.push(buildHtmlSection(labels.otherExpenses, buildHtmlTable(isDaily ? [labels.name, labels.amount] : [labels.date, labels.name, labels.amount], [
-          ...(isDaily ? expDetail.other.map((e) => [e.name, pdfFmt(e.amount)]) : expDetail.other.map((e) => [e.date, e.name, pdfFmt(e.amount)])),
-          ...(isDaily ? [[labels.total, pdfFmt(otherTotal)]] : [["", labels.total, pdfFmt(otherTotal)]]),
-        ])));
+        htmlSections.push(
+          buildHtmlSection(
+            labels.otherExpenses,
+            buildHtmlTable(
+              isDaily ? [labels.name, labels.amount] : [labels.date, labels.name, labels.amount],
+              [
+                ...(isDaily
+                  ? expDetail.other.map((e) => [e.name, pdfFmt(e.amount)])
+                  : expDetail.other.map((e) => [e.date, e.name, pdfFmt(e.amount)])),
+                ...(isDaily
+                  ? [[labels.total, pdfFmt(otherTotal)]]
+                  : [["", labels.total, pdfFmt(otherTotal)]]),
+              ],
+            ),
+          ),
+        );
 
         if (!isDaily) {
-          htmlSections.push(buildHtmlSection(labels.profitSummary, buildHtmlTable([labels.item, labels.amount], [
-            [labels.totalIncome, pdfFmt(summary!.revenue)],
-            [labels.ingredientUsageCost, pdfFmt(invTotal)],
-            [labels.grossProfit, pdfFmt(summary!.revenue - invTotal)],
-            ...opRows,
-            [labels.totalOperationCost, pdfFmt(totalOpCost)],
-            [labels.operationProfit, pdfFmt(summary!.revenue - invTotal - totalOpCost)],
-          ])));
+          htmlSections.push(
+            buildHtmlSection(
+              labels.profitSummary,
+              buildHtmlTable(
+                [labels.item, labels.amount],
+                [
+                  [labels.netSales, pdfFmt(summary!.net_sales)],
+                  [labels.ingredientUsageCost, pdfFmt(invTotal)],
+                  [labels.grossProfit, pdfFmt(summary!.net_sales - invTotal)],
+                  ...opRows,
+                  [labels.totalOperationCost, pdfFmt(totalOpCost)],
+                  [labels.operationProfit, pdfFmt(summary!.net_sales - invTotal - totalOpCost)],
+                ],
+              ),
+            ),
+          );
         }
 
-        await renderHtmlReportToPdf(doc as any, `<main style="padding: 18px 20px; background: #ffffff;">${htmlSections.join("")}</main>`);
-        const filename = isDaily ? `report_daily_${startDate}.pdf` : `report_${startDate}_to_${endDate}.pdf`;
-        const result = await downloadReportPdf(doc as any, filename);
+        await renderHtmlReportToPdf(
+          doc,
+          `<main style="padding: 18px 20px; background: #ffffff;">${htmlSections.join("")}</main>`,
+        );
+        const filename = isDaily
+          ? `report_daily_${startDate}.pdf`
+          : `report_${startDate}_to_${endDate}.pdf`;
+        const result = await downloadReportPdf(doc, filename);
         toast.success(result === "saved" ? "PDF saved to Downloads" : "PDF downloaded");
         setExporting(false);
         return;
@@ -986,6 +721,9 @@ export function ReportsPage() {
           head: [[labels.summary, labels.value]],
           body: [
             [labels.revenue, pdfFmt(summary!.revenue)],
+            [labels.refunds, pdfFmt(summary!.refunds)],
+            [labels.netSales, pdfFmt(summary!.net_sales)],
+            ...retailRows,
             [labels.expenses, pdfFmt(summary!.expenses)],
             [labels.profit, pdfFmt(summary!.profit)],
             [labels.totalOrders, String(summary!.total_orders)],
@@ -994,7 +732,7 @@ export function ReportsPage() {
             [labels.promptPaySales, pdfFmt(summary!.bank_sales)],
           ],
         });
-        y = (doc as any).lastAutoTable.finalY + 8;
+        y = nextTableY();
 
         // Top Selling Items
         if (topItems.length > 0) {
@@ -1010,7 +748,7 @@ export function ReportsPage() {
               pdfFmt(item.revenue),
             ]),
           });
-          y = (doc as any).lastAutoTable.finalY + 8;
+          y = nextTableY();
         }
 
         if (ingredientUsageRows.length > 0) {
@@ -1018,7 +756,9 @@ export function ReportsPage() {
           autoTable(doc, {
             ...tableOpts,
             startY: y,
-            head: [[labels.ingredient, labels.quantityUsed, labels.avgUnitCost, labels.totalUsageCost]],
+            head: [
+              [labels.ingredient, labels.quantityUsed, labels.avgUnitCost, labels.totalUsageCost],
+            ],
             body: ingredientUsageRows.map((row) => [
               row.name,
               formatUsageQuantity(row.quantity, row.unit),
@@ -1026,7 +766,7 @@ export function ReportsPage() {
               pdfFmt(row.totalCost),
             ]),
           });
-          y = (doc as any).lastAutoTable.finalY + 8;
+          y = nextTableY();
           autoTable(doc, {
             ...tableOpts,
             startY: y,
@@ -1036,7 +776,7 @@ export function ReportsPage() {
               [labels.grandTotalUsageCost, pdfFmt(ingredientUsageGrandTotal)],
             ],
           });
-          y = (doc as any).lastAutoTable.finalY + 8;
+          y = nextTableY();
         }
 
         if (staffConsumptionRows.length > 0) {
@@ -1047,7 +787,7 @@ export function ReportsPage() {
             head: [staffConsumptionTable.headers],
             body: staffConsumptionTable.rows,
           });
-          y = (doc as any).lastAutoTable.finalY + 8;
+          y = nextTableY();
         }
 
         // Expense Breakdown
@@ -1062,7 +802,7 @@ export function ReportsPage() {
             [labels.total, pdfFmt(invTotal + otherTotal)],
           ],
         });
-        y = (doc as any).lastAutoTable.finalY + 8;
+        y = nextTableY();
 
         // Other Expenses
         y = pdfSection(doc, labels.otherExpenses, y, pdfFont, exportLanguage);
@@ -1075,8 +815,7 @@ export function ReportsPage() {
             [labels.total, pdfFmt(otherTotal)],
           ],
         });
-        y = (doc as any).lastAutoTable.finalY + 8;
-
+        y = nextTableY();
       } else {
         // ── MULTI-DAY FORMAT ─────────────────────────────────────────────
 
@@ -1096,14 +835,16 @@ export function ReportsPage() {
             [labels.total, pdfFmt(grandCash), pdfFmt(grandBank), pdfFmt(grandTotal)],
           ],
         });
-        y = (doc as any).lastAutoTable.finalY + 8;
+        y = nextTableY();
 
         if (ingredientUsageRows.length > 0) {
           y = pdfSection(doc, labels.ingredientUsageSummary, y, pdfFont, exportLanguage);
           autoTable(doc, {
             ...tableOpts,
             startY: y,
-            head: [[labels.ingredient, labels.quantityUsed, labels.avgUnitCost, labels.totalUsageCost]],
+            head: [
+              [labels.ingredient, labels.quantityUsed, labels.avgUnitCost, labels.totalUsageCost],
+            ],
             body: ingredientUsageRows.map((row) => [
               row.name,
               formatUsageQuantity(row.quantity, row.unit),
@@ -1111,7 +852,7 @@ export function ReportsPage() {
               pdfFmt(row.totalCost),
             ]),
           });
-          y = (doc as any).lastAutoTable.finalY + 8;
+          y = nextTableY();
           autoTable(doc, {
             ...tableOpts,
             startY: y,
@@ -1121,7 +862,7 @@ export function ReportsPage() {
               [labels.grandTotalUsageCost, pdfFmt(ingredientUsageGrandTotal)],
             ],
           });
-          y = (doc as any).lastAutoTable.finalY + 8;
+          y = nextTableY();
         }
 
         if (staffConsumptionRows.length > 0) {
@@ -1132,7 +873,7 @@ export function ReportsPage() {
             head: [staffConsumptionTable.headers],
             body: staffConsumptionTable.rows,
           });
-          y = (doc as any).lastAutoTable.finalY + 8;
+          y = nextTableY();
         }
 
         // Other Expenses
@@ -1146,10 +887,10 @@ export function ReportsPage() {
             ["", labels.total, pdfFmt(otherTotal)],
           ],
         });
-        y = (doc as any).lastAutoTable.finalY + 8;
+        y = nextTableY();
 
         // ── Profit Summary ───────────────────────────────────────────────
-        const grossProfit = summary!.revenue - invTotal;
+        const grossProfit = summary!.net_sales - invTotal;
 
         const opRows: [string, string][] = [
           [labels.salary, pdfFmt(parseAmt(costs.salary))],
@@ -1174,7 +915,7 @@ export function ReportsPage() {
           startY: y,
           head: [[labels.item, labels.amount]],
           body: [
-            [labels.totalIncome, pdfFmt(summary!.revenue)],
+            [labels.netSales, pdfFmt(summary!.net_sales)],
             [labels.ingredientUsageCost, pdfFmt(invTotal)],
             [emphasize(labels.grossProfit), emphasize(pdfFmt(grossProfit))],
             ["", ""],
@@ -1188,7 +929,7 @@ export function ReportsPage() {
       const filename = isDaily
         ? `report_daily_${startDate}.pdf`
         : `report_${startDate}_to_${endDate}.pdf`;
-      const result = await downloadReportPdf(doc as any, filename);
+      const result = await downloadReportPdf(doc, filename);
       toast.success(result === "saved" ? "PDF saved to Downloads" : "PDF downloaded");
     } catch {
       toast.error("Failed to generate PDF");
@@ -1210,7 +951,8 @@ export function ReportsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={period}
-            onChange={(e) => setPeriod(e.target.value as ReportPeriod)}
+            aria-label="Report period"
+            onChange={(e) => selectPeriod(e.target.value as ReportPeriod)}
             className="rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-muted/30"
           >
             <option value="today">Today</option>
@@ -1224,19 +966,22 @@ export function ReportsPage() {
             <>
               <input
                 type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                aria-label="Report start date"
+                value={draftStart}
+                onChange={(e) => setDraftStart(e.target.value)}
                 className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
               />
               <span className="text-sm text-muted-foreground">to</span>
               <input
                 type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                aria-label="Report end date"
+                value={draftEnd}
+                onChange={(e) => setDraftEnd(e.target.value)}
                 className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
               />
               <button
-                onClick={() => loadReports("custom")}
+                disabled={!draftStart || !draftEnd || draftStart > draftEnd}
+                onClick={() => applyReport({ period: "custom", start: draftStart, end: draftEnd })}
                 className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
               >
                 Apply
@@ -1244,6 +989,15 @@ export function ReportsPage() {
             </>
           )}
 
+          {period !== "custom" && (
+            <button
+              className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
+              disabled={loading}
+              onClick={() => applyReport({ period })}
+            >
+              Refresh
+            </button>
+          )}
           <select
             value={exportLanguage}
             onChange={(e) => setExportLanguage(e.target.value as ExportLanguage)}
@@ -1255,7 +1009,7 @@ export function ReportsPage() {
 
           <button
             onClick={handleExport}
-            disabled={!summary || exporting}
+            disabled={!summary || exporting || pendingRange || detailsState !== "ready"}
             className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
@@ -1264,6 +1018,14 @@ export function ReportsPage() {
         </div>
       </div>
 
+      {pendingRange && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {draftStart && draftEnd && draftStart > draftEnd
+            ? "Start date must come before or match the end date."
+            : "Apply the custom range to update the report."}
+          {report && " Showing " + startDate + " – " + endDate + "."}
+        </p>
+      )}
       {/* Summary cards */}
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -1273,21 +1035,62 @@ export function ReportsPage() {
         </div>
       ) : !summary ? (
         <EmptyState
-          title="No data for this period"
-          description="There are no completed orders in the selected date range."
+          role="alert"
+          title="The report could not be loaded"
+          description="Check your connection and try again."
+          action={
+            <button className="text-primary underline" onClick={() => applyReport({ ...request })}>
+              Try again
+            </button>
+          }
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Revenue</p>
+              <p className="text-sm text-muted-foreground">Gross sales</p>
               <Tooltip text="Total income collected from all paid orders in the selected period.">
                 <TrendingUp className="h-4 w-4 text-blue-500" />
               </Tooltip>
             </div>
             <p className="mt-2 text-2xl font-semibold">{formatCurrency(summary.revenue)}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Total paid orders</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Refunds {formatCurrency(summary.refunds)} · Net sales{" "}
+              {formatCurrency(summary.net_sales)}
+            </p>
           </div>
+
+          {summary.retail && (
+            <section className="col-span-full order-last space-y-3 rounded-xl border border-border bg-card p-5 shadow-sm">
+              <h3 className="font-semibold">Retail cost estimate</h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <p>
+                  Retail net sales{" "}
+                  <strong className="block">{formatCurrency(summary.retail.sales)}</strong>
+                </p>
+                <p>
+                  {summary.retail.unknownUnits ? "Known cost of goods sold" : "Cost of goods sold"}{" "}
+                  <strong className="block">{formatCurrency(summary.retail.knownCost)}</strong>
+                </p>
+                <p>
+                  Estimated gross profit{" "}
+                  <strong className="block">
+                    {summary.retail.estimatedGrossProfit === null
+                      ? "Unavailable"
+                      : formatCurrency(summary.retail.estimatedGrossProfit)}
+                  </strong>
+                </p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Tracked merchandise only. Uses the latest delivery cost at sale. The overall profit
+                calculation stays separate.
+                {summary.retail.unknownUnits > 0 &&
+                  " Missing unit costs on " +
+                    summary.retail.unknownUnits +
+                    " units across sales and adjustments."}
+              </p>
+            </section>
+          )}
 
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
@@ -1302,20 +1105,23 @@ export function ReportsPage() {
 
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Profit</p>
-              {summary.profit < 0
-                ? <Tooltip text="Net loss for the period. Revenue is lower than total expenses.">
-                    <TrendingDown className="h-4 w-4 text-destructive" />
-                  </Tooltip>
-                : <Tooltip text="Net profit for the period. Calculated as revenue minus total expenses.">
-                    <TrendingUp className="h-4 w-4 text-green-500" />
-                  </Tooltip>
-              }
+              <p className="text-sm text-muted-foreground">Net sales less expenses</p>
+              {summary.profit < 0 ? (
+                <Tooltip text="Net loss for the period. Net sales are lower than total expenses.">
+                  <TrendingDown className="h-4 w-4 text-destructive" />
+                </Tooltip>
+              ) : (
+                <Tooltip text="Net sales minus recorded expenses. The retail cost estimate is separate.">
+                  <TrendingUp className="h-4 w-4 text-green-500" />
+                </Tooltip>
+              )}
             </div>
-            <p className={`mt-2 text-2xl font-semibold ${summary.profit < 0 ? "text-destructive" : "text-success"}`}>
+            <p
+              className={`mt-2 text-2xl font-semibold ${summary.profit < 0 ? "text-destructive" : "text-success"}`}
+            >
               {formatCurrency(summary.profit)}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">Revenue minus expenses</p>
+            <p className="mt-1 text-xs text-muted-foreground">Recorded expenses only</p>
           </div>
 
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
@@ -1348,18 +1154,22 @@ export function ReportsPage() {
               </Tooltip>
             </div>
             <p className="mt-2 text-2xl font-semibold">{formatCurrency(summary.cash_sales)}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{summary.cash_percentage}% of revenue</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {summary.cash_percentage}% of revenue
+            </p>
           </div>
 
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">PromptPay Sales</p>
-              <Tooltip text="Revenue collected via PromptPay (bank transfer / QR payment) in the selected period.">
+              <p className="text-sm text-muted-foreground">PromptPay & card sales</p>
+              <Tooltip text="Revenue collected via PromptPay or card in the selected period.">
                 <Smartphone className="h-4 w-4 text-indigo-500" />
               </Tooltip>
             </div>
             <p className="mt-2 text-2xl font-semibold">{formatCurrency(summary.bank_sales)}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{summary.bank_percentage}% of revenue</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {summary.bank_percentage}% of revenue
+            </p>
           </div>
 
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm sm:col-span-2 md:col-span-3 lg:col-span-2">
@@ -1369,7 +1179,11 @@ export function ReportsPage() {
                 <Package className="h-4 w-4 text-amber-500" />
               </Tooltip>
             </div>
-            {dailyUsage.length === 0 ? (
+            {detailsState === "loading" ? (
+              <Skeleton className="mt-3 h-6" />
+            ) : detailsState === "error" ? (
+              <p role="alert">Item details unavailable.</p>
+            ) : dailyUsage.length === 0 ? (
               <p className="mt-3 text-xs text-muted-foreground">No usage recorded today.</p>
             ) : (
               <div className="mt-3 divide-y divide-border">
@@ -1387,6 +1201,7 @@ export function ReportsPage() {
         </div>
       )}
 
+      {report && <ReportInsightsPanel report={report} exportDisabled={pendingRange} />}
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Sales Trend */}
@@ -1394,8 +1209,14 @@ export function ReportsPage() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h4>Sales Trend</h4>
             <select
+              disabled={!report}
+              aria-label="Sales trend item"
               value={trendItemId}
-              onChange={(e) => setTrendItemId(e.target.value)}
+              onChange={(e) => {
+                setSalesTrend([]);
+                setTrendState("loading");
+                setTrendItemId(e.target.value);
+              }}
               className="rounded-lg border border-border bg-card px-3 py-2 text-xs"
             >
               <option value="all">All Items</option>
@@ -1406,7 +1227,13 @@ export function ReportsPage() {
               ))}
             </select>
           </div>
-          {salesTrend.length === 0 ? (
+          {loading || (report && trendState === "loading") ? (
+            <Skeleton className="h-64" />
+          ) : !report || trendState === "error" ? (
+            <p className="text-sm text-muted-foreground">
+              Sales trend unavailable. Refresh the report to retry.
+            </p>
+          ) : salesTrend.length === 0 ? (
             <EmptyState
               title="No trend data"
               description="Sales trend will appear after orders are completed."
@@ -1422,11 +1249,13 @@ export function ReportsPage() {
                 </defs>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis dataKey="date" tickMargin={8} tick={{ fontSize: 11 }} />
-                <YAxis tickFormatter={(v) => formatCurrency(Number(v))} width={72} tick={{ fontSize: 11 }} />
+                <YAxis
+                  tickFormatter={(v) => formatCurrency(Number(v))}
+                  width={72}
+                  tick={{ fontSize: 11 }}
+                />
                 <ChartTooltip
-                  content={
-                    <ChartTooltipContent formatter={(v) => formatCurrency(Number(v))} />
-                  }
+                  content={<ChartTooltipContent formatter={(v) => formatCurrency(Number(v))} />}
                 />
                 <Area
                   type="monotone"
@@ -1447,16 +1276,25 @@ export function ReportsPage() {
             <div className="flex items-center gap-2">
               <input
                 type="date"
+                disabled={!report}
+                aria-label="Hourly sales date"
                 value={hourlyDate}
                 onChange={(e) => {
+                  setHourlySales([]);
+                  setHourlyState(e.target.value ? "loading" : "ready");
                   setHourlyDate(e.target.value);
-                  loadHourlyOnly(e.target.value);
                 }}
                 className="rounded-lg border border-border bg-card px-3 py-2 text-xs"
               />
             </div>
           </div>
-          {hourlySales.length === 0 ? (
+          {loading || (report && hourlyState === "loading") ? (
+            <Skeleton className="h-64" />
+          ) : !report || hourlyState === "error" ? (
+            <p className="text-sm text-muted-foreground">
+              Hourly sales unavailable. Refresh the report to retry.
+            </p>
+          ) : hourlySales.length === 0 ? (
             <EmptyState
               title="No hourly data"
               description="Hourly sales will appear after orders are completed."
@@ -1466,11 +1304,13 @@ export function ReportsPage() {
               <BarChart data={hourlySales} margin={{ left: 8, right: 16 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis dataKey="hour" tickMargin={8} tick={{ fontSize: 10 }} />
-                <YAxis tickFormatter={(v) => formatCurrency(Number(v))} width={72} tick={{ fontSize: 11 }} />
+                <YAxis
+                  tickFormatter={(v) => formatCurrency(Number(v))}
+                  width={72}
+                  tick={{ fontSize: 11 }}
+                />
                 <ChartTooltip
-                  content={
-                    <ChartTooltipContent formatter={(v) => formatCurrency(Number(v))} />
-                  }
+                  content={<ChartTooltipContent formatter={(v) => formatCurrency(Number(v))} />}
                 />
                 <Bar dataKey="sales" fill="var(--color-sales)" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -1488,7 +1328,22 @@ export function ReportsPage() {
           </p>
         </div>
 
-        {topItems.length === 0 ? (
+        {!report && !loading ? (
+          <p className="p-5 text-sm text-muted-foreground">Top items unavailable.</p>
+        ) : report && detailsState === "error" ? (
+          <EmptyState
+            title="Item data unavailable"
+            role="alert"
+            description="Reload the report before exporting a PDF."
+            action={
+              <button className="underline" onClick={() => applyReport({ ...request })}>
+                Try again
+              </button>
+            }
+          />
+        ) : loading || (report && detailsState === "loading") ? (
+          <Skeleton className="m-5 h-16" />
+        ) : topItems.length === 0 ? (
           <div className="p-5">
             <EmptyState
               title="No sales data"
@@ -1535,16 +1390,18 @@ export function ReportsPage() {
             </div>
 
             <div className="max-h-[60vh] space-y-3 overflow-y-auto px-6 py-4">
-              {([
-                { key: "salary" as const,   label: "Salary" },
-                { key: "rental" as const,   label: "Rental Cost" },
-                { key: "water" as const,    label: "Water Bill" },
+              {[
+                { key: "salary" as const, label: "Salary" },
+                { key: "rental" as const, label: "Rental Cost" },
+                { key: "water" as const, label: "Water Bill" },
                 { key: "electric" as const, label: "Electric Bill" },
-              ]).map(({ key, label }) => (
+              ].map(({ key, label }) => (
                 <div key={key} className="flex items-center gap-3">
                   <label className="w-36 shrink-0 text-sm text-muted-foreground">{label}</label>
                   <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">THB</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                      {CURRENCY_CODE}
+                    </span>
                     <input
                       type="number"
                       min="0"
@@ -1565,13 +1422,15 @@ export function ReportsPage() {
                     value={row.label}
                     onChange={(e) =>
                       setExtraCosts((prev) =>
-                        prev.map((r, idx) => idx === i ? { ...r, label: e.target.value } : r)
+                        prev.map((r, idx) => (idx === i ? { ...r, label: e.target.value } : r)),
                       )
                     }
                     className="w-36 shrink-0 rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                   <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">THB</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                      {CURRENCY_CODE}
+                    </span>
                     <input
                       type="number"
                       min="0"
@@ -1579,7 +1438,7 @@ export function ReportsPage() {
                       value={row.amount}
                       onChange={(e) =>
                         setExtraCosts((prev) =>
-                          prev.map((r, idx) => idx === i ? { ...r, amount: e.target.value } : r)
+                          prev.map((r, idx) => (idx === i ? { ...r, amount: e.target.value } : r)),
                         )
                       }
                       className="w-full rounded-lg border border-border bg-background py-2 pl-10 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"

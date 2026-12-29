@@ -32,6 +32,7 @@ export async function handleGetPayment(req: Request, res: Response, next: NextFu
     });
 
     const payment = await getPaymentByOrderNumber(orderId);
+    res.set("Cache-Control", "no-store");
 
     res.json({
       success: true,
@@ -67,7 +68,7 @@ export async function handleConfirmPayment(req: Request, res: Response, next: Ne
     });
 
     const validated = confirmPaymentSchema.parse(req.body);
-    const payment = await confirmPayment(orderId, validated);
+    const payment = await confirmPayment(orderId, validated, req.user?.id);
 
     res.json({
       success: true,
@@ -86,7 +87,7 @@ export async function handleConfirmOrderGroupPayment(
 ) {
   try {
     const validated = confirmOrderGroupPaymentSchema.parse(req.body);
-    const payment = await confirmOrderGroupPayment(validated);
+    const payment = await confirmOrderGroupPayment(validated, req.user?.id);
 
     res.json({
       success: true,

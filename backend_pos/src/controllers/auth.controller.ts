@@ -73,7 +73,7 @@ export const createWaiter = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const waiter = await authService.createWaiter(req.body);
+    const waiter = await authService.createWaiter(req.user!.id, req.body);
     successResponse(res, "Waiter account created", waiter, 201);
   } catch (error) {
     next(error as Error);

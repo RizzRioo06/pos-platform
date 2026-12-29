@@ -2,7 +2,8 @@ import { NextFunction, Request, Response } from "express";
 import { verifyToken } from "../utils/jwt";
 import { ApiError } from "../utils/errors";
 
-export const requireAuth = (req: Request, _res: Response, next: NextFunction): void => {
+export const requireAuth = (req: Request, res: Response, next: NextFunction): void => {
+  res.setHeader("Cache-Control", "private, no-store");
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
     next(new ApiError(401, "Authentication required"));

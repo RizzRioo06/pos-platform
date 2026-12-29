@@ -59,6 +59,7 @@ export function publicRuntimeInfo() {
   if (!env.DEMO_MODE) return { demoMode: false };
   return {
     demoMode: true,
+    ...(env.stripe ? { stripeSandbox: true } : {}),
     deploymentId: env.DEPLOYMENT_ID,
     generation: getDemoGeneration(),
     notice:

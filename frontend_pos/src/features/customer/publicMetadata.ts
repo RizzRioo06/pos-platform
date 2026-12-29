@@ -1,9 +1,10 @@
 import { useEffect } from "react";
+import { PRODUCT_IDENTITY } from "../../config/product";
 import { deployment } from "../../config/runtime";
 
 export const PUBLIC_SITE_ORIGIN = deployment.publicUrl;
 export const PUBLIC_SITE_DESCRIPTION =
-  "Explore our food and drinks, browse the menu, and find shop contact details.";
+  "Browse the catalog and find shop contact details.";
 
 export const websiteStructuredData = (name: string) => ({
   "@context": "https://schema.org",
@@ -74,7 +75,7 @@ export function usePublicMetadata({
       "og:type": "website",
       "og:site_name": siteName,
       "og:locale": "en_US",
-      "og:image": imageUrl || `${PUBLIC_SITE_ORIGIN}/product-placeholder.svg`,
+      "og:image": imageUrl || `${PUBLIC_SITE_ORIGIN}${PRODUCT_IDENTITY.logoUrl}`,
     }))
       setHeadValue("meta", "property", property, "content", content);
     setHeadValue("meta", "name", "twitter:card", "content", "summary");

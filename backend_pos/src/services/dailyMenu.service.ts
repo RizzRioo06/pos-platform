@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+import { getOrderingSettings } from "./orderingDefaults.service";
 import { prisma } from "../config/prisma";
 import { emitMenuUpdated } from "../socket";
 import { ApiError } from "../utils/errors";
@@ -35,6 +37,7 @@ export const createDailyMenuItem = async (data: {
       nameMy: data.nameMy ?? data.nameEn,
       nameTh: data.nameTh ?? data.nameEn,
       price: data.mainPrice,
+      boxFee: (await getOrderingSettings()).defaultBoxFee,
       categoryId: data.categoryId,
       isDailyItem: true,
       isActive: true,
@@ -72,17 +75,17 @@ export const createDailyMenuItem = async (data: {
  * When a MenuItem marked as isDailyItem becomes unavailable,
  * its linked ModifierOption is automatically hidden (isActive = false)
  */
-export const syncDailyMenuAvailability = async (menuItemId: string, isAvailable: boolean) => {
-  // Find the linked ModifierOption using findMany
-  const modifierOptions = await prisma.modifierOption.findMany({
-    where: { linkedMenuItemId: menuItemId },
-    take: 1,
-  });
-
-  // If linked option exists, sync its isActive status
-  if (modifierOptions.length > 0) {
-    await prisma.modifierOption.update({
-      where: { id: modifierOptions[0]!.id },
+export const syncDailyMenuAvailability = async (
+  tx: Prisma.TransactionClient,
+  item: { id: string; isDailyItem: boolean },
+  isAvailable: boolean,
+) => {
+  if (item.isDailyItem) {
+    await tx.modifierOption.updateMany({
+      where: {
+        linkedMenuItemId: item.id,
+        ...(isAvailable ? { linkedMenuItem: { isActive: true } } : {}),
+      },
       data: { isActive: isAvailable },
     });
   }
@@ -92,23 +95,28 @@ export const syncDailyMenuAvailability = async (menuItemId: string, isAvailable:
  * When deleting a MenuItem marked as isDailyItem,
  * also delete its linked ModifierOption
  */
-export const deleteDailyMenuItem = async (menuItemId: string) => {
-  // Find and delete linked ModifierOption first
-  const modifierOptions = await prisma.modifierOption.findMany({
-    where: { linkedMenuItemId: menuItemId },
-    take: 1,
+export const deleteDailyMenuItem = async (tx: Prisma.TransactionClient, menuItemId: string) => {
+  // Some relations cascade on deletion. Preserve operational history even
+  // when the database itself would allow deleting it.
+  const used = await tx.menuItem.findFirst({
+    where: {
+      id: menuItemId,
+      OR: [
+        { orderItems: { some: {} } },
+        { linkedModifierOption: { orderItems: { some: {} } } },
+        { stockMovements: { some: {} } },
+        { dishAdjustments: { some: {} } },
+        { productReceipts: { some: {} } },
+        { purchaseLines: { some: {} } },
+      ],
+    },
+    select: { id: true },
   });
-
-  if (modifierOptions.length > 0) {
-    await prisma.modifierOption.delete({
-      where: { id: modifierOptions[0]!.id },
-    });
-  }
-
-  // Delete the MenuItem
-  const deleted = await prisma.menuItem.delete({
-    where: { id: menuItemId },
-  });
-  await invalidateRestaurantMenuCaches();
-  return deleted;
+  if (used)
+    throw new ApiError(
+      409,
+      "This item has sales or stock history. Select it and choose Archive under Bulk actions.",
+    );
+  await tx.modifierOption.deleteMany({ where: { linkedMenuItemId: menuItemId } });
+  return tx.menuItem.delete({ where: { id: menuItemId } });
 };

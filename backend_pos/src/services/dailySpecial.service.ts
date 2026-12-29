@@ -1,28 +1,12 @@
-import { DayOfWeek } from "@prisma/client";
+import { lockShopOrders } from "./orderLock";
+import { scheduledCatalogItem } from "./catalogAvailability";
+import type { DayOfWeek, Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { emitMenuUpdated } from "../socket";
 import { ApiError } from "../utils/errors";
 import { invalidateRestaurantMenuCaches } from "./customerMenuCache.service";
 
-// Helper function to convert JavaScript getDay() to DayOfWeek enum
-const getDayOfWeekEnum = (jsDay: number): DayOfWeek => {
-  const dayMap: Record<number, DayOfWeek> = {
-    0: "SUNDAY",
-    1: "MONDAY",
-    2: "TUESDAY",
-    3: "WEDNESDAY",
-    4: "THURSDAY",
-    5: "FRIDAY",
-    6: "SATURDAY",
-  };
-
-  const day = dayMap[jsDay];
-  if (!day) {
-    throw new ApiError(400, "Invalid day of week");
-  }
-
-  return day;
-};
+import { shopWeekday } from "../utils/shopCalendar";
 
 // Helper function to validate day of week
 const validateDayOfWeek = (dayOfWeek: DayOfWeek): void => {
@@ -40,23 +24,16 @@ const validateDayOfWeek = (dayOfWeek: DayOfWeek): void => {
   }
 };
 
-const DAILY_SPECIAL_CATEGORY_NAMES = new Set([
-  "daily special",
-  "daily specials",
-  "special menu",
-  "specials",
-]);
-
-const isDailySpecialCategory = (name?: string | null) =>
-  DAILY_SPECIAL_CATEGORY_NAMES.has((name ?? "").trim().toLowerCase());
-
 const invalidateCustomerMenuCache = async () => {
   await invalidateRestaurantMenuCaches();
 };
 
 // Helper function to validate menu item
-const validateMenuItem = async (menuItemId: string): Promise<void> => {
-  const menuItem = await prisma.menuItem.findUnique({
+const validateMenuItem = async (
+  tx: Prisma.TransactionClient,
+  menuItemId: string,
+): Promise<void> => {
+  const menuItem = await tx.menuItem.findUnique({
     where: { id: menuItemId },
     include: {
       category: true,
@@ -67,7 +44,7 @@ const validateMenuItem = async (menuItemId: string): Promise<void> => {
     throw new ApiError(404, "Menu item not found");
   }
 
-  if (!menuItem.isActive) {
+  if (!menuItem.isActive || !menuItem.category.isActive) {
     throw new ApiError(400, "Menu item is not active");
   }
 
@@ -75,13 +52,14 @@ const validateMenuItem = async (menuItemId: string): Promise<void> => {
     throw new ApiError(400, "Menu item is not available");
   }
 
-  if (!isDailySpecialCategory(menuItem.category?.nameEn)) {
+  if (!menuItem.category.scheduledOnly) {
     throw new ApiError(400, "Menu item must be from a daily special category");
   }
 };
 
 export const listDailySpecials = async () => {
   return prisma.dailySpecial.findMany({
+    where: { menuItem: scheduledCatalogItem },
     include: {
       menuItem: {
         include: {
@@ -94,12 +72,10 @@ export const listDailySpecials = async () => {
 };
 
 export const getTodaySpecials = async () => {
-  const today = new Date();
-  const jsDay = today.getDay();
-  const dayOfWeek = getDayOfWeekEnum(jsDay);
+  const dayOfWeek = shopWeekday();
 
   return prisma.dailySpecial.findMany({
-    where: { dayOfWeek },
+    where: { dayOfWeek, menuItem: scheduledCatalogItem },
     include: {
       menuItem: {
         include: {
@@ -117,7 +93,7 @@ export const getItemsByDay = async (dayOfWeek: DayOfWeek) => {
   validateDayOfWeek(dayOfWeek);
 
   return prisma.dailySpecial.findMany({
-    where: { dayOfWeek },
+    where: { dayOfWeek, menuItem: scheduledCatalogItem },
     include: {
       menuItem: {
         include: {
@@ -133,22 +109,25 @@ export const getItemsByDay = async (dayOfWeek: DayOfWeek) => {
 
 export const addItemToDay = async (dayOfWeek: DayOfWeek, menuItemId: string) => {
   validateDayOfWeek(dayOfWeek);
-  await validateMenuItem(menuItemId);
+  const created = await prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
+    await validateMenuItem(tx, menuItemId);
 
-  const existing = await prisma.dailySpecial.findFirst({
-    where: {
-      dayOfWeek,
-      menuItemId,
-    },
-  });
+    const existing = await tx.dailySpecial.findFirst({
+      where: {
+        dayOfWeek,
+        menuItemId,
+      },
+    });
 
-  if (existing) {
-    throw new ApiError(400, "This menu item is already assigned to this daily special day");
-  }
+    if (existing) {
+      throw new ApiError(400, "This menu item is already assigned to this daily special day");
+    }
 
-  const created = await prisma.dailySpecial.create({
-    data: { dayOfWeek, menuItemId },
-    include: { menuItem: { include: { category: true } } },
+    return tx.dailySpecial.create({
+      data: { dayOfWeek, menuItemId },
+      include: { menuItem: { include: { category: true } } },
+    });
   });
   await invalidateCustomerMenuCache();
   try {
@@ -161,19 +140,21 @@ export const addItemToDay = async (dayOfWeek: DayOfWeek, menuItemId: string) => 
 
 export const removeItemFromDay = async (dayOfWeek: DayOfWeek, menuItemId: string) => {
   validateDayOfWeek(dayOfWeek);
+  const deleted = await prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
+    const existing = await tx.dailySpecial.findFirst({
+      where: {
+        dayOfWeek,
+        menuItemId,
+      },
+    });
 
-  const existing = await prisma.dailySpecial.findFirst({
-    where: {
-      dayOfWeek,
-      menuItemId,
-    },
+    if (!existing) {
+      throw new ApiError(404, "Daily special not found for this item and day");
+    }
+
+    return tx.dailySpecial.delete({ where: { id: existing.id } });
   });
-
-  if (!existing) {
-    throw new ApiError(404, "Daily special not found for this item and day");
-  }
-
-  const deleted = await prisma.dailySpecial.delete({ where: { id: existing.id } });
   await invalidateCustomerMenuCache();
   try {
     emitMenuUpdated();

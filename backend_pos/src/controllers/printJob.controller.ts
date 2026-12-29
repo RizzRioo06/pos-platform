@@ -110,6 +110,7 @@ export const handleListPrintJobs = async (
   try {
     const query = listPrintJobsQuerySchema.parse(req.query);
     const jobs = await listAvailablePrintJobs(query);
+    res.set("Cache-Control", "no-store");
     successResponse(res, "Print jobs fetched", jobs);
   } catch (error) {
     next(error as Error);
@@ -151,7 +152,7 @@ export const handleCreatePrintJob = async (
 ): Promise<void> => {
   try {
     const payload = createPrintJobSchema.parse(req.body);
-    const job = await createQueuedPrintJob(payload);
+    const job = await createQueuedPrintJob({ ...payload, actorId: req.user!.id });
     successResponse(res, "Print job queued", job, 201);
   } catch (error) {
     next(error as Error);

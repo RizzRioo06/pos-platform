@@ -1,3 +1,7 @@
+import { createStockConflict, throwStockConflicts, type StockConflict } from "./orderStock";
+import type { CreateOrderInput, OrderItemInput } from "../validators/order.validator";
+import type { MenuItem } from "@prisma/client";
+import { loadOrderOptions, type ValidatedOptions } from "./orderOptions";
 /**
  * Order Validation Service
  *
@@ -6,6 +10,8 @@
  * Returns normalized validated data with all necessary database records.
  */
 
+import { getOrderingSettings } from "./orderingDefaults.service";
+import type { OrderingSettings } from "../validators/settings.validator";
 import { prisma } from "../config/prisma";
 import { env } from "../config/env";
 import { ApiError } from "../utils/errors";
@@ -15,35 +21,13 @@ import { isAutoScheduleOpen, isTableOpen } from "../utils/tableAvailability";
 // Type Definitions
 // ============================================================================
 
-export type OrderType = "DINE_IN" | "TAKEAWAY" | "DELIVERY";
+export type { OrderItemInput };
+export type OrderType = CreateOrderInput["orderType"];
+export type CreateOrderValidationInput = CreateOrderInput;
 
-export interface OrderItemInput {
-  menuItemId: string;
-  quantity: number;
-  addOnIds?: string[];
-  modifierOptionIds?: string[];
-  customerNote?: string;
-}
-
-export interface CreateOrderValidationInput {
-  orderType: OrderType;
-  customerName?: string | null;
-  orderNote?: string | null;
-  tableId?: string | null;
-  tableNumber?: string | null;
-  customerPhone?: string | null;
-  deliveryAddress?: string | null;
-  deliverySessionId?: string | null;
-  deliverySessionCode?: string | null;
-  deliveryFee?: number | null;
-  items: OrderItemInput[];
-}
-
-export interface ValidatedOrderItem {
+export interface ValidatedOrderItem extends ValidatedOptions {
   input: OrderItemInput;
-  menuItem: any;
-  addOns: any[];
-  modifierOptions: any[];
+  menuItem: MenuItem;
 }
 
 export interface ValidatedCreateOrder {
@@ -58,16 +42,6 @@ export interface ValidatedCreateOrder {
   deliverySessionCode?: string | null;
   deliveryFee: number;
   items: ValidatedOrderItem[];
-}
-
-type StockConflictAction = "REDUCE_QUANTITY" | "REMOVE_ITEM";
-
-interface StockConflict {
-  menuItemId: string;
-  name: string;
-  requestedQuantity: number;
-  availableQuantity: number;
-  action: StockConflictAction;
 }
 
 // ============================================================================
@@ -110,39 +84,9 @@ function normalizeNumber(value: unknown): number {
   return num;
 }
 
-function createStockConflict(
-  menuItem: {
-    id: string;
-    nameEn: string;
-    isAvailable?: boolean;
-    stock: number | null;
-  },
-  requestedQuantity: number,
-): StockConflict | null {
-  const availableQuantity =
-    menuItem.isAvailable === false ? 0 : Math.max(0, menuItem.stock ?? 0);
-
-  if (availableQuantity >= requestedQuantity) {
-    return null;
-  }
-
-  return {
-    menuItemId: menuItem.id,
-    name: menuItem.nameEn,
-    requestedQuantity,
-    availableQuantity,
-    action: availableQuantity > 0 ? "REDUCE_QUANTITY" : "REMOVE_ITEM",
-  };
-}
-
-function throwStockConflicts(stockConflicts: StockConflict[]): never {
-  throw new ApiError(409, "Some cart items need to be updated before checkout.", [], {
-    code: "STOCK_CONFLICT",
-    details: { stockConflicts },
-  });
-}
-
-async function validateTable(tableId?: string | null): Promise<any | null> {
+async function validateTable(settings: OrderingSettings, tableId?: string | null) {
+  if (settings.tableOrdering === false)
+    throw new ApiError(409, "Table ordering is currently off. Start a counter order instead.");
   const normalizedTableId = normalizeString(tableId);
   if (!normalizedTableId) {
     return null;
@@ -156,7 +100,7 @@ async function validateTable(tableId?: string | null): Promise<any | null> {
     throw new ApiError(400, "Table not found");
   }
 
-  if (!isTableOpen(table)) {
+  if (table.deliveryLink || !isTableOpen(table, settings)) {
     throw new ApiError(400, "This table is currently closed");
   }
 
@@ -175,11 +119,15 @@ async function validateTable(tableId?: string | null): Promise<any | null> {
  * - isActive must be true
  * - isAvailable must be true
  */
-export async function validateMenuItem(menuItemId: string): Promise<any> {
+export async function validateMenuItem(menuItemId: string) {
   const menuItem = await prisma.menuItem.findUnique({
     where: { id: menuItemId },
   });
 
+  return checkMenuItem(menuItem);
+}
+
+function checkMenuItem(menuItem: MenuItem | null | undefined) {
   if (!menuItem) {
     throw new ApiError(400, "Menu item not found");
   }
@@ -193,173 +141,6 @@ export async function validateMenuItem(menuItemId: string): Promise<any> {
   }
 
   return menuItem;
-}
-
-/**
- * Validates that all selected add-ons are valid for the menu item.
- *
- * Rules:
- * - Menu item must allow add-ons (allowAddOns = true)
- * - Every add-on must exist
- * - Every add-on must be active
- * - Every add-on must be assigned to the menu item
- */
-export async function validateAddOns(menuItemId: string, addOnIds: string[] = []): Promise<any[]> {
-  // Empty add-ons case
-  if (!addOnIds || addOnIds.length === 0) {
-    return [];
-  }
-
-  // Load the menu item to check allowAddOns
-  const menuItem = await prisma.menuItem.findUnique({
-    where: { id: menuItemId },
-  });
-
-  if (!menuItem) {
-    throw new ApiError(400, "Menu item not found");
-  }
-
-  if (!menuItem.allowAddOns) {
-    throw new ApiError(400, "This menu item does not allow add-ons");
-  }
-
-  // Query all selected add-ons
-  const addOns = await prisma.addOn.findMany({
-    where: {
-      id: { in: addOnIds },
-    },
-  });
-
-  // Check all add-ons exist
-  if (addOns.length !== addOnIds.length) {
-    throw new ApiError(400, "Add-on not found");
-  }
-
-  // Check all add-ons are active
-  const inactiveAddOns = addOns.filter((ao: any) => !ao.isActive);
-  if (inactiveAddOns.length > 0) {
-    throw new ApiError(400, "Add-on is inactive");
-  }
-
-  // Check all add-ons are assigned to this menu item
-  const assignments = await prisma.menuItemAddOn.findMany({
-    where: {
-      menuItemId,
-      addOnId: { in: addOnIds },
-    },
-  });
-
-  if (assignments.length !== addOnIds.length) {
-    throw new ApiError(400, "Add-on is not assigned to this menu item");
-  }
-
-  return addOns;
-}
-
-/**
- * Validates that all selected modifier options are valid for the menu item.
- *
- * Rules:
- * - Menu item must allow modifiers (if options are selected)
- * - Every modifier option must exist
- * - Every modifier option must be active
- * - Every option must belong to a modifier group assigned to the menu item
- * - All required modifier groups must have at least one selected option
- */
-export async function validateModifiers(
-  menuItemId: string,
-  modifierOptionIds: string[] = [],
-): Promise<any[]> {
-  // Load the menu item
-  const menuItem = await prisma.menuItem.findUnique({
-    where: { id: menuItemId },
-  });
-
-  if (!menuItem) {
-    throw new ApiError(400, "Menu item not found");
-  }
-
-  if (new Set(modifierOptionIds).size !== modifierOptionIds.length) {
-    throw new ApiError(400, "Duplicate modifier option is not allowed");
-  }
-
-  // Query all assigned modifier groups for this menu item (active only)
-  const assignedGroups = await prisma.menuItemModifierGroup.findMany({
-    where: {
-      menuItemId,
-      modifierGroup: {
-        isActive: true,
-      },
-    },
-    include: {
-      modifierGroup: true,
-    },
-  });
-
-  const assignedGroupIds = assignedGroups.map((ag: any) => ag.modifierGroupId);
-
-  // Empty modifiers case
-  if (!modifierOptionIds || modifierOptionIds.length === 0) {
-    const missingRequiredGroup = assignedGroups.find((ag: any) => (ag.minSelection ?? 0) > 0);
-    if (missingRequiredGroup) {
-      throw new ApiError(400, "Required modifier group is missing");
-    }
-    return [];
-  }
-
-  // Check if menu item allows modifiers when options are selected
-  if (!menuItem.allowModifiers) {
-    throw new ApiError(400, "This menu item does not allow modifiers");
-  }
-
-  // Query all selected modifier options
-  const modifierOptions = await prisma.modifierOption.findMany({
-    where: {
-      id: { in: modifierOptionIds },
-    },
-    include: {
-      modifierGroup: true,
-    },
-  });
-
-  // Check all options exist
-  if (modifierOptions.length !== modifierOptionIds.length) {
-    throw new ApiError(400, "Modifier option not found");
-  }
-
-  // Check all options are active
-  const inactiveOptions = modifierOptions.filter((mo: any) => !mo.isActive);
-  if (inactiveOptions.length > 0) {
-    throw new ApiError(400, "Modifier option is inactive");
-  }
-
-  // Check all options belong to assigned groups
-  for (const option of modifierOptions) {
-    if (!assignedGroupIds.includes(option.modifierGroupId)) {
-      throw new ApiError(400, "Modifier option is not assigned to this menu item");
-    }
-  }
-
-  const selectedCountByGroup = new Map<string, number>();
-  for (const option of modifierOptions) {
-    selectedCountByGroup.set(
-      option.modifierGroupId,
-      (selectedCountByGroup.get(option.modifierGroupId) ?? 0) + 1,
-    );
-  }
-
-  // Check per-group selection constraints
-  for (const assignedGroup of assignedGroups) {
-    const count = selectedCountByGroup.get(assignedGroup.modifierGroupId) ?? 0;
-    const minSelection = assignedGroup.minSelection ?? 0;
-    const maxSelection = assignedGroup.maxSelection ?? 1;
-
-    if (count < minSelection || count > maxSelection) {
-      throw new ApiError(400, "Modifier selection count is invalid");
-    }
-  }
-
-  return modifierOptions;
 }
 
 /**
@@ -409,16 +190,33 @@ export function validateOrderType(input: CreateOrderValidationInput): void {
  * - Modifiers are validated
  * - Original input is preserved (with normalized quantity)
  */
-export async function validateOrderItems(items: OrderItemInput[]): Promise<ValidatedOrderItem[]> {
+export async function validateOrderItems(
+  items: OrderItemInput[],
+  legacyRetry = false,
+): Promise<ValidatedOrderItem[]> {
   const validatedItems: ValidatedOrderItem[] = [];
   const stockConflicts: StockConflict[] = [];
 
+  // Load each product and its active rules once per cart. Keep the catalog
+  // and stock rechecks inside the locked transaction before writing.
+  const products = await prisma.menuItem.findMany({
+    where: { id: { in: [...new Set(items.map((item) => item.menuItemId))] } },
+    include: { modifierGroups: { where: { modifierGroup: { isActive: true } } } },
+  });
+  const byId = new Map(products.map((product) => [product.id, product]));
+
+  // Older retry keys include the original per-line query order in their payload.
+  const cartOptions = legacyRetry ? null : await loadOrderOptions(prisma, items);
   for (const item of items) {
     // Normalize quantity
     const normalizedQuantity = normalizeQuantity(item.quantity);
 
     // Validate menu item
-    const menuItem = await validateMenuItem(item.menuItemId);
+    const loaded = byId.get(item.menuItemId.toLowerCase());
+    if (!loaded) throw new ApiError(400, "Menu item not found");
+    // Preserve the pre-existing payload used to resolve older idempotency keys.
+    const { modifierGroups: _rules, ...menuItem } = loaded;
+    checkMenuItem(menuItem);
 
     if (menuItem.hasStockTracking && (menuItem.stock != null || !menuItem.isAvailable)) {
       const stockConflict = createStockConflict(menuItem, normalizedQuantity);
@@ -428,11 +226,8 @@ export async function validateOrderItems(items: OrderItemInput[]): Promise<Valid
       }
     }
 
-    // Validate add-ons
-    const addOns = await validateAddOns(item.menuItemId, item.addOnIds);
-
-    // Validate modifiers
-    const modifierOptions = await validateModifiers(item.menuItemId, item.modifierOptionIds);
+    const resolveOptions = cartOptions ?? (await loadOrderOptions(prisma, [item]));
+    const { addOns, modifierOptions } = resolveOptions(loaded, item);
 
     const customerNote = normalizeString(item.customerNote);
 
@@ -468,33 +263,42 @@ export async function validateOrderItems(items: OrderItemInput[]): Promise<Valid
  * Rules:
  * - Validate order type
  * - Validate all items
- * - Normalize deliveryFee (null/undefined/negative becomes 0)
+ * - Apply the shop delivery fee to customer orders and preserve staff overrides
  * - Return complete validated order object
  */
 export async function validateCreateOrder(
   input: CreateOrderValidationInput,
   publicOrder = false,
+  currentSettings?: OrderingSettings,
+  legacyRetry = false,
 ): Promise<ValidatedCreateOrder> {
   // Validate order type first
   validateOrderType(input);
+  const settings = currentSettings ?? (await getOrderingSettings());
 
   // Public takeaway from a table QR also requires an open table. Only dine-in
   // orders keep the table association when the order is saved.
   const table =
     input.orderType === "DINE_IN" || (publicOrder && input.tableId)
-      ? await validateTable(input.tableId)
+      ? await validateTable(settings, input.tableId)
       : null;
-  if (publicOrder && !table && !isAutoScheduleOpen() && !env.DEMO_MODE) {
+  if (publicOrder && !table && !isAutoScheduleOpen(settings) && !env.DEMO_MODE) {
     throw new ApiError(400, "The shop is currently closed for online ordering.", [], {
       code: "SHOP_CLOSED",
     });
   }
 
-  const validatedItems = await validateOrderItems(input.items);
+  const validatedItems = await validateOrderItems(input.items, legacyRetry);
 
   // Normalize delivery fee
   const normalizedDeliveryFee =
-    input.orderType === "DELIVERY" ? normalizeNumber(input.deliveryFee ?? 10) : normalizeNumber(input.deliveryFee);
+    input.orderType === "DELIVERY"
+      ? normalizeNumber(
+          publicOrder
+            ? settings.defaultDeliveryFee
+            : (input.deliveryFee ?? settings.defaultDeliveryFee),
+        )
+      : 0;
 
   return {
     orderType: input.orderType,

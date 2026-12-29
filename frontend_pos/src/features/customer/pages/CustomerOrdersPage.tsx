@@ -1,3 +1,5 @@
+import { StripeCustomerPayment } from "../components/StripeCustomerPayment";
+import { checkoutKey } from "../../../api/stripeApi";
 import { useCustomerCart } from "../CustomerCartContext";
 import { customerDraftKey } from "../customerDrafts";
 import { ReceiptText } from "lucide-react";
@@ -21,6 +23,7 @@ import {
 import { getLocalizedName } from "../customerTypes";
 import {
   getCustomerOrderSession,
+  getSubmittedCustomerOrders,
   getCustomerMenuPath,
   removeCustomerActiveOrder,
   removeCustomerSessionOrder,
@@ -226,6 +229,16 @@ function CustomerOrdersSession() {
     return [...currentOrders].reverse();
   }, [isSharedDineInSession, liveOrdersState, verifiedTableOrders, session?.orders]);
 
+  const previousPayments = getSubmittedCustomerOrders()
+    .filter(
+      (order) =>
+        checkoutKey(order.id) &&
+        !orders.some((active) => active.id === order.id) &&
+        order.orderType === session?.mode &&
+        (order.tableId ?? null) === (session?.tableId ?? null) &&
+        (order.deliverySessionId ?? null) === (session?.deliverySessionId ?? null),
+    )
+    .reverse();
   return (
     <CustomerShell>
       <CustomerHeader title={getCustomerText(language, "ordersTitle")} backTo={menuPath} />
@@ -251,7 +264,7 @@ function CustomerOrdersSession() {
               Retry
             </button>
           </div>
-        ) : orders.length === 0 ? (
+        ) : orders.length === 0 && previousPayments.length ? null : orders.length === 0 ? (
           <CustomerEmptyState
             icon={ReceiptText}
             title={getCustomerText(language, "noOrdersThisSession")}
@@ -293,6 +306,15 @@ function CustomerOrdersSession() {
                   </p>
                 </div>
 
+                {Number(order.discountAmount) > 0 && (
+                  <p className="mt-2 text-sm">
+                    Discount included · {formatCurrency(-Number(order.discountAmount))}
+                  </p>
+                )}
+                <StripeCustomerPayment
+                  key={order.id + "/" + order.grandTotal + "/" + order.discountAmount + "/" + order.updatedAt}
+                  id={order.id}
+                />
                 {getOrderNote(order) && (
                   <div className="mt-3 rounded-lg bg-muted/40 px-3 py-2 text-sm">
                     <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -356,6 +378,25 @@ function CustomerOrdersSession() {
               </article>
             ))}
           </>
+        )}
+        {previousPayments.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="font-semibold">Payment history</h2>
+            {previousPayments.map((order) => (
+              <article key={order.id} className="rounded-xl border border-border p-3">
+                <p className="font-semibold">{getOrderLabel(order)}</p>
+                {Number(order.discountAmount) > 0 && (
+                  <p className="mt-2 text-sm">
+                    Discount included · {formatCurrency(-Number(order.discountAmount))}
+                  </p>
+                )}
+                <StripeCustomerPayment
+                  key={order.id + "/" + order.grandTotal + "/" + order.discountAmount + "/" + order.updatedAt}
+                  id={order.id}
+                />
+              </article>
+            ))}
+          </section>
         )}
       </main>
       <BottomNav menuPathOverride={menuPath} />

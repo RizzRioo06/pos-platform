@@ -1,7 +1,9 @@
+import { enqueueReceipt, refundPrefix, splitPrefix } from "./receipt.service";
+import { lockShopOrders } from "./orderLock";
 import { randomUUID } from "crypto";
 import { Prisma, PrintJobStatus, PrintJobType } from "@prisma/client";
 import { prisma } from "../config/prisma";
-import { createScreenTicket, kitchenMode, lockKitchenRouting } from "./kitchen.service";
+import { createScreenTicket, kitchenMode } from "./kitchen.service";
 import { env } from "../config/env";
 import { emitStaffEvent } from "../socket";
 import { ApiError } from "../utils/errors";
@@ -37,6 +39,7 @@ const emitPrintJob = (event: string, payload: unknown) => {
 };
 
 export const createKitchenPrintJobForOrder = async (order: any) => {
+  if (order?.automaticKitchen === false) return null;
   if (!order?.id) {
     throw new ApiError(400, "Order is required for print job creation");
   }
@@ -46,7 +49,7 @@ export const createKitchenPrintJobForOrder = async (order: any) => {
   const idempotencyKey = getKitchenIdempotencyKey(order.id, printerId);
 
   const job = await prisma.$transaction(async (tx) => {
-    await lockKitchenRouting(tx);
+    await lockShopOrders(tx);
     if ((await kitchenMode(tx)) === "SCREEN") {
       await createScreenTicket(tx, order, idempotencyKey);
       return null;
@@ -91,17 +94,35 @@ export const createKitchenPrintJobForOrder = async (order: any) => {
   return job;
 };
 
+export function notifyReceipt(job: {
+  id: string;
+  printerId: string;
+  branchId: string;
+  status: PrintJobStatus;
+}) {
+  if (job.status === "QUEUED")
+    emitPrintJob("print-job-created", {
+      printJobId: job.id,
+      printerId: job.printerId,
+      branchId: job.branchId,
+      printType: "RECEIPT",
+      status: job.status,
+    });
+}
+
 export const createQueuedPrintJob = async ({
   orderId,
   printType,
   payload,
   priority = 0,
+  actorId,
   idempotencyKey,
 }: {
   orderId: string;
   printType: PrintJobType;
   payload: unknown;
   priority?: number | undefined;
+  actorId?: string | undefined;
   idempotencyKey?: string | undefined;
 }) => {
   if (printType === "KITCHEN" || printType === "REPRINT") {
@@ -120,10 +141,46 @@ export const createQueuedPrintJob = async ({
   const printerId = getDefaultPrinterId();
   const branchId = getDefaultBranchId();
   const key = idempotencyKey?.trim() || getGeneratedIdempotencyKey(printType, orderId, printerId);
-  // Snapshot the server-owned profile so queued native receipts survive later edits.
+  const supplied = payload as Record<string, unknown>;
+  const isReceipt = printType === "RECEIPT";
+  if (isReceipt && (supplied.isReprint || supplied.paymentId) && order.paymentStatus !== "PAID")
+    throw new ApiError(409, "A receipt reprint requires a paid order.");
+  if (isReceipt && supplied.paymentId && supplied.paymentId !== order.paymentId)
+    throw new ApiError(409, "The selected payment changed. Refresh the order.");
+  if (
+    key.startsWith(refundPrefix) ||
+    key.startsWith(splitPrefix) ||
+    "shareReceipt" in supplied ||
+    "splitTenders" in supplied ||
+    key.startsWith("receipt-copy:") ||
+    "refundReceipt" in supplied ||
+    "receiptDocument" in supplied
+  )
+    throw new ApiError(400, "Use the verified receipt action.");
+  if (
+    key.startsWith("receipt:") &&
+    (!isReceipt ||
+      order.paymentStatus !== "PAID" ||
+      key !==
+        "receipt:" +
+          (order.paymentId ? "payment:" + order.paymentId : "legacy:" + order.id) +
+          ":v2")
+  )
+    throw new ApiError(409, "Receipt key does not match this payment.");
+  if (isReceipt && order.paymentStatus === "PAID") {
+    const receipt = await enqueueReceipt(orderId, actorId, {
+      paperSize: supplied.paperSize === "58mm" ? "58mm" : "80mm",
+      receiptLanguage: supplied.receiptLanguage === "MM" ? "MM" : "EN",
+      documentId: "payment",
+      legacy: { reprint: supplied.isReprint === true, key: idempotencyKey, priority },
+    });
+    notifyReceipt(receipt);
+    return receipt;
+  }
   const profile = await getReceiptProfile();
   const printPayload = {
-    ...(payload as Record<string, unknown>),
+    ...supplied,
+    ...(isReceipt && { requesterId: actorId, receiptDocument: "unpaid" }),
     shopName: profile.name,
     receiptProfile: profile,
   };
@@ -160,10 +217,12 @@ export const listAvailablePrintJobs = async (params: {
   printerId?: string | undefined;
   branchId?: string | undefined;
   androidDeviceId?: string | undefined;
+  refundReceipts?: boolean | undefined;
+  splitReceipts?: boolean | undefined;
   limit?: number | undefined;
 }) => {
   return prisma.$transaction(async (tx) => {
-    await lockKitchenRouting(tx);
+    await lockShopOrders(tx);
     const screen = (await kitchenMode(tx)) === "SCREEN";
     const now = new Date();
     const limit = Math.min(Math.max(params.limit ?? env.PRINT_JOB_BATCH_SIZE, 1), 50);
@@ -171,10 +230,24 @@ export const listAvailablePrintJobs = async (params: {
     const branchId = params.branchId?.trim() || env.PRINT_BRANCH_ID;
     const androidDeviceId = params.androidDeviceId?.trim() || null;
 
+    // Legacy polling must respect claims made by the Android queue. An expired
+    // lease only makes queued work transferable, never a ticket already sent.
+    const owned: Prisma.PrintJobWhereInput = androidDeviceId
+      ? { OR: [{ claimedBy: androidDeviceId }, { claimedBy: null, androidDeviceId }] }
+      : { claimedBy: null, androidDeviceId: null };
+    const dispatchable: Prisma.PrintJobWhereInput = {
+      status: { in: ["QUEUED", "RETRYING"] },
+      OR: [{ claimedBy: null, androidDeviceId: null }, { leaseExpiresAt: { lte: now } }],
+    };
+
     const jobs = await tx.printJob.findMany({
       where: {
         printerId,
         branchId,
+        NOT: [
+          ...(!params.refundReceipts ? [{ idempotencyKey: { startsWith: refundPrefix } }] : []),
+          ...(!params.splitReceipts ? [{ idempotencyKey: { startsWith: splitPrefix } }] : []),
+        ],
         ...(screen
           ? {
               OR: [
@@ -184,6 +257,7 @@ export const listAvailablePrintJobs = async (params: {
             }
           : {}),
         status: { in: ["QUEUED", "RETRYING", "DISPATCHED", "RECEIVED"] },
+        AND: [{ OR: [owned, dispatchable] }],
         attemptCount: { lt: env.PRINT_JOB_MAX_ATTEMPTS + 1 },
       },
       orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
@@ -196,7 +270,11 @@ export const listAvailablePrintJobs = async (params: {
 
     if (dispatchableIds.length > 0) {
       await tx.printJob.updateMany({
-        where: { id: { in: dispatchableIds }, status: { in: ["QUEUED", "RETRYING"] } },
+        where: {
+          id: { in: dispatchableIds },
+          status: { in: ["QUEUED", "RETRYING"] },
+          OR: [owned, dispatchable],
+        },
         data: {
           status: "DISPATCHED",
           dispatchedAt: now,
@@ -209,7 +287,11 @@ export const listAvailablePrintJobs = async (params: {
     }
 
     const refreshed = await tx.printJob.findMany({
-      where: { id: { in: jobs.map((job) => job.id) } },
+      where: {
+        id: { in: jobs.map((job) => job.id) },
+        status: { in: ["DISPATCHED", "RECEIVED"] },
+        ...owned,
+      },
       orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
     });
 
@@ -221,6 +303,8 @@ export const claimPrintJobs = async (params: {
   printerId?: string | undefined;
   branchId?: string | undefined;
   androidDeviceId: string;
+  refundReceipts?: boolean | undefined;
+  splitReceipts?: boolean | undefined;
   limit?: number | undefined;
 }) => {
   const limit = Math.min(Math.max(params.limit ?? 1, 1), 10);
@@ -229,7 +313,7 @@ export const claimPrintJobs = async (params: {
   const androidDeviceId = params.androidDeviceId.trim();
 
   const jobs = await prisma.$transaction(async (tx) => {
-    await lockKitchenRouting(tx);
+    await lockShopOrders(tx);
     const screen = (await kitchenMode(tx)) === "SCREEN";
     return tx.$queryRaw<any[]>`
       WITH candidate AS (
@@ -237,6 +321,8 @@ export const claimPrintJobs = async (params: {
         FROM "PrintJob"
         WHERE "printerId" = ${printerId}
           AND "branchId" = ${branchId}
+          AND (${params.splitReceipts === true} OR "idempotencyKey" NOT LIKE ${splitPrefix + "%"})
+          AND (${params.refundReceipts === true} OR "idempotencyKey" NOT LIKE ${refundPrefix + "%"})
           AND (NOT ${screen} OR "printType" <> 'KITCHEN'::"PrintJobType" OR payload->>'isReprint' = 'true')
           AND status IN ('PENDING'::"PrintJobStatus", 'QUEUED'::"PrintJobStatus", 'RETRYING'::"PrintJobStatus")
           AND "attemptCount" < "maxAttempts" + 1
@@ -271,6 +357,8 @@ export const getIncompletePrintJobs = async (params: {
   printerId?: string | undefined;
   branchId?: string | undefined;
   androidDeviceId?: string | undefined;
+  refundReceipts?: boolean | undefined;
+  splitReceipts?: boolean | undefined;
 }) => {
   const printerId = params.printerId?.trim() || env.KITCHEN_PRINTER_ID;
   const branchId = params.branchId?.trim() || env.PRINT_BRANCH_ID;
@@ -280,6 +368,10 @@ export const getIncompletePrintJobs = async (params: {
     where: {
       printerId,
       branchId,
+      NOT: [
+        ...(!params.refundReceipts ? [{ idempotencyKey: { startsWith: refundPrefix } }] : []),
+        ...(!params.splitReceipts ? [{ idempotencyKey: { startsWith: splitPrefix } }] : []),
+      ],
       AND: screen
         ? [
             {
@@ -322,7 +414,14 @@ export const acknowledgePrintJob = async (
   }
 
   const nextStatus = payload.status;
+  if (job.printType === "RECEIPT" && job.status === "CANCELLED" && nextStatus !== "CANCELLED")
+    throw new ApiError(410, "This receipt has been closed. Do not print it.");
 
+  if (
+    job.printType === "RECEIPT" &&
+    !["RECEIVED", "PRINTING", "PRINTED", "FAILED"].includes(nextStatus)
+  )
+    throw new ApiError(409, "Use receipt history to recover a print job.");
   if (job.status === "PRINTED" && nextStatus === "PRINTED") {
     return job;
   }
@@ -334,17 +433,8 @@ export const acknowledgePrintJob = async (
     "FAILED",
   ]);
   if (protectedAckStatuses.has(nextStatus)) {
-    const now = new Date();
     if (job.claimedBy && job.claimedBy !== payload.androidDeviceId) {
       throw new ApiError(409, "Print job is claimed by a different Android device");
-    }
-    if (
-      job.claimedBy &&
-      job.leaseExpiresAt &&
-      job.leaseExpiresAt <= now &&
-      job.claimedBy !== payload.androidDeviceId
-    ) {
-      throw new ApiError(409, "Print job claim lease has expired");
     }
     if (!job.claimedBy && job.androidDeviceId && job.androidDeviceId !== payload.androidDeviceId) {
       throw new ApiError(409, "Print job is assigned to a different Android device");
@@ -384,7 +474,7 @@ export const acknowledgePrintJob = async (
   }
 
   const now = payload.timestamp ? new Date(payload.timestamp) : new Date();
-  const data: Prisma.PrintJobUpdateInput = {
+  const data: Prisma.PrintJobUpdateManyMutationInput = {
     status: nextStatus,
     androidDeviceId: payload.androidDeviceId,
     claimedBy: payload.androidDeviceId,
@@ -406,13 +496,24 @@ export const acknowledgePrintJob = async (
   }
   if (nextStatus === "FAILED") {
     data.failedAt = now;
-    data.status = resolveFailedPrintJobStatus(job.attemptCount, job.maxAttempts, payload.retryable);
+    // A renderer or start-ack failure can consume an Android attempt before
+    // the server sees PRINTING. Do not leave the receipt retrying forever.
+    const attempts =
+      job.printType === "RECEIPT"
+        ? Math.max(job.attemptCount, Math.min(requestedAttempt, job.maxAttempts))
+        : job.attemptCount;
+    data.attemptCount = attempts;
+    data.status = resolveFailedPrintJobStatus(attempts, job.maxAttempts, payload.retryable);
   }
 
-  const updated = await prisma.printJob.update({
-    where: { id },
+  // A late device notification must never overwrite completion or a refund reversal.
+  const result = await prisma.printJob.updateMany({
+    where: { id, status: job.status, claimedBy: job.claimedBy, attemptCount: job.attemptCount },
     data,
   });
+  const updated = await prisma.printJob.findUniqueOrThrow({ where: { id } });
+  if (!result.count && updated.status !== nextStatus)
+    throw new ApiError(409, "Print job changed. Check the latest status.");
 
   console.info(
     JSON.stringify({

@@ -188,15 +188,28 @@ export const updateCustomerSessionOrder = (order: Order) => {
 };
 
 const mergeOrderStatusSnapshot = (existing: Order, snapshot: Order): Order => {
-  const statusByItemId = new Map((snapshot.items ?? []).map((item) => [item.id, item.status]));
+  const byItemId = new Map((snapshot.items ?? []).map((item) => [item.id, item]));
 
   return {
     ...existing,
     status: snapshot.status,
+    ...(snapshot.updatedAt && { updatedAt: snapshot.updatedAt }),
     paymentStatus: snapshot.paymentStatus ?? existing.paymentStatus,
+    ...(snapshot.grandTotal != null && {
+      grandTotal: snapshot.grandTotal,
+      totalAmount: Number(snapshot.grandTotal),
+    }),
+    ...(snapshot.discountAmount != null && { discountAmount: snapshot.discountAmount }),
     items: (existing.items ?? []).map((item) => {
-      const status = statusByItemId.get(item.id);
-      return status ? { ...item, status } : item;
+      const latest = item.id && byItemId.get(item.id);
+      return latest
+        ? {
+            ...item,
+            status: latest.status ?? item.status,
+            ...(latest.lineTotal != null && { lineTotal: latest.lineTotal }),
+            ...(latest.discountAmount != null && { discountAmount: latest.discountAmount }),
+          }
+        : item;
     }),
   };
 };

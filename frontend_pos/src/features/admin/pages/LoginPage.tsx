@@ -2,6 +2,10 @@ import { Button } from "../../../shared/ui/Button";
 import { Input, Checkbox } from "../../../shared/ui/Fields";
 import { FormField } from "../../../shared/ui/FormField";
 import { Card, CardBody } from "../../../shared/ui/Card";
+import { BrandImage } from "../../../shared/BrandImage";
+import { usePublicShop } from "../../customer/usePublicShop";
+import { ORDERING_SHOP } from "../../customer/publicMenu";
+import { useStaffTheme } from "../layout/useStaffTheme";
 import { PRODUCT_IDENTITY } from "../../../config/product";
 import { useDemoRuntime } from "../../../demo/context";
 import axios from "axios";
@@ -22,6 +26,9 @@ interface LoginFormValues {
 }
 
 export const LoginPage = () => {
+  const profile = usePublicShop(ORDERING_SHOP);
+  const shop = profile === ORDERING_SHOP ? undefined : profile;
+  useStaffTheme(shop);
   const runtime = useDemoRuntime();
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
@@ -60,17 +67,25 @@ export const LoginPage = () => {
 
   return (
     <div
-      style={{ minHeight: "calc(100vh - var(--demo-notice-height, 0px))" }}
-      className="flex min-h-screen items-center justify-center bg-background px-4"
+      style={{
+        backgroundImage:
+          "radial-gradient(ellipse at top, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)",
+        minHeight: "calc(100vh - var(--demo-notice-height, 0px))",
+      }}
+      className="flex min-h-screen items-center justify-center bg-background px-4 py-8"
     >
       <Card as="div" className="w-full max-w-md">
         <CardBody>
           <div className="mb-6 text-center">
-            <p className="mb-1 text-sm text-muted-foreground">{PRODUCT_IDENTITY.name}</p>
-            <h1 className="text-xl font-semibold">Admin Login</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Sign in to manage orders, menus, and reports
-            </p>
+            <BrandImage
+              src={shop?.logoUrl}
+              alt=""
+              className="mx-auto mb-4 h-16 w-16 rounded-2xl bg-white object-contain"
+            />
+            <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+              {shop?.name || PRODUCT_IDENTITY.name}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">Staff sign in</p>
           </div>
 
           <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>

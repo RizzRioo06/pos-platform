@@ -630,9 +630,9 @@ const customerTranslations = {
     TH: ({ group, item }) => `กรุณาเลือกตัวเลือกที่ถูกต้องสำหรับ ${group} (${item})`,
   },
   unavailableTableHours: {
-    EN: ({ table }) => `${table} is closed. Automatic ordering hours are 5:00 AM to 9:00 PM.`,
-    MM: ({ table }) => `${table} ပိတ်ထားသည်။ အလိုအလျောက် မှာယူချိန်မှာ မနက် ၅:၀၀ မှ ည ၉:၀၀ ထိ ဖြစ်သည်။`,
-    TH: ({ table }) => `${table} ปิดอยู่ เวลาสั่งอัตโนมัติคือ 5:00 น. ถึง 21:00 น.`,
+    EN: ({ table, hours }) => `${table} is closed. Automatic ordering hours are ${hours}.`,
+    MM: ({ table, hours }) => `${table} ပိတ်ထားသည်။ အလိုအလျောက် မှာယူချိန်မှာ ${hours} ဖြစ်သည်။`,
+    TH: ({ table, hours }) => `${table} ปิดอยู่ เวลาสั่งอัตโนมัติคือ ${hours}`,
   },
 } satisfies Record<string, Record<LanguageCode, TranslationValue>>;
 

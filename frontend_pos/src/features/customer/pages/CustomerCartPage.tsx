@@ -1,3 +1,4 @@
+import { LEGACY_BOX_FEE } from "../../../shared/legacyBoxFee";
 import { CustomerDraftReview } from "../components/CustomerDraftReview";
 import { ShoppingBag, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -48,7 +49,7 @@ export function CustomerCartPage() {
     (sum, item) =>
       sum +
       (shouldApplyBoxFee(orderMode) && item.boxFeeEnabled
-        ? Number(item.boxFeeAmount ?? 5) * item.quantity
+        ? Number(item.boxFeeAmount ?? LEGACY_BOX_FEE) * item.quantity
         : 0),
     0,
   );

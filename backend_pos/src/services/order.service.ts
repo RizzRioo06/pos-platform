@@ -1,3 +1,14 @@
+import { shopWeekday } from "../utils/shopCalendar";
+import { captureCosts, type CostEvent } from "./costSnapshot.service";
+import { linkCustomer } from "./customerProfile.service";
+import type { CustomerRef } from "../validators/customerProfile.validator";
+import {
+  assertTrackedStockAvailable,
+  restoreTrackedStock,
+  createStockConflict,
+  throwStockConflicts,
+} from "./orderStock";
+import { calculateCatalogLine, insertCatalogLine, type CalculatedLine } from "./orderCatalogLine";
 /**
  * Order Service
  *
@@ -5,35 +16,28 @@
  * Handles order creation, retrieval, and status management.
  */
 
+import { isTableOpen } from "../utils/tableAvailability";
+import { shopDayBounds } from "./shopDayBounds";
+import { visibleCatalogItems } from "./catalogAvailability";
+import { deliveryFeeForSession, getOrderingSettings } from "./orderingDefaults.service";
+import { recordAuditEvent } from "./auditLog.service";
+import { assertNoCheckout, lockShopOrders } from "./orderLock";
 import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import type { OrderStatus, PaymentStatus } from "@prisma/client";
 import { env } from "../config/env";
 import { demoPrintPayload } from "../demo/presentation";
 import { prisma } from "../config/prisma";
-import {
-  createScreenTicket,
-  kitchenMode,
-  lockKitchenRouting,
-  syncKitchenCancellation,
-} from "./kitchen.service";
+import { createScreenTicket, kitchenMode, syncKitchenCancellation } from "./kitchen.service";
 import { ApiError } from "../utils/errors";
 
-import {
-  validateCreateOrder,
-  type CreateOrderValidationInput,
-  type ValidatedCreateOrder,
-} from "./orderValidation.service";
-import type { AddOrderItemInput } from "../validators/order.validator";
-
-import {
-  calculateOrderItemTotal,
-  calculateSubtotal,
-  calculateGrandTotal,
-  type CalculationOrderItem,
-  type CalculationAddOn,
-  type CalculationModifier,
-} from "./orderCalculation.service";
+import { assertLinkedOptionsAvailable, loadOrderOptions } from "./orderOptions";
+import { validateCreateOrder, type ValidatedCreateOrder } from "./orderValidation.service";
+import type {
+  AddOrderItemInput,
+  CreateOrderInput,
+  OrderListQuery,
+} from "../validators/order.validator";
 
 import { generateOrderNumber } from "./orderNumber.service";
 
@@ -41,40 +45,15 @@ import { generateOrderNumber } from "./orderNumber.service";
 // Type Definitions
 // ============================================================================
 
-interface CalculatedLine {
-  validatedItem: any;
-  quantity: number;
-  unitPrice: number;
-  addOnTotal: number;
-  modifierTotal: number;
-  boxFeeTotal: number;
-  lineTotal: number;
-  customerNote?: string | undefined;
-}
-
-type StockConflictAction = "REDUCE_QUANTITY" | "REMOVE_ITEM";
-
-interface StockConflict {
-  menuItemId: string;
-  name: string;
-  requestedQuantity: number;
-  availableQuantity: number;
-  action: StockConflictAction;
-}
-
-interface LatestStockItem {
-  id: string;
-  nameEn: string;
-  stock: number | null;
-}
-
 interface OrderIdempotencyInput {
   key: string;
   requestHash: string;
 }
 
+type DetailedOrder = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
+
 export interface CreateOrderResult {
-  order: any;
+  order: DetailedOrder;
   created: boolean;
 }
 
@@ -115,9 +94,15 @@ const isUniqueConstraintFor = (error: unknown, field: string) =>
 const getKitchenIdempotencyKey = (orderId: string, printerId: string) =>
   `order:${orderId}:printer:${printerId}:type:KITCHEN:version:1`;
 
-const serializeOrderPayload = (order: any) => JSON.parse(JSON.stringify(demoPrintPayload(order)));
+const serializeOrderPayload = (order: object) =>
+  JSON.parse(JSON.stringify(demoPrintPayload(order)));
 
-const createKitchenPrintJobRecord = async (tx: any, order: any) => {
+const createKitchenPrintJobRecord = async (tx: Prisma.TransactionClient, order: DetailedOrder) => {
+  const kitchenItems = order.items.filter(
+    (item: { sendToKitchen?: boolean }) => item.sendToKitchen !== false,
+  );
+  if (!kitchenItems.length) return null;
+  order = { ...order, items: kitchenItems };
   if ((await kitchenMode(tx)) === "SCREEN")
     return createScreenTicket(
       tx,
@@ -147,15 +132,18 @@ const createKitchenPrintJobRecord = async (tx: any, order: any) => {
 };
 
 const createKitchenPrintJobForOrderItemsRecord = async (
-  tx: any,
-  order: any,
+  tx: Prisma.TransactionClient,
+  order: DetailedOrder,
   orderItemIds: string[],
 ) => {
   const printerId = env.KITCHEN_PRINTER_ID;
   const branchId = env.PRINT_BRANCH_ID;
   const printableItems = (order?.items ?? []).filter(
-    (item: { id?: string; status?: string }) =>
-      Boolean(item?.id) && orderItemIds.includes(item.id!) && item.status !== "CANCELLED",
+    (item: { id?: string; status?: string; sendToKitchen?: boolean }) =>
+      item.sendToKitchen !== false &&
+      Boolean(item?.id) &&
+      orderItemIds.includes(item.id!) &&
+      item.status !== "CANCELLED",
   );
 
   if (printableItems.length === 0) {
@@ -186,38 +174,65 @@ const createKitchenPrintJobForOrderItemsRecord = async (
   });
 };
 
-function sumActiveSubtotal(
-  items: Array<{ status?: string; lineTotal: Prisma.Decimal | number }>,
-): number {
-  return items.reduce(
-    (sum, item) => (item.status === "CANCELLED" ? sum : sum + Number(item.lineTotal)),
-    0,
+function sumActiveAmounts(
+  items: Array<{ status: string; lineTotal: Prisma.Decimal; discountAmount: Prisma.Decimal }>,
+  field: "lineTotal" | "discountAmount" = "lineTotal",
+): Prisma.Decimal {
+  return items.reduce<Prisma.Decimal>(
+    (sum, item) => (item.status === "CANCELLED" ? sum : sum.plus(item[field])),
+    new Prisma.Decimal(0),
   );
 }
 
-async function updateOrderTotals(tx: any, orderId: string, deliveryFee: Prisma.Decimal | number) {
+async function updateOrderTotals(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  deliveryFee: Prisma.Decimal | number,
+) {
   const updatedItems = await tx.orderItem.findMany({
     where: { orderId },
-    select: { status: true, lineTotal: true },
+    select: { status: true, lineTotal: true, discountAmount: true },
   });
-  const activeSubtotal = sumActiveSubtotal(updatedItems);
-  const nextGrandTotal = activeSubtotal + Number(deliveryFee ?? 0);
+  const activeSubtotal = sumActiveAmounts(updatedItems);
+  const nextGrandTotal = activeSubtotal.plus(deliveryFee);
 
   await tx.order.update({
     where: { id: orderId },
     data: {
-      subtotal: new Prisma.Decimal(activeSubtotal.toString()),
-      grandTotal: new Prisma.Decimal(nextGrandTotal.toString()),
+      subtotal: activeSubtotal,
+      discountAmount: sumActiveAmounts(updatedItems, "discountAmount"),
+      grandTotal: nextGrandTotal,
     },
   });
 }
 
+async function assertGroupAcceptsOrders(
+  tx: Prisma.TransactionClient,
+  order: { orderType: string; tableId: string | null; deliverySessionId: string | null },
+) {
+  const group =
+    order.orderType === "DINE_IN" && order.tableId
+      ? { tableId: order.tableId }
+      : order.orderType === "DELIVERY" && order.deliverySessionId
+        ? { deliverySessionId: order.deliverySessionId }
+        : null;
+  if (
+    group &&
+    (await tx.order.findFirst({
+      where: { ...group, splitBillId: { not: null }, paymentStatus: "UNPAID" },
+      select: { id: true },
+    }))
+  )
+    throw new ApiError(409, "This bill is being split. Finish the payment before adding orders.");
+}
+
 async function rebalanceDeliverySessionFee(
-  tx: any,
+  tx: Prisma.TransactionClient,
   deliverySessionId: string,
   options?: {
     preferredOrderId?: string | null;
     preferredFee?: number | null;
+    actorId?: string | undefined;
   },
 ) {
   const sessionOrders = await tx.order.findMany({
@@ -225,7 +240,7 @@ async function rebalanceDeliverySessionFee(
       orderType: "DELIVERY",
       deliverySessionId,
       status: { not: "CANCELLED" },
-      paymentStatus: { not: "PAID" },
+      paymentStatus: "UNPAID",
     },
     select: {
       id: true,
@@ -249,7 +264,7 @@ async function rebalanceDeliverySessionFee(
       ? (sessionOrders.find((entry: { id: string }) => entry.id === options.preferredOrderId) ??
         null)
       : null;
-  const carrier = preferredOrder ?? currentCarrier ?? sessionOrders[0];
+  const carrier = preferredOrder ?? currentCarrier ?? sessionOrders[0]!;
   const sessionFee =
     options?.preferredFee != null
       ? Math.max(0, Number(options.preferredFee) || 0)
@@ -257,15 +272,9 @@ async function rebalanceDeliverySessionFee(
 
   for (const sessionOrder of sessionOrders) {
     const nextDeliveryFee = sessionOrder.id === carrier.id ? sessionFee : 0;
-    const nextGrandTotal = Number(sessionOrder.subtotal) + nextDeliveryFee;
-
-    await tx.order.update({
-      where: { id: sessionOrder.id },
-      data: {
-        deliveryFee: new Prisma.Decimal(nextDeliveryFee.toString()),
-        grandTotal: new Prisma.Decimal(nextGrandTotal.toString()),
-      },
-    });
+    if (!sessionOrder.deliveryFee.equals(nextDeliveryFee)) {
+      await changeDeliveryFee(tx, sessionOrder, nextDeliveryFee, options?.actorId);
+    }
   }
 }
 
@@ -276,8 +285,14 @@ async function rebalanceDeliverySessionFee(
 /**
  * Normalizes order fields based on order type.
  */
-function normalizeOrderFields(validated: ValidatedCreateOrder) {
+function normalizeOrderFields(
+  validated: ValidatedCreateOrder,
+  settingsVersion: number,
+  quotedFee?: number,
+) {
   const base = {
+    settingsVersion,
+    quotedFee,
     orderType: validated.orderType,
     customerName: validated.customerName || null,
     orderNote: validated.orderNote || null,
@@ -324,157 +339,10 @@ function normalizeOrderFields(validated: ValidatedCreateOrder) {
 }
 
 /**
- * Builds calculated lines for all order items.
- */
-function buildCalculatedLines(validated: ValidatedCreateOrder): CalculatedLine[] {
-  const lines: CalculatedLine[] = [];
-  const includeBoxFee = validated.orderType === "TAKEAWAY" || validated.orderType === "DELIVERY";
-
-  for (const validatedItem of validated.items) {
-    const menuItem = validatedItem.menuItem;
-    const quantity = validatedItem.input.quantity;
-
-    // Convert Prisma Decimal to number
-    const unitPrice = Number(menuItem.price);
-
-    // Calculate add-on total
-    const addOnsForCalculation: CalculationAddOn[] = validatedItem.addOns.map((ao) => ({
-      price: Number(ao.price),
-    }));
-    const addOnTotal = validatedItem.addOns.reduce((sum, ao) => sum + Number(ao.price), 0);
-
-    // Calculate modifier total
-    const modifiersForCalculation: CalculationModifier[] = validatedItem.modifierOptions.map(
-      (mo) => ({
-        additionalPrice: mo.extraPrice ? Number(mo.extraPrice) : null,
-      }),
-    );
-    const modifierTotal = validatedItem.modifierOptions.reduce(
-      (sum, mo) => sum + (mo.extraPrice ? Number(mo.extraPrice) : 0),
-      0,
-    );
-    const boxFeeTotal = includeBoxFee && menuItem.boxFeeEnabled ? Number(menuItem.boxFee ?? 0) : 0;
-
-    // Calculate line total
-    const lineTotal = calculateOrderItemTotal({
-      basePrice: unitPrice,
-      quantity,
-      addOns: addOnsForCalculation,
-      modifiers: modifiersForCalculation,
-      boxFee: boxFeeTotal,
-    });
-
-    lines.push({
-      validatedItem,
-      quantity,
-      unitPrice,
-      addOnTotal,
-      modifierTotal,
-      boxFeeTotal,
-      lineTotal,
-      customerNote: validatedItem.input.customerNote,
-    });
-  }
-
-  return lines;
-}
-
-/**
  * Checks if an error is a unique constraint violation on orderNumber.
  */
 function isOrderNumberUniqueConstraintError(error: unknown): boolean {
   return isUniqueConstraintFor(error, "orderNumber");
-}
-
-function throwStockConflicts(stockConflicts: StockConflict[]): never {
-  throw new ApiError(409, "Some cart items need to be updated before checkout.", [], {
-    code: "STOCK_CONFLICT",
-    details: { stockConflicts },
-  });
-}
-
-async function throwStockConflictError(
-  tx: any,
-  menuItemId: string,
-  requestedQuantity: number,
-): Promise<never> {
-  const latest = await tx.menuItem.findUnique({
-    where: { id: menuItemId },
-    select: {
-      nameEn: true,
-      stock: true,
-    },
-  });
-
-  const availableQuantity = Math.max(0, latest?.stock ?? 0);
-  const stockConflict: StockConflict = {
-    menuItemId,
-    name: latest?.nameEn ?? "Item",
-    requestedQuantity,
-    availableQuantity,
-    action: availableQuantity > 0 ? "REDUCE_QUANTITY" : "REMOVE_ITEM",
-  };
-
-  throwStockConflicts([stockConflict]);
-}
-
-async function assertTrackedStockAvailable(
-  tx: any,
-  calculatedLines: CalculatedLine[],
-): Promise<void> {
-  const requestedByMenuItem = new Map<string, { name: string; requestedQuantity: number }>();
-
-  for (const line of calculatedLines) {
-    const menuItem = line.validatedItem.menuItem;
-    if (!menuItem.hasStockTracking || menuItem.stock == null) {
-      continue;
-    }
-
-    const existing = requestedByMenuItem.get(menuItem.id);
-    requestedByMenuItem.set(menuItem.id, {
-      name: menuItem.nameEn,
-      requestedQuantity: (existing?.requestedQuantity ?? 0) + line.quantity,
-    });
-  }
-
-  if (requestedByMenuItem.size === 0) {
-    return;
-  }
-
-  const menuItems: LatestStockItem[] = await tx.menuItem.findMany({
-    where: {
-      id: { in: [...requestedByMenuItem.keys()] },
-      hasStockTracking: true,
-    },
-    select: {
-      id: true,
-      nameEn: true,
-      stock: true,
-    },
-  });
-
-  const stockByMenuItem = new Map<string, LatestStockItem>(
-    menuItems.map((item) => [item.id, item]),
-  );
-  const stockConflicts: StockConflict[] = [];
-
-  for (const [menuItemId, request] of requestedByMenuItem.entries()) {
-    const latest = stockByMenuItem.get(menuItemId);
-    const availableQuantity = Math.max(0, latest?.stock ?? 0);
-    if (availableQuantity < request.requestedQuantity) {
-      stockConflicts.push({
-        menuItemId,
-        name: latest?.nameEn ?? request.name,
-        requestedQuantity: request.requestedQuantity,
-        availableQuantity,
-        action: availableQuantity > 0 ? "REDUCE_QUANTITY" : "REMOVE_ITEM",
-      });
-    }
-  }
-
-  if (stockConflicts.length > 0) {
-    throwStockConflicts(stockConflicts);
-  }
 }
 
 /**
@@ -484,25 +352,21 @@ async function createOrderInTransaction(
   normalized: ReturnType<typeof normalizeOrderFields>,
   calculatedLines: CalculatedLine[],
   idempotency?: OrderIdempotencyInput,
-): Promise<any> {
-  // Calculate subtotal and grand total
-  const subtotalValue = calculatedLines.reduce((sum, line) => sum + line.lineTotal, 0);
-  const calculationItems = calculatedLines.map((line) => ({
-    basePrice: line.unitPrice,
-    quantity: line.quantity,
-    addOns: line.validatedItem.addOns.map((ao: any) => ({ price: Number(ao.price) })),
-    modifiers: line.validatedItem.modifierOptions.map((mo: any) => ({
-      additionalPrice: mo.extraPrice ? Number(mo.extraPrice) : null,
-    })),
-    boxFee: line.boxFeeTotal,
-  }));
+  actorId?: string,
+  customerProfile?: CustomerRef,
+) {
+  const subtotalValue = calculatedLines.reduce(
+    (sum, line) => sum.plus(line.lineTotal),
+    new Prisma.Decimal(0),
+  );
 
   // Create order and items in transaction
-  return prisma.$transaction(async (tx: any) => {
-    await lockKitchenRouting(tx);
+  return prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
     // Allocation stays locked until this order and its kitchen job commit.
     // Independent customer intents are never deduplicated by table or content.
-    const orderNumber = await generateOrderNumber(tx);
+    const createdAt = new Date();
+    const orderNumber = await generateOrderNumber(tx, createdAt);
     if (idempotency) {
       await tx.orderIdempotencyKey.create({
         data: {
@@ -513,33 +377,92 @@ async function createOrderInTransaction(
       });
     }
 
-    await assertTrackedStockAvailable(tx, calculatedLines);
+    // A catalog edit may have committed while options and prices were being validated.
+    const catalogDay = shopWeekday();
+    const latest = await tx.menuItem.findMany({
+      where: {
+        id: { in: calculatedLines.map((line) => line.validatedItem.menuItem.id) },
+        ...visibleCatalogItems(catalogDay),
+      },
+      select: {
+        id: true,
+        price: true,
+        stock: true,
+        nameEn: true,
+        sku: true,
+        sendToKitchen: true,
+        hasStockTracking: true,
+        isActive: true,
+        isAvailable: true,
+        boxFee: true,
+        boxFeeEnabled: true,
+      },
+    });
+    const byId = new Map(latest.map((item) => [item.id, item]));
+    const requestedStock = new Map<string, number>();
+    for (const {
+      quantity,
+      validatedItem: { menuItem: item },
+    } of calculatedLines) {
+      const current = byId.get(item.id);
+      if (
+        !current?.isActive ||
+        !current.price.equals(item.price) ||
+        item.sku !== current.sku ||
+        current.sendToKitchen !== item.sendToKitchen ||
+        current.hasStockTracking !== item.hasStockTracking ||
+        !current.boxFee.equals(item.boxFee) ||
+        current.boxFeeEnabled !== item.boxFeeEnabled ||
+        (!current.isAvailable && !current.hasStockTracking)
+      )
+        throw new ApiError(409, "Catalog changed. Reload the item before ordering.", [], {
+          code: "CATALOG_CHANGED",
+        });
+      if (item.hasStockTracking && item.stock !== null)
+        requestedStock.set(item.id, (requestedStock.get(item.id) ?? 0) + quantity);
+    }
+    assertTrackedStockAvailable(byId, requestedStock);
+    await assertLinkedOptionsAvailable(
+      tx,
+      calculatedLines.map((line) => line.validatedItem),
+      catalogDay,
+    );
 
-    let appliedDeliveryFee = normalized.deliveryFee;
-    if (normalized.orderType === "DELIVERY" && normalized.deliverySessionId) {
-      const existingSessionFeeOrder = await tx.order.findFirst({
-        where: {
-          orderType: "DELIVERY",
-          deliverySessionId: normalized.deliverySessionId,
-          status: { not: "CANCELLED" },
-          paymentStatus: { not: "PAID" },
-          deliveryFee: { gt: 0 },
-        },
-        select: { id: true },
+    // Settings changes share this lock. Never commit a cart validated against a stale schedule.
+    const settings = await getOrderingSettings(tx);
+    if (settings.version !== normalized.settingsVersion) {
+      throw new ApiError(409, "Ordering settings changed. Review your order and try again.", [], {
+        code: "ORDERING_CHANGED",
       });
-
-      if (existingSessionFeeOrder) {
-        appliedDeliveryFee = 0;
-      }
+    }
+    if (normalized.tableId) {
+      const table = await tx.table.findUnique({ where: { id: normalized.tableId } });
+      if (!table || table.deliveryLink || !isTableOpen(table, settings))
+        throw new ApiError(409, "Table availability changed. Choose an open table.");
+    }
+    await assertGroupAcceptsOrders(tx, normalized);
+    const appliedDeliveryFee =
+      normalized.orderType === "DELIVERY"
+        ? await deliveryFeeForSession(tx, normalized.deliverySessionId, normalized.deliveryFee)
+        : 0;
+    if (normalized.quotedFee != null && normalized.quotedFee !== appliedDeliveryFee) {
+      throw new ApiError(
+        409,
+        "Delivery fee changed. Review the new total before placing your order.",
+        [],
+        { code: "DELIVERY_FEE_CHANGED", details: { deliveryFee: appliedDeliveryFee } },
+      );
     }
 
-    const grandTotalValue = calculateGrandTotal(calculationItems, appliedDeliveryFee);
+    const grandTotalValue = subtotalValue.plus(appliedDeliveryFee);
 
     // 1. Create Order
     const order = await tx.order.create({
       data: {
         orderNumber,
-        orderType: normalized.orderType as any,
+        createdAt,
+        automaticKitchen: settings.automaticKitchen,
+        orderType: normalized.orderType,
         status: "OPEN",
         paymentStatus: "UNPAID",
         customerName: normalized.customerName,
@@ -550,88 +473,28 @@ async function createOrderInTransaction(
         deliverySessionId: normalized.deliverySessionId,
         deliverySessionCode: normalized.deliverySessionCode,
         deliveryFee: new Prisma.Decimal(appliedDeliveryFee),
-        subtotal: new Prisma.Decimal(subtotalValue.toString()),
-        grandTotal: new Prisma.Decimal(grandTotalValue.toString()),
+        subtotal: subtotalValue,
+        grandTotal: grandTotalValue,
       },
     });
 
-    // 2. Create OrderItems with add-ons and modifiers
+    const kitchenCosts: CostEvent[] = [];
     for (const line of calculatedLines) {
-      const orderItem = await tx.orderItem.create({
-        data: {
-          orderId: order.id,
-          menuItemId: line.validatedItem.menuItem.id,
-          quantity: line.quantity,
-          unitPrice: new Prisma.Decimal(line.unitPrice.toString()),
-          addOnTotal: new Prisma.Decimal(line.addOnTotal.toString()),
-          modifierTotal: new Prisma.Decimal(line.modifierTotal.toString()),
-          boxFeeTotal: new Prisma.Decimal(line.boxFeeTotal.toString()),
-          lineTotal: new Prisma.Decimal(line.lineTotal.toString()),
-          customerNote: line.customerNote || null,
-        },
-      });
-
-      // 3. Create OrderItemAddOns
-      if (line.validatedItem.addOns.length > 0) {
-        await tx.orderItemAddOn.createMany({
-          data: line.validatedItem.addOns.map((addOn: any) => ({
-            orderItemId: orderItem.id,
-            addOnId: addOn.id,
-            price: new Prisma.Decimal(Number(addOn.price).toString()),
-          })),
-        });
-      }
-
-      // 4. Create OrderItemModifiers
-      if (line.validatedItem.modifierOptions.length > 0) {
-        await tx.orderItemModifier.createMany({
-          data: line.validatedItem.modifierOptions.map((modifierOption: any) => ({
-            orderItemId: orderItem.id,
-            modifierOptionId: modifierOption.id,
-            extraPrice: new Prisma.Decimal(
-              (modifierOption.extraPrice ? Number(modifierOption.extraPrice) : 0).toString(),
-            ),
-          })),
-        });
-      }
-
-      // 5. Decrement stock if menu item has stock tracking
-      const menuItem = line.validatedItem.menuItem;
-      if (menuItem.hasStockTracking && menuItem.stock != null) {
-        const updated = await tx.menuItem.updateMany({
-          where: {
-            id: menuItem.id,
-            stock: { gte: line.quantity },
-          },
-          data: {
-            stock: { decrement: line.quantity },
-          },
-        });
-
-        if (updated.count !== 1) {
-          await throwStockConflictError(tx, menuItem.id, line.quantity);
-        }
-
-        const remaining = await tx.menuItem.findUnique({
-          where: { id: menuItem.id },
-          select: { stock: true },
-        });
-
-        if ((remaining?.stock ?? 0) <= 0) {
-          await tx.menuItem.update({
-            where: { id: menuItem.id },
-            data: { isAvailable: false },
-          });
-        }
-      }
+      await insertCatalogLine(tx, order, line, kitchenCosts, actorId);
     }
-
-    const fullOrder = await tx.order.findUnique({
+    await captureCosts(tx, kitchenCosts);
+    const fullOrder = await tx.order.findUniqueOrThrow({
       where: { id: order.id },
       include: orderInclude,
     });
 
-    await createKitchenPrintJobRecord(tx, fullOrder);
+    if (fullOrder.automaticKitchen) await createKitchenPrintJobRecord(tx, fullOrder);
+    await recordAuditEvent(tx, actorId, order.id, { entityType: "Order", action: "CREATED" });
+
+    if (customerProfile) {
+      if (!actorId) throw new ApiError(403, "Staff account required.");
+      await linkCustomer(tx, order.id, customerProfile, actorId);
+    }
 
     if (idempotency) {
       await tx.orderIdempotencyKey.update({
@@ -654,12 +517,20 @@ async function createOrderWithRetry(
   normalized: ReturnType<typeof normalizeOrderFields>,
   calculatedLines: CalculatedLine[],
   idempotency?: OrderIdempotencyInput,
-): Promise<any> {
+  actorId?: string,
+  customerProfile?: CustomerRef,
+) {
   const MAX_ATTEMPTS = 3;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      return await createOrderInTransaction(normalized, calculatedLines, idempotency);
+      return await createOrderInTransaction(
+        normalized,
+        calculatedLines,
+        idempotency,
+        actorId,
+        customerProfile,
+      );
     } catch (error) {
       if (isOrderNumberUniqueConstraintError(error)) {
         if (attempt === MAX_ATTEMPTS) {
@@ -683,6 +554,16 @@ export const orderInclude = {
   table: true,
   items: {
     include: {
+      returns: {
+        select: {
+          id: true,
+          quantity: true,
+          refund: true,
+          replacementSku: true,
+          restocked: true,
+          createdAt: true,
+        },
+      },
       menuItem: {
         include: {
           category: true,
@@ -791,45 +672,58 @@ const deleteStaleInProgressIdempotencyKey = async (idempotency: OrderIdempotency
  * 8. Return created order with nested relations
  */
 export async function createOrder(
-  input: any,
-  options: { idempotencyKey?: string | null; publicOrder?: boolean } = {},
+  input: CreateOrderInput,
+  options: {
+    idempotencyKey?: string | null;
+    publicOrder?: boolean;
+    customerProfile?: CustomerRef | undefined;
+    actorId?: string | undefined;
+  } = {},
 ): Promise<CreateOrderResult> {
   const idempotencyKey = options.idempotencyKey?.trim();
   // New intents bind the exact parsed request, rather than today's mutable menu
   // enrichment. Resolve accepted retries before stock/table/menu validation.
   // Legacy hashes continue through their existing validation path unchanged.
-  const rawRequestHash = `request-v2:${getRequestHash(input)}`;
-  const resolveAcceptedRequest = async () => {
-    if (!idempotencyKey) return null;
-    const record = await prisma.orderIdempotencyKey.findUnique({ where: { key: idempotencyKey } });
-    if (!record?.requestHash.startsWith("request-v2:")) return null;
+  const request = options.customerProfile
+    ? { ...input, customerProfile: options.customerProfile }
+    : input;
+  const rawRequestHash = `request-v2:${getRequestHash(request)}`;
+  const lookupKey = (key: string) =>
+    prisma.orderIdempotencyKey.findUnique({
+      where: { key },
+      select: { requestHash: true },
+    });
+  const existingKey = idempotencyKey ? await lookupKey(idempotencyKey) : null;
+  if (idempotencyKey && existingKey?.requestHash.startsWith("request-v2:"))
     return resolveExistingIdempotentOrder(idempotencyKey, rawRequestHash);
-  };
-  const accepted = await resolveAcceptedRequest();
-  if (accepted) return accepted;
+  const legacyRetry = !options.customerProfile && existingKey !== null;
+  const settings = await getOrderingSettings();
   let validated;
   try {
-    validated = await validateCreateOrder(input, options.publicOrder);
+    validated = await validateCreateOrder(input, options.publicOrder, settings, legacyRetry);
   } catch (error) {
     // Another request with this same key may have committed during validation.
-    const concurrent = await resolveAcceptedRequest();
-    if (concurrent) return concurrent;
+    if (idempotencyKey) {
+      const concurrent = await lookupKey(idempotencyKey);
+      if (concurrent?.requestHash.startsWith("request-v2:"))
+        return resolveExistingIdempotentOrder(idempotencyKey, rawRequestHash);
+    }
     throw error;
   }
 
   // 2. Normalize fields based on order type
-  const normalized = normalizeOrderFields(validated);
+  const normalized = normalizeOrderFields(
+    validated,
+    settings.version,
+    options.publicOrder && validated.orderType === "DELIVERY" ? input.deliveryFee : undefined,
+  );
 
   // 3. Build calculated lines
-  const calculatedLines = buildCalculatedLines(validated);
+  const calculatedLines = validated.items.map((item) =>
+    calculateCatalogLine(validated.orderType, item),
+  );
 
-  const existingKey = idempotencyKey
-    ? await prisma.orderIdempotencyKey.findUnique({ where: { key: idempotencyKey } })
-    : null;
-  const requestHash =
-    existingKey && !existingKey.requestHash.startsWith("request-v2:")
-      ? getRequestHash(validated)
-      : rawRequestHash;
+  const requestHash = legacyRetry ? getRequestHash(validated) : rawRequestHash;
   const idempotency = idempotencyKey ? { key: idempotencyKey, requestHash } : undefined;
 
   if (idempotency) {
@@ -837,7 +731,13 @@ export async function createOrder(
   }
 
   try {
-    const order = await createOrderWithRetry(normalized, calculatedLines, idempotency);
+    const order = await createOrderWithRetry(
+      normalized,
+      calculatedLines,
+      idempotency,
+      options.actorId,
+      options.customerProfile,
+    );
     return { order, created: true };
   } catch (error) {
     if (idempotency && isUniqueConstraintFor(error, "key")) {
@@ -850,7 +750,13 @@ export async function createOrder(
           existingError.code === "IDEMPOTENCY_IN_PROGRESS" &&
           (await deleteStaleInProgressIdempotencyKey(idempotency))
         ) {
-          const order = await createOrderWithRetry(normalized, calculatedLines, idempotency);
+          const order = await createOrderWithRetry(
+            normalized,
+            calculatedLines,
+            idempotency,
+            options.actorId,
+            options.customerProfile,
+          );
           return { order, created: true };
         }
         throw existingError;
@@ -860,61 +766,75 @@ export async function createOrder(
   }
 }
 
-const DEFAULT_ORDER_LIST_LIMIT = 60;
-const MAX_ORDER_LIST_LIMIT = 1000;
-
-/**
- * Lists orders with optional filters and a defensive result cap.
- */
-export async function listOrders(filters?: {
-  orderType?: string;
-  status?: OrderStatus;
-  paymentStatus?: PaymentStatus;
-  startDate?: Date;
-  endDate?: Date;
-  limit?: number;
-}): Promise<any[]> {
-  const where: any = {};
-  const limit = Math.min(
-    Math.max(filters?.limit ?? DEFAULT_ORDER_LIST_LIMIT, 1),
-    MAX_ORDER_LIST_LIMIT,
-  );
-
-  if (filters?.orderType) {
-    where.orderType = filters.orderType;
+// createdAt is not unique. The ID tie-breaker keeps simultaneous orders on distinct pages.
+export async function listOrders(filters: OrderListQuery) {
+  const where: Prisma.OrderWhereInput = {};
+  if (filters.orderType) where.orderType = filters.orderType;
+  if (filters.status) where.status = filters.status;
+  if (filters.paymentStatus) where.paymentStatus = filters.paymentStatus;
+  if (filters.tableId) where.tableId = filters.tableId;
+  if (filters.orderIds) where.id = { in: filters.orderIds };
+  if (filters.deliverySessionId) {
+    const session = filters.deliverySessionId;
+    where.OR = [{ deliverySessionId: session }];
+    // A legacy delivery without a session uses the order UUID in the detail URL.
+    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(session))
+      where.OR.push({ id: session });
   }
-
-  if (filters?.status) {
-    where.status = filters.status;
-  }
-
-  if (filters?.paymentStatus) {
-    where.paymentStatus = filters.paymentStatus;
-  }
-
-  if (filters?.startDate || filters?.endDate) {
+  if (filters.shopDay) {
+    where.createdAt = await shopDayBounds({
+      startDateLabel: filters.shopDay,
+      endDateLabel: filters.shopDay,
+    });
+  } else if (filters.startDate || filters.endDate) {
     where.createdAt = {};
-    if (filters.startDate) {
-      where.createdAt.gte = filters.startDate;
-    }
-    if (filters.endDate) {
-      where.createdAt.lte = filters.endDate;
-    }
+    if (filters.startDate) where.createdAt.gte = filters.startDate;
+    if (filters.endDate) where.createdAt.lte = filters.endDate;
   }
-
-  return prisma.order.findMany({
+  const page = {
     where,
-    include: orderInclude,
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    ...(filters.cursor ? { cursor: { id: filters.cursor }, skip: 1 } : {}),
+    take: filters.limit + 1,
+  } satisfies Prisma.OrderFindManyArgs;
+  const splitTenders = { where: { voidedAt: null }, select: { amount: true } } as const;
+  const orders =
+    filters.view === "tableSummary"
+      ? await prisma.order.findMany({
+          ...page,
+          select: {
+            id: true,
+            tableId: true,
+            orderType: true,
+            status: true,
+            paymentStatus: true,
+            grandTotal: true,
+            splitBillId: true,
+            splitTenders,
+          },
+        })
+      : await prisma.order.findMany({
+          ...page,
+          include: {
+            ...orderInclude,
+            splitTenders,
+            stripePayments: {
+              select: { status: true, activeOrderId: true },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+            },
+          },
+        });
+  const more = orders.length > filters.limit;
+  if (more) orders.pop();
+  return { orders, nextCursor: more ? orders[orders.length - 1]!.id : null };
 }
 
 /**
  * Lists active dine-in orders for a specific table.
  * Used by the public customer table flow.
  */
-export async function listActiveTableOrders(tableId: string): Promise<any[]> {
+export async function listActiveTableOrders(tableId: string) {
   if (!tableId) {
     return [];
   }
@@ -924,7 +844,7 @@ export async function listActiveTableOrders(tableId: string): Promise<any[]> {
       tableId,
       orderType: "DINE_IN",
       status: { not: "CANCELLED" },
-      paymentStatus: { not: "PAID" },
+      paymentStatus: "UNPAID",
     },
     include: orderInclude,
     orderBy: { createdAt: "desc" },
@@ -935,7 +855,7 @@ export async function listActiveTableOrders(tableId: string): Promise<any[]> {
  * Lists public status for customer-submitted orders.
  * Used by customer clients to detect cancelled or removed takeaway/delivery orders.
  */
-export async function listPublicOrdersByIds(ids: string[]): Promise<any[]> {
+export async function listPublicOrdersByIds(ids: string[]) {
   const uniqueIds = [...new Set(ids)].slice(0, 50);
   if (uniqueIds.length === 0) {
     return [];
@@ -950,10 +870,15 @@ export async function listPublicOrdersByIds(ids: string[]): Promise<any[]> {
       orderNumber: true,
       status: true,
       paymentStatus: true,
+      grandTotal: true,
+      updatedAt: true,
+      discountAmount: true,
       items: {
         select: {
           id: true,
           status: true,
+          discountAmount: true,
+          lineTotal: true,
           manualName: true,
           menuItem: {
             select: {
@@ -969,10 +894,13 @@ export async function listPublicOrdersByIds(ids: string[]): Promise<any[]> {
 /**
  * Gets a single order by ID.
  */
-export async function getOrderById(id: string): Promise<any> {
+export async function getOrderById(id: string) {
   const order = await prisma.order.findUnique({
     where: { id },
-    include: orderInclude,
+    include: {
+      ...orderInclude,
+      splitTenders: { where: { voidedAt: null }, select: { amount: true } },
+    },
   });
 
   if (!order) {
@@ -982,89 +910,117 @@ export async function getOrderById(id: string): Promise<any> {
   return order;
 }
 
-/**
- * Updates order status.
- */
-export async function updateOrderStatus(id: string, status: OrderStatus): Promise<any> {
-  if (status === "CANCELLED") {
-    return cancelOrder(id);
+function requireUnpaid(paymentStatus: PaymentStatus) {
+  if (paymentStatus !== "UNPAID") {
+    throw new ApiError(
+      409,
+      "This bill has already been settled. Refresh orders before continuing.",
+      [],
+      { code: "ORDER_SETTLED" },
+    );
   }
+}
 
-  const order = await prisma.order.findUnique({
-    where: { id },
-  });
-
-  if (!order) {
-    throw new ApiError(404, "Order not found");
-  }
-
-  return prisma.order.update({
-    where: { id },
-    data: { status },
-    include: orderInclude,
+export async function updateOrderStatus(id: string, status: OrderStatus, actorId?: string) {
+  if (status === "CANCELLED") return cancelOrder(id, actorId);
+  return prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
+    const order = await tx.order.findUnique({ where: { id }, include: orderInclude });
+    if (!order) throw new ApiError(404, "Order not found");
+    if (order.status === status) return order;
+    if (status === "COMPLETED" && order.paymentStatus === "UNPAID")
+      throw new ApiError(409, "Collect the outstanding balance before completing this order.", [], {
+        code: "PAYMENT_REQUIRED",
+      });
+    if (status === "OPEN" && order.paymentStatus === "UNPAID")
+      await assertGroupAcceptsOrders(tx, order);
+    if (order.splitBillId && order.paymentStatus === "UNPAID")
+      throw new ApiError(409, "Finish the split payment before closing this order.");
+    if (order.status === "CANCELLED")
+      throw new ApiError(409, "Cancelled orders cannot be reopened");
+    await recordAuditEvent(tx, actorId, id, {
+      entityType: "Order",
+      action: "STATUS_CHANGED",
+      details: { from: order.status, to: status },
+    });
+    return tx.order.update({ where: { id }, data: { status }, include: orderInclude });
   });
 }
 
-/**
- * Updates the delivery fee for a delivery order and recalculates grand total.
- */
-export async function updateOrderDeliveryFee(id: string, deliveryFee: number): Promise<any> {
-  const existing = await prisma.order.findUnique({
-    where: { id },
-  });
-
-  if (!existing) {
-    throw new ApiError(404, "Order not found");
-  }
-
-  if (existing.orderType !== "DELIVERY") {
-    throw new ApiError(400, "Delivery fee can only be updated for delivery orders");
-  }
-
-  if (existing.status === "CANCELLED") {
-    throw new ApiError(400, "Cannot update a cancelled order");
-  }
-
-  if (existing.paymentStatus === "PAID") {
-    throw new ApiError(400, "Cannot update delivery fee for a paid order");
-  }
-
-  const normalizedDeliveryFee = Number.isFinite(deliveryFee) && deliveryFee >= 0 ? deliveryFee : 0;
-
-  return prisma.$transaction(async (tx: any) => {
+export async function updateOrderDeliveryFee(id: string, deliveryFee: number, actorId?: string) {
+  return prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
+    const existing = await tx.order.findUnique({ where: { id } });
+    if (!existing) throw new ApiError(404, "Order not found");
+    if (existing.orderType !== "DELIVERY")
+      throw new ApiError(400, "Delivery fee can only be updated for delivery orders");
+    if (existing.status === "CANCELLED") throw new ApiError(400, "Cannot update a cancelled order");
+    requireUnpaid(existing.paymentStatus);
     if (existing.deliverySessionId) {
       await rebalanceDeliverySessionFee(tx, existing.deliverySessionId, {
-        preferredOrderId: existing.id,
-        preferredFee: normalizedDeliveryFee,
+        preferredOrderId: id,
+        preferredFee: deliveryFee,
+        actorId,
       });
-    } else {
-      const grandTotal = Number(existing.subtotal) + normalizedDeliveryFee;
-      await tx.order.update({
-        where: { id },
-        data: {
-          deliveryFee: new Prisma.Decimal(normalizedDeliveryFee.toString()),
-          grandTotal: new Prisma.Decimal(grandTotal.toString()),
-        },
-      });
+    } else if (!existing.deliveryFee.equals(deliveryFee)) {
+      await changeDeliveryFee(tx, existing, deliveryFee, actorId);
     }
-
-    return tx.order.findUnique({
-      where: { id },
-      include: orderInclude,
-    });
+    return tx.order.findUniqueOrThrow({ where: { id }, include: orderInclude });
   });
+}
+
+async function changeDeliveryFee(
+  tx: Prisma.TransactionClient,
+  order: { id: string; subtotal: Prisma.Decimal; deliveryFee: Prisma.Decimal },
+  deliveryFee: number,
+  actorId?: string,
+) {
+  await assertNoCheckout(tx, [order.id]);
+  await tx.order.update({
+    where: { id: order.id },
+    data: { deliveryFee, grandTotal: order.subtotal.plus(deliveryFee) },
+  });
+  await recordAuditEvent(tx, actorId, order.id, {
+    entityType: "Order",
+    action: "DELIVERY_FEE_CHANGED",
+    details: { from: order.deliveryFee.toFixed(2), to: new Prisma.Decimal(deliveryFee).toFixed(2) },
+  });
+}
+
+async function finishItemAddition(
+  tx: Prisma.TransactionClient,
+  order: { id: string; deliveryFee: Prisma.Decimal },
+  itemId: string,
+  sendToKitchen: boolean | undefined,
+  actorId?: string,
+) {
+  await updateOrderTotals(tx, order.id, order.deliveryFee);
+  await recordAuditEvent(tx, actorId, order.id, {
+    entityType: "Order",
+    action: "ITEM_ADDED",
+    details: { itemIds: [itemId] },
+  });
+  const fullOrder = await tx.order.findUniqueOrThrow({
+    where: { id: order.id },
+    include: orderInclude,
+  });
+  if (fullOrder.automaticKitchen && sendToKitchen)
+    await createKitchenPrintJobForOrderItemsRecord(tx, fullOrder, [itemId]);
+  return fullOrder;
 }
 
 /**
  * Adds one menu item or manual charge to an unpaid order and recalculates totals.
  */
-export async function addOrderItem(id: string, input: AddOrderItemInput): Promise<any> {
-  return prisma.$transaction(async (tx: any) => {
-    await lockKitchenRouting(tx);
+export async function addOrderItem(id: string, input: AddOrderItemInput, actorId?: string) {
+  return prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
     const order = await tx.order.findUnique({
       where: { id },
       select: {
         id: true,
+        orderNumber: true,
+        automaticKitchen: true,
         status: true,
         paymentStatus: true,
         orderType: true,
@@ -1080,16 +1036,17 @@ export async function addOrderItem(id: string, input: AddOrderItemInput): Promis
       throw new ApiError(400, "Cannot add items to a cancelled order");
     }
 
-    if (order.paymentStatus === "PAID") {
-      throw new ApiError(
-        400,
-        "This order is already paid. Reopen or create a new order before adding paid items.",
-      );
-    }
+    requireUnpaid(order.paymentStatus);
+    await assertNoCheckout(tx, [id]);
 
     if (input.type === "CUSTOM") {
-      const unitPrice = Number(input.unitPrice);
-      const lineTotal = unitPrice * input.quantity;
+      if (input.printToKitchen && !order.automaticKitchen)
+        throw new ApiError(
+          409,
+          "Kitchen tickets are off for this order. Clear the kitchen option.",
+        );
+      const unitPrice = input.unitPrice;
+      const lineTotal = new Prisma.Decimal(unitPrice).times(input.quantity);
 
       const createdItem = await tx.orderItem.create({
         data: {
@@ -1098,123 +1055,72 @@ export async function addOrderItem(id: string, input: AddOrderItemInput): Promis
           manualName: input.name.trim(),
           manualReason: input.reason?.trim() || null,
           manualPrintToKitchen: Boolean(input.printToKitchen),
+          sendToKitchen: Boolean(input.printToKitchen),
           quantity: input.quantity,
-          unitPrice: new Prisma.Decimal(unitPrice.toString()),
+          unitPrice,
           addOnTotal: new Prisma.Decimal(0),
           modifierTotal: new Prisma.Decimal(0),
           boxFeeTotal: new Prisma.Decimal(0),
-          lineTotal: new Prisma.Decimal(lineTotal.toString()),
+          lineTotal,
           customerNote: input.reason?.trim() || null,
         },
       });
 
-      await updateOrderTotals(tx, id, order.deliveryFee);
-
-      const fullOrder = await tx.order.findUnique({
-        where: { id },
-        include: orderInclude,
-      });
-
-      if (input.printToKitchen) {
-        await createKitchenPrintJobForOrderItemsRecord(tx, fullOrder, [createdItem.id]);
+      if (createdItem.sendToKitchen) {
+        // Manual kitchen lines have no recipe. Record an explicit unknown cost.
+        await tx.costSnapshot.create({
+          data: { orderItemId: createdItem.id, basis: "RECIPE", totalCost: null },
+        });
       }
-
-      return fullOrder;
+      return finishItemAddition(tx, order, createdItem.id, input.printToKitchen, actorId);
     }
 
-    const menuItem = await tx.menuItem.findUnique({
-      where: { id: input.menuItemId },
-    });
-
-    if (!menuItem) {
-      throw new ApiError(400, "Menu item not found");
-    }
-
-    if (!menuItem.isActive) {
-      throw new ApiError(400, "Menu item is not active");
-    }
-
-    if (!menuItem.isAvailable) {
-      throw new ApiError(400, "Menu item is not available");
-    }
-
-    if (menuItem.hasStockTracking && menuItem.stock != null && menuItem.stock < input.quantity) {
-      await throwStockConflictError(tx, menuItem.id, input.quantity);
-    }
-
-    const unitPrice = Number(menuItem.price);
-    const boxFeeTotal =
-      (order.orderType === "TAKEAWAY" || order.orderType === "DELIVERY") && menuItem.boxFeeEnabled
-        ? Number(menuItem.boxFee ?? 0)
-        : 0;
-    const lineTotal = (unitPrice + boxFeeTotal) * input.quantity;
-
-    const createdItem = await tx.orderItem.create({
-      data: {
-        orderId: id,
-        menuItemId: menuItem.id,
-        quantity: input.quantity,
-        unitPrice: new Prisma.Decimal(unitPrice.toString()),
-        addOnTotal: new Prisma.Decimal(0),
-        modifierTotal: new Prisma.Decimal(0),
-        boxFeeTotal: new Prisma.Decimal(boxFeeTotal.toString()),
-        lineTotal: new Prisma.Decimal(lineTotal.toString()),
-        customerNote: input.customerNote?.trim() || null,
+    const catalogDay = shopWeekday();
+    const menuItem = await tx.menuItem.findFirst({
+      where: { id: input.menuItemId, ...visibleCatalogItems(catalogDay) },
+      include: {
+        modifierGroups: { where: { modifierGroup: { isActive: true } } },
       },
     });
 
-    if (menuItem.hasStockTracking && menuItem.stock != null) {
-      const updated = await tx.menuItem.updateMany({
-        where: {
-          id: menuItem.id,
-          stock: { gte: input.quantity },
-        },
-        data: {
-          stock: { decrement: input.quantity },
-        },
-      });
-
-      if (updated.count !== 1) {
-        await throwStockConflictError(tx, menuItem.id, input.quantity);
-      }
-
-      const remaining = await tx.menuItem.findUnique({
-        where: { id: menuItem.id },
-        select: { stock: true },
-      });
-
-      if ((remaining?.stock ?? 0) <= 0) {
-        await tx.menuItem.update({
-          where: { id: menuItem.id },
-          data: { isAvailable: false },
-        });
-      }
+    if (!menuItem?.isAvailable) {
+      throw new ApiError(400, "Menu item is not available");
     }
 
-    await updateOrderTotals(tx, id, order.deliveryFee);
+    if (menuItem.hasStockTracking && menuItem.stock != null) {
+      const conflict = createStockConflict(menuItem, input.quantity);
+      if (conflict) throwStockConflicts([conflict]);
+    }
 
-    const fullOrder = await tx.order.findUnique({
-      where: { id },
-      include: orderInclude,
+    const resolveOptions = await loadOrderOptions(tx, [input]);
+    const line = calculateCatalogLine(order.orderType, {
+      input: {
+        menuItemId: menuItem.id,
+        quantity: input.quantity,
+        customerNote: input.customerNote ?? undefined,
+      },
+      menuItem,
+      ...resolveOptions(menuItem, input),
     });
-
-    await createKitchenPrintJobForOrderItemsRecord(tx, fullOrder, [createdItem.id]);
-
-    return fullOrder;
+    await assertLinkedOptionsAvailable(tx, [line.validatedItem], catalogDay);
+    const kitchenCosts: CostEvent[] = [];
+    const createdItem = await insertCatalogLine(tx, order, line, kitchenCosts, actorId);
+    await captureCosts(tx, kitchenCosts);
+    return finishItemAddition(tx, order, createdItem.id, menuItem.sendToKitchen, actorId);
   });
 }
 
 /**
  * Cancels selected order items without cancelling the whole order unless no active items remain.
  */
-export async function cancelOrderItems(id: string, orderItemIds: string[]): Promise<any> {
+export async function cancelOrderItems(id: string, orderItemIds: string[], actorId?: string) {
   const uniqueItemIds = [...new Set(orderItemIds)];
   if (uniqueItemIds.length === 0) {
     throw new ApiError(400, "Select at least one order item to cancel");
   }
 
-  return prisma.$transaction(async (tx: any) => {
-    await lockKitchenRouting(tx);
+  return prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
     const order = await tx.order.findUnique({
       where: { id },
       include: {
@@ -1222,6 +1128,7 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
           select: {
             id: true,
             menuItemId: true,
+            trackedAtSale: true,
             quantity: true,
             status: true,
             lineTotal: true,
@@ -1238,32 +1145,31 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
       throw new ApiError(400, "Order is already cancelled");
     }
 
-    if (order.paymentStatus === "PAID") {
-      throw new ApiError(400, "Cancel paid order items through refund/adjustment flow");
-    }
+    requireUnpaid(order.paymentStatus);
+    await assertNoCheckout(tx, [id]);
 
-    const orderItemIdSet = new Set(order.items.map((item: { id: string }) => item.id));
+    const orderItemIdSet = new Set(order.items.map((item) => item.id));
     const invalidItemIds = uniqueItemIds.filter((itemId) => !orderItemIdSet.has(itemId));
     if (invalidItemIds.length > 0) {
       throw new ApiError(400, "One or more order items do not belong to this order");
     }
 
     const itemsToCancel = order.items.filter(
-      (item: { id: string; status: string }) =>
-        uniqueItemIds.includes(item.id) && item.status !== "CANCELLED",
+      (item) => uniqueItemIds.includes(item.id) && item.status !== "CANCELLED",
     );
 
     if (itemsToCancel.length === 0) {
-      return tx.order.findUnique({
+      return tx.order.findUniqueOrThrow({
         where: { id },
         include: orderInclude,
       });
     }
 
+    const cancelledIds = itemsToCancel.map((item) => item.id);
     await tx.orderItem.updateMany({
       where: {
         orderId: id,
-        id: { in: itemsToCancel.map((item: { id: string }) => item.id) },
+        id: { in: cancelledIds },
         status: "ACTIVE",
       },
       data: { status: "CANCELLED" },
@@ -1271,48 +1177,29 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
 
     await syncKitchenCancellation(tx, id);
 
-    const quantityByMenuItem = new Map<string, number>();
-    for (const item of itemsToCancel) {
-      if (!item.menuItemId) {
-        continue;
-      }
-      quantityByMenuItem.set(
-        item.menuItemId,
-        (quantityByMenuItem.get(item.menuItemId) ?? 0) + item.quantity,
-      );
-    }
-
-    for (const [menuItemId, quantity] of quantityByMenuItem.entries()) {
-      await tx.menuItem.updateMany({
-        where: {
-          id: menuItemId,
-          hasStockTracking: true,
-          stock: { not: null },
-        },
-        data: {
-          stock: { increment: quantity },
-          isAvailable: true,
-        },
-      });
-    }
+    await recordAuditEvent(tx, actorId, id, {
+      entityType: "Order",
+      action: "ITEMS_CANCELLED",
+      details: { itemIds: cancelledIds },
+    });
+    await restoreTrackedStock(tx, itemsToCancel, order.orderNumber, actorId);
 
     const updatedItems = await tx.orderItem.findMany({
       where: { orderId: id },
-      select: { status: true, lineTotal: true },
+      select: { status: true, lineTotal: true, discountAmount: true },
     });
-    const activeSubtotal = sumActiveSubtotal(updatedItems);
-    const hasActiveItems = updatedItems.some(
-      (item: { status: string }) => item.status !== "CANCELLED",
-    );
+    const activeSubtotal = sumActiveAmounts(updatedItems);
+    const hasActiveItems = updatedItems.some((item) => item.status !== "CANCELLED");
     const nextStatus = hasActiveItems ? order.status : "CANCELLED";
-    const nextGrandTotal = hasActiveItems ? activeSubtotal + Number(order.deliveryFee ?? 0) : 0;
+    const nextGrandTotal = hasActiveItems ? activeSubtotal.plus(order.deliveryFee) : 0;
 
     await tx.order.update({
       where: { id },
       data: {
         status: nextStatus,
-        subtotal: new Prisma.Decimal(activeSubtotal.toString()),
-        grandTotal: new Prisma.Decimal(nextGrandTotal.toString()),
+        subtotal: activeSubtotal,
+        discountAmount: sumActiveAmounts(updatedItems, "discountAmount"),
+        grandTotal: nextGrandTotal,
       },
     });
 
@@ -1323,10 +1210,11 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
     ) {
       await rebalanceDeliverySessionFee(tx, order.deliverySessionId, {
         preferredFee: Number(order.deliveryFee ?? 0),
+        actorId,
       });
     }
 
-    return tx.order.findUnique({
+    return tx.order.findUniqueOrThrow({
       where: { id },
       include: orderInclude,
     });
@@ -1336,9 +1224,9 @@ export async function cancelOrderItems(id: string, orderItemIds: string[]): Prom
 /**
  * Cancels an order.
  */
-export async function cancelOrder(id: string): Promise<any> {
-  const cancelledOrder = await prisma.$transaction(async (tx: any) => {
-    await lockKitchenRouting(tx);
+export async function cancelOrder(id: string, actorId?: string) {
+  return prisma.$transaction(async (tx) => {
+    await lockShopOrders(tx);
     const order = await tx.order.findUnique({
       where: { id },
       include: {
@@ -1346,6 +1234,7 @@ export async function cancelOrder(id: string): Promise<any> {
           select: {
             id: true,
             menuItemId: true,
+            trackedAtSale: true,
             quantity: true,
             status: true,
           },
@@ -1358,46 +1247,21 @@ export async function cancelOrder(id: string): Promise<any> {
     }
 
     if (order.status === "CANCELLED") {
-      return tx.order.findUnique({
+      return tx.order.findUniqueOrThrow({
         where: { id },
         include: orderInclude,
       });
     }
 
-    const activeItems = order.items.filter(
-      (item: { status: string }) => item.status !== "CANCELLED",
-    );
+    requireUnpaid(order.paymentStatus);
+    await assertNoCheckout(tx, [id]);
+    const activeItems = order.items.filter((item) => item.status !== "CANCELLED");
 
-    const statusUpdate = await tx.order.updateMany({
-      where: {
-        id,
-        status: order.status,
-      },
+    await tx.order.update({
+      where: { id, paymentStatus: "UNPAID" },
       data: { status: "CANCELLED" },
     });
-
-    if (statusUpdate.count !== 1) {
-      const latest = await tx.order.findUnique({
-        where: { id },
-        include: {
-          items: {
-            select: {
-              menuItemId: true,
-              quantity: true,
-            },
-          },
-        },
-      });
-
-      if (!latest) {
-        throw new ApiError(404, "Order not found");
-      }
-
-      return tx.order.findUnique({
-        where: { id },
-        include: orderInclude,
-      });
-    }
+    await recordAuditEvent(tx, actorId, id, { entityType: "Order", action: "CANCELLED" });
 
     await tx.orderItem.updateMany({
       where: {
@@ -1409,42 +1273,18 @@ export async function cancelOrder(id: string): Promise<any> {
 
     await syncKitchenCancellation(tx, id);
 
-    const quantityByMenuItem = new Map<string, number>();
-    for (const item of activeItems) {
-      if (!item.menuItemId) {
-        continue;
-      }
-      quantityByMenuItem.set(
-        item.menuItemId,
-        (quantityByMenuItem.get(item.menuItemId) ?? 0) + item.quantity,
-      );
-    }
-
-    for (const [menuItemId, quantity] of quantityByMenuItem.entries()) {
-      await tx.menuItem.updateMany({
-        where: {
-          id: menuItemId,
-          hasStockTracking: true,
-          stock: { not: null },
-        },
-        data: {
-          stock: { increment: quantity },
-          isAvailable: true,
-        },
-      });
-    }
+    await restoreTrackedStock(tx, activeItems, order.orderNumber, actorId);
 
     if (order.deliverySessionId && Number(order.deliveryFee ?? 0) > 0) {
       await rebalanceDeliverySessionFee(tx, order.deliverySessionId, {
         preferredFee: Number(order.deliveryFee ?? 0),
+        actorId,
       });
     }
 
-    return tx.order.findUnique({
+    return tx.order.findUniqueOrThrow({
       where: { id },
       include: orderInclude,
     });
   });
-
-  return cancelledOrder;
 }

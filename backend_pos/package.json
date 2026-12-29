@@ -5,11 +5,11 @@
   "main": "index.js",
   "scripts": {
     "dev": "node --watch -r ts-node/register/transpile-only src/server.ts",
-    "build": "tsc",
+    "build": "node prisma/verify-migrations.mjs && tsc",
     "start": "node dist/src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy",
+    "prisma:deploy": "node prisma/verify-migrations.mjs && prisma migrate deploy",
     "render:build": "npm run prisma:generate && npm run build",
     "prisma:studio": "prisma studio",
     "db:backup": "powershell -ExecutionPolicy Bypass -File scripts/backup-db.ps1",
@@ -17,6 +17,7 @@
     "seed": "ts-node prisma/seed.ts",
     "seed:menu": "ts-node prisma/seedMenuItems.ts",
     "admin:reset": "ts-node scripts/admin/resetAdmin.ts",
+    "admin:init:local": "ts-node scripts/admin/initLocal.ts",
     "clean:operational": "ts-node prisma/cleanOperationalData.ts",
     "test": "node --test --test-concurrency=1 -r ts-node/register/transpile-only \"tests/**/*.test.ts\"",
     "test:unit": "node --test -r ts-node/register/transpile-only \"tests/validation/*.test.ts\" \"tests/printing/*.test.ts\"",
@@ -54,6 +55,7 @@
     "pg": "^8.12.0",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.4",
+    "stripe": "^23.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

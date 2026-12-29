@@ -55,7 +55,7 @@ export function ShowcaseSettingsCard() {
           <h3 id="showcase-settings-title" className="font-semibold">
             Public website
           </h3>
-          <p className="text-sm text-muted-foreground">Showcase and view-only menu</p>
+          <p className="text-sm text-muted-foreground">Homepage and public catalog</p>
         </div>
       </div>
       <div className="space-y-4 p-6">
@@ -65,7 +65,7 @@ export function ShowcaseSettingsCard() {
               Price tags
             </p>
             <p id="public-price-help" className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Show prices on this shop’s public menu and featured dishes.
+              Show prices on this shop’s public catalog and featured items.
             </p>
           </div>
           <button
