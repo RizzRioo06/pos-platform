@@ -5,6 +5,7 @@ import { Button } from "../../../shared/ui/Button";
 import { StatusPill } from "../../../shared/ui/StatusPill";
 import { formatDate, formatTime } from "../../../utils/format";
 import { setupSteps, type SetupStep } from "../lib/shopSetup";
+import { workflowLabels } from "../lib/workflowLabels";
 
 function StepList({ title, steps }: { title: string; steps: SetupStep[] }) {
   if (!steps.length) return null;
@@ -81,9 +82,9 @@ export function ShopSetupCard() {
       </p>
     );
 
-  const { checks, review, manual } = setupSteps(setup);
+  const { checks, existing, review, manual } = setupSteps(setup);
   const passed = checks.filter((step) => step.passed).length;
-  const next = checks.find((step) => !step.passed);
+  const next = existing[0] ?? checks.find((step) => !step.passed);
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
@@ -122,6 +123,24 @@ export function ShopSetupCard() {
           </p>
         )}
       </div>
+      <StepList title="Review existing work" steps={existing} />
+      {setup.ordering.version === 0 && !setup.catalog.active && setup.workflow === "restaurant" && (
+        <div className="space-y-2 rounded-xl border border-border bg-card p-5 text-sm">
+          <h4 className="font-semibold">Before adding your first item</h4>
+          <p>
+            {workflowLabels.restaurant} is the starting workflow. Keep it for table service, or
+            choose {workflowLabels.cafe}, {workflowLabels.retail} or {workflowLabels.mixed}.{" "}
+            {workflowLabels.retail} starts new items with stock tracking on and preparation off.
+            Existing items keep their settings.
+          </p>
+          <Link
+            className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"
+            to="/admin/settings?section=ordering"
+          >
+            Choose workflow
+          </Link>
+        </div>
+      )}
       <StepList title="Saved configuration" steps={checks} />
       <StepList title="Catalog notes" steps={review} />
       <StepList title="Check in person" steps={manual} />

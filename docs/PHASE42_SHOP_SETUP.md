@@ -25,7 +25,7 @@ A matching workflow name describes the current four suggestion fields. Other com
 
 The catalog total includes active items in active categories. Items outside today's schedule count toward the total. Archived products are excluded. Active items under archived categories appear in a separate note. The stock, availability, price and required choice checks each count an item at its first issue. A merchandise item without tracking or a SKU can sell but has limited return support. See the [visibility and returns rules](PHASE41_WORKFLOW_AUDIT.md).
 
-The guide is advisory. Opening it cannot change access, create records, send a print job or settle a payment. Device and staff checks remain manual. A retail shop with table ordering and automatic preparation off gets no table or kitchen tasks.
+The guide is advisory. Opening it cannot change access, create records, send a print job or settle a payment. Device and staff checks remain manual. Disabling table ordering or automatic preparation removes the corresponding setup tasks. [Review existing work](PHASE48_ONBOARDING.md#changing-an-existing-shop) still shows unfinished orders or kitchen work when those shortcuts are off.
 
 ## Implementation and verification
 

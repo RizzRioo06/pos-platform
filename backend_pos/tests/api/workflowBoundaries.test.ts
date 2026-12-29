@@ -14,6 +14,7 @@ import {
 } from "../../src/services/dailySpecial.service";
 import { shopWeekday } from "../../src/utils/shopCalendar";
 import {
+  getAdminOrderingSettings,
   getOrderingSettings,
   saveOrderingSettings,
 } from "../../src/services/orderingDefaults.service";
@@ -28,6 +29,7 @@ import { recordRetailReturn } from "../../src/services/retailReturn.service";
 import { enqueueReceipt, receiptHistory } from "../../src/services/receipt.service";
 import { paymentView } from "../../src/services/stripeCheckout.service";
 import { assertSafeTestDatabase } from "../helpers/testDatabase";
+import { getShopSetup } from "../../src/services/shopSetup.service";
 
 let original: Awaited<ReturnType<typeof readShop>> | undefined;
 const readShop = () => prisma.shopSettings.findUnique({ where: { id: "shop" } });
@@ -465,6 +467,66 @@ for (const profile of ["restaurant", "cafe", "retail", "mixed"] as const) {
     assert.equal(Number(order.grandTotal), ids.length * 50);
   });
 }
+
+test("changing to retail and back preserves an unpaid table, preparation jobs and sale history", async () => {
+  const initial = await getOrderingSettings();
+  const restaurant = await saveOrderingSettings(
+    { ...initial, ...WORKFLOW_SUGGESTIONS.restaurant },
+    actorId,
+  );
+  const id = randomUUID();
+  await prisma.menuItem.create({
+    data: {
+      id,
+      categoryId,
+      sku: id,
+      nameEn: id,
+      nameMy: "Test",
+      nameTh: "Test",
+      price: 25,
+      hasStockTracking: true,
+      stock: 3,
+      sendToKitchen: true,
+    },
+  });
+  const orderId = await sale([id], true);
+  const snapshot = async () => ({
+    bill: await getOrderGroupPaymentReview(orderId),
+    jobs: await prisma.printJob.findMany({ where: { orderId } }),
+    costs: await prisma.costSnapshot.findMany({ where: { orderItem: { orderId } } }),
+    product: await prisma.menuItem.findUniqueOrThrow({ where: { id } }),
+    table: await prisma.table.findUniqueOrThrow({ where: { id: tableId } }),
+  });
+  const before = await snapshot();
+  assert.equal(before.product.stock, 2);
+  assert.equal(before.jobs.length, 1);
+  assert.equal(before.costs.length, 1);
+  const retail = await saveOrderingSettings(
+    { ...restaurant, ...WORKFLOW_SUGGESTIONS.retail },
+    actorId,
+  );
+  await assert.rejects(
+    saveOrderingSettings({ ...restaurant, ...WORKFLOW_SUGGESTIONS.cafe }, actorId),
+    /Another administrator/,
+  );
+  const setup = await getShopSetup();
+  assert.equal(setup.workflow, "retail");
+  assert.equal(setup.tables, null);
+  assert.equal(setup.kitchen, null);
+  assert.ok(setup.handoff.unpaidDineIn >= 1);
+  assert.ok(setup.handoff.kitchenPrints >= 1);
+  assert.deepEqual(await snapshot(), before);
+  const { previousSettings } = await getAdminOrderingSettings();
+  assert.ok(previousSettings);
+  assert.deepEqual(previousSettings, restaurant);
+  const restored = await saveOrderingSettings(
+    { ...previousSettings, version: retail.version },
+    actorId,
+  );
+  assert.equal((await getShopSetup()).workflow, "restaurant");
+  assert.deepEqual(await snapshot(), before);
+  await saveOrderingSettings({ ...initial, version: restored.version }, actorId);
+});
 
 test("deleting a table cannot separate unpaid orders, including a legacy completed balance", async () => {
   const table = await createTable({ name: randomUUID(), availabilityMode: "MANUAL_OPEN" });

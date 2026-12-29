@@ -8,7 +8,9 @@ history. Customer uploads, operational records, and deployment runbooks are excl
 
 ## Current status
 
-Start with [Phase 47 installation and release validation](docs/PHASE47_RELEASE.md).
+Use [Phase 48 shop onboarding](docs/PHASE48_ONBOARDING.md) to choose a workflow,
+check existing work after a change and plan the first test sale.
+For installation and release validation, follow [Phase 47](docs/PHASE47_RELEASE.md).
 The reviewed source at `515d379` includes all 68 migrations. Run
 `npm run check:handover` on each Git candidate and `npm run check:migrations`
 on the extracted copy. Use `npm run test:install` for a disposable first login

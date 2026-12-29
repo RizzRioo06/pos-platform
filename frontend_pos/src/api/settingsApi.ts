@@ -141,6 +141,7 @@ export interface ShopSetup {
   validOrdering: boolean;
   tables: { total: number; openNow: number; manualClosed: number } | null;
   kitchen: "SCREEN" | "PRINT" | null;
+  handoff?: { unpaidDineIn: number; kitchenTickets: number; kitchenPrints: number };
   catalog: {
     categories: number;
     active: number;

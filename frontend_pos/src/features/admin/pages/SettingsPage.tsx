@@ -69,6 +69,7 @@ export function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const section = params.get("section") || "ordering";
   const active = Object.hasOwn(sections, section) ? section : "ordering";
+  const reviewKitchen = active === "ordering" && params.get("review") === "kitchen";
   const select = (id: string) => setParams({ section: id }, { replace: true });
   const { user, changePassword, updateProfile } = useAuthStore();
   const { language, setLanguage } = useLanguage();
@@ -127,7 +128,7 @@ export function SettingsPage() {
   const [creatingWaiter, setCreatingWaiter] = useState(false);
   const [savingPrinterSettings, setSavingPrinterSettings] = useState(false);
   const [testingPrinter, setTestingPrinter] = useState(false);
-  const [loadingPage, setLoadingPage] = useState(true);
+  const [loadingDevices, setLoadingDevices] = useState(true);
   const hasNativeBluetoothPrinter = isNativeBluetoothPrinterAvailable();
   const hasNativeUsbPrinter = isNativeUsbPrinterAvailable();
   const hasNativeKitchenPrintService = isNativeKitchenPrintServiceAvailable();
@@ -201,7 +202,7 @@ export function SettingsPage() {
         await Promise.allSettled(tasks);
       } finally {
         if (isMounted) {
-          setLoadingPage(false);
+          setLoadingDevices(false);
         }
       }
     };
@@ -515,15 +516,19 @@ export function SettingsPage() {
 
   const handleCreateWaiter = async () => {
     if (!waiterForm.name.trim() || !waiterForm.email.trim() || !waiterForm.password) {
-      toast.error("Fill in all waiter account fields");
+      toast.error("Fill in all staff account fields");
+      return;
+    }
+    if (waiterForm.name.trim().length < 2) {
+      toast.error("Enter a staff name with at least 2 characters");
       return;
     }
     if (waiterForm.password.length < 6) {
-      toast.error("Waiter password must be at least 6 characters");
+      toast.error("Staff password must be at least 6 characters");
       return;
     }
     if (waiterForm.password !== waiterForm.confirmPassword) {
-      toast.error("Waiter passwords do not match");
+      toast.error("Staff passwords do not match");
       return;
     }
 
@@ -534,28 +539,14 @@ export function SettingsPage() {
         email: waiterForm.email.trim(),
         password: waiterForm.password,
       });
-      toast.success(`Waiter account created for ${waiter.name}`);
+      toast.success(`Staff account created for ${waiter.name} with the Waiter role`);
       setWaiterForm({ name: "", email: "", password: "", confirmPassword: "" });
     } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to create waiter account"));
+      toast.error(getErrorMessage(error, "Unable to create staff account"));
     } finally {
       setCreatingWaiter(false);
     }
   };
-
-  if (loadingPage) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 pb-10 sm:px-6">
-        <div className="rounded-xl border border-border bg-card p-10 text-center shadow-sm">
-          <Loader className="mx-auto mb-4 h-10 w-10 animate-spin text-primary" />
-          <h2 className="text-xl font-semibold text-foreground">Loading settings...</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Please wait while printer and device settings are loaded.
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 px-4 pb-10 sm:px-6">
@@ -588,17 +579,21 @@ export function SettingsPage() {
       </nav>
       {active === "setup" && user?.role === "ADMIN" && <ShopSetupCard />}
       <div hidden={active !== "ordering"} className="space-y-6">
-        <OrderingDefaultsCard onSaved={workflow.onSaved} />
-        {workflow.settings?.automaticKitchen === false ? (
-          <details className="rounded-xl border border-border bg-card">
-            <summary className="cursor-pointer p-5 font-semibold">
-              Food service · Kitchen settings
-            </summary>
-            <KitchenModeCard />
-          </details>
-        ) : (
-          <KitchenModeCard />
+        {reviewKitchen && (
+          <KitchenModeCard automaticKitchen={workflow.settings?.automaticKitchen} />
         )}
+        <OrderingDefaultsCard onSaved={workflow.onSaved} />
+        {!reviewKitchen &&
+          (workflow.settings?.automaticKitchen === false ? (
+            <details className="rounded-xl border border-border bg-card">
+              <summary className="cursor-pointer p-5 font-semibold">
+                Food service · Kitchen settings
+              </summary>
+              <KitchenModeCard automaticKitchen={false} />
+            </details>
+          ) : (
+            <KitchenModeCard />
+          ))}
       </div>
       <div hidden={active !== "branding"} className="space-y-6">
         <BrandingCard openProfile={() => select("profile")} />
@@ -618,15 +613,20 @@ export function SettingsPage() {
                 <UserPlus className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h4>Waiter Account</h4>
-                <p className="text-sm text-muted-foreground">Create staff login for order taking</p>
+                <h4>Staff account</h4>
+                <p className="text-sm text-muted-foreground">
+                  Create a login for the register with the Waiter role.
+                </p>
               </div>
             </div>
           </div>
           <div className="space-y-4 p-6">
             <div>
-              <label className="text-sm">Waiter Name</label>
+              <label className="text-sm" htmlFor="staff-name">
+                Staff name
+              </label>
               <input
+                id="staff-name"
                 type="text"
                 value={waiterForm.name}
                 onChange={(event) =>
@@ -636,8 +636,11 @@ export function SettingsPage() {
               />
             </div>
             <div>
-              <label className="text-sm">Login Email</label>
+              <label className="text-sm" htmlFor="staff-email">
+                Login email
+              </label>
               <input
+                id="staff-email"
                 type="email"
                 value={waiterForm.email}
                 onChange={(event) =>
@@ -648,9 +651,12 @@ export function SettingsPage() {
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <div>
-                <label className="text-sm">Password</label>
+                <label className="text-sm" htmlFor="staff-password">
+                  Password
+                </label>
                 <div className="relative mt-1">
                   <input
+                    id="staff-password"
                     type={visiblePasswords.waiterPassword ? "text" : "password"}
                     value={waiterForm.password}
                     onChange={(event) =>
@@ -662,9 +668,12 @@ export function SettingsPage() {
                 </div>
               </div>
               <div>
-                <label className="text-sm">Confirm Password</label>
+                <label className="text-sm" htmlFor="staff-password-confirm">
+                  Confirm password
+                </label>
                 <div className="relative mt-1">
                   <input
+                    id="staff-password-confirm"
                     type={visiblePasswords.waiterConfirmPassword ? "text" : "password"}
                     value={waiterForm.confirmPassword}
                     onChange={(event) =>
@@ -677,8 +686,8 @@ export function SettingsPage() {
               </div>
             </div>
             <div className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-              Waiters can access orders, tables, the catalog, categories, and customizations.
-              Admin-only pages stay hidden.
+              This role can take orders, confirm payments, browse the catalog and access table and
+              kitchen tools. Only admins can manage stock, returns, accounts and shop settings.
             </div>
             <button
               type="button"
@@ -686,12 +695,23 @@ export function SettingsPage() {
               disabled={creatingWaiter}
               className="w-full rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-70"
             >
-              {creatingWaiter ? "Creating..." : "Create Waiter Account"}
+              {creatingWaiter ? "Creating..." : "Create staff account"}
             </button>
           </div>
         </div>
       </div>
-      <div className={active === "devices" ? "grid gap-6 lg:grid-cols-2" : "hidden"}>
+      {active === "devices" && loadingDevices && (
+        <p
+          role="status"
+          className="flex items-center gap-3 rounded-xl border border-border bg-card p-5"
+        >
+          <Loader aria-hidden="true" className="h-5 w-5 animate-spin text-primary" />
+          Loading device settings… You can use the other sections while you wait.
+        </p>
+      )}
+      <div
+        className={active === "devices" && !loadingDevices ? "grid gap-6 lg:grid-cols-2" : "hidden"}
+      >
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="border-b border-border px-6 py-5">
             <div className="flex items-center gap-3">
@@ -1060,7 +1080,9 @@ export function SettingsPage() {
               <div>
                 <p className="text-sm font-medium">Android background printing</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Keep this running for queued receipts, delivery slips and kitchen tickets, even when the screen is closed. Change automatic kitchen tickets separately in Ordering.
+                  Keep this running for queued receipts, delivery slips and kitchen tickets, even
+                  when the screen is closed. Change automatic kitchen tickets separately in
+                  Ordering.
                 </p>
               </div>
               {!hasNativeKitchenPrintService && (
@@ -1070,11 +1092,15 @@ export function SettingsPage() {
               )}
               <div className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
                 Status:{" "}
-                {kitchenPrintStatus?.running
-                  ? "Running"
-                  : kitchenPrintStatus?.enabled
-                    ? "Enabled but not running"
-                    : "Stopped"}
+                {!hasNativeKitchenPrintService
+                  ? "Unavailable on this device"
+                  : !kitchenPrintStatus
+                    ? "Unknown. Check the Android print service before starting it."
+                    : kitchenPrintStatus.running
+                      ? "Running"
+                      : kitchenPrintStatus.enabled
+                        ? "Enabled but not running"
+                        : "Stopped"}
                 {kitchenPrintStatus?.lastError
                   ? ` - Last error: ${kitchenPrintStatus.lastError}`
                   : ""}

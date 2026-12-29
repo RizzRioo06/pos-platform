@@ -119,6 +119,51 @@ after(() => {
   delete globalThis.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test("a failed or outdated kitchen review cannot confirm a different switch on retry", async () => {
+  const settings = {
+    mode: "PRINT",
+    version: 1,
+    pendingPrints: 1,
+    inFlightPrints: 0,
+    activeTickets: 0,
+  };
+  let fail = false;
+  const { KitchenModeCard } = load("KitchenModeCard.tsx", {
+    "../../api/kitchenApi": {
+      getKitchenSettings: async () => {
+        if (fail) throw Error("Offline");
+        return { ...settings };
+      },
+    },
+    "../../shared/ui/ConfirmDialog": {
+      ConfirmDialog: ({ open, title }) => (open ? h("div", { role: "dialog" }, title) : null),
+    },
+  });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const click = (text) => act(() => button(host, text).click());
+  const dialog = () => host.querySelector('[role="dialog"]');
+  try {
+    await act(() => root.render(h(KitchenModeCard, { automaticKitchen: false })));
+    assert.match(host.textContent, /Automatic tickets are off/);
+    fail = true;
+    await click("Switch to kitchen screen");
+    assert.ok(host.querySelector('[role="alert"]'));
+    fail = false;
+    await click("Retry");
+    assert.equal(dialog()?.textContent, undefined);
+    // Another administrator already made the requested change during review.
+    Object.assign(settings, { mode: "SCREEN", version: 2 });
+    await click("Switch to kitchen screen");
+    assert.equal(dialog()?.textContent, undefined);
+    assert.ok(button(host, "Switch to printed tickets"));
+    await click("Switch to printed tickets");
+    assert.match(dialog().textContent, /Switch to printed tickets/);
+  } finally {
+    await act(() => root.unmount());
+  }
+});
+
 test("kitchen display uses language fallbacks and safe elapsed labels", () => {
   assert.equal(
     display.kitchenName({ nameEn: "Tea", nameMy: "လက်ဖက်ရည်", nameTh: "" }, "MM"),

@@ -1,5 +1,6 @@
 import type { ShopSetup } from "../../../api/settingsApi";
 import { formatCurrency } from "../../../utils/format";
+import { openOrdersPath } from "./orderSessions";
 import { workflowLabels } from "./workflowLabels";
 
 export interface SetupStep {
@@ -14,7 +15,29 @@ const ordering = "/admin/settings?section=ordering";
 const menu = "/admin/menu";
 
 export function setupSteps(setup: ShopSetup) {
-  const { catalog, ordering: settings, tables, kitchen } = setup;
+  const { catalog, ordering: settings, tables, kitchen, handoff } = setup;
+  const existing: SetupStep[] = [];
+  if (handoff?.unpaidDineIn)
+    existing.push({
+      title: "Unpaid table orders · " + handoff.unpaidDineIn,
+      detail: "Table ordering is off. Review open orders from all shop days before collecting.",
+      action: "Review table orders",
+      to: openOrdersPath("table"),
+    });
+  if (handoff?.kitchenTickets)
+    existing.push({
+      title: "Kitchen screen · " + handoff.kitchenTickets,
+      detail: "Finish active tickets and acknowledge outstanding cancellations.",
+      action: "Review tickets",
+      to: "/admin/kitchen",
+    });
+  if (handoff?.kitchenPrints)
+    existing.push({
+      title: "Unresolved kitchen prints · " + handoff.kitchenPrints,
+      detail: "Check pending and accepted jobs against the printer before retrying.",
+      action: "Review print queue",
+      to: ordering + "&review=kitchen",
+    });
   const methods = [settings.acceptCash && "Cash", settings.acceptPromptPay && "PromptPay"].filter(
     Boolean,
   );
@@ -53,7 +76,7 @@ export function setupSteps(setup: ShopSetup) {
         ? methods.join(" and ") +
           " · Delivery fee " +
           formatCurrency(settings.defaultDeliveryFee) +
-          " · New item box fee " +
+          " · Box fee when packaging is enabled " +
           formatCurrency(settings.defaultBoxFee)
         : "Enable at least one payment method for the register.",
       to: ordering,
@@ -137,6 +160,13 @@ export function setupSteps(setup: ShopSetup) {
     "Stock tracking and a SKU are required at sale time for merchandise returns.",
     "Review tracking",
   );
+  if (settings.stockedProductDefault && !settings.automaticKitchen)
+    note(
+      catalog.prepared,
+      "Prepared items",
+      "These items are still classified as prepared. They are ineligible for merchandise returns even with tickets off. Review their type before selling.",
+      "Review item types",
+    );
   if (kitchen && catalog.available && !catalog.prepared) {
     review.push({
       title: "Kitchen routing",
@@ -181,5 +211,5 @@ export function setupSteps(setup: ShopSetup) {
       to: kitchen === "SCREEN" ? "/admin/kitchen" : "/admin/settings?section=devices",
       action: kitchen === "SCREEN" ? "Kitchen screen" : "Check printer",
     });
-  return { checks, review, manual };
+  return { checks, existing, review, manual };
 }

@@ -18,7 +18,7 @@ const flush = (action = () => {}) =>
     await action();
   });
 
-async function mount(api, card = "ShowcaseSettingsCard") {
+async function mount(api, card = "ShowcaseSettingsCard", overrides = {}) {
   function load(file) {
     const exports = {};
     const code = ts.transpileModule(
@@ -35,6 +35,7 @@ async function mount(api, card = "ShowcaseSettingsCard") {
       exports,
       AbortController,
       require(name) {
+        if (Object.hasOwn(overrides, name)) return overrides[name];
         if (name === "react") return React;
         if (name === "react-router-dom")
           return {
@@ -43,6 +44,8 @@ async function mount(api, card = "ShowcaseSettingsCard") {
         if (name.endsWith("/ui/StatusPill")) return load("shared/ui/StatusPill.tsx");
         if (name.endsWith("/workflowLabels")) return load("features/admin/lib/workflowLabels.ts");
         if (name.endsWith("/shopSetup")) return load("features/admin/lib/shopSetup.ts");
+        if (name === "./orderSessions") return load("features/admin/lib/orderSessions.ts");
+        if (name === "./paymentReceipt") return {};
         if (name === "react/jsx-runtime") return jsx;
         if (name === "lucide-react") return { Globe: () => null, Clock: () => null };
         if (name === "react-hot-toast")
@@ -58,7 +61,8 @@ async function mount(api, card = "ShowcaseSettingsCard") {
     });
     return exports;
   }
-  const Component = load("features/admin/components/" + card + ".tsx")[card];
+  const folder = card === "SettingsPage" ? "pages" : "components";
+  const Component = load("features/admin/" + folder + "/" + card + ".tsx")[card];
   const element = document.createElement("div");
   document.body.append(element);
   const root = createRoot(element);
@@ -305,6 +309,8 @@ test("workflow previews keep unsaved policy edits and restore a previous revisio
     await click("Counter café");
     await click("Mixed café and retail");
     await click("Retail");
+    assert.match(view.element.textContent, /unpaid table orders/i);
+    assert.match(view.element.textContent, /pending kitchen/i);
     assert.deepEqual(preview(), [
       "New staff order",
       "Table orders",
@@ -313,6 +319,7 @@ test("workflow previews keep unsaved policy edits and restore a previous revisio
       "Receipt printing",
     ]);
     await click("Return to custom choices");
+    assert.doesNotMatch(view.element.textContent, /pending kitchen/i);
     assert.deepEqual(preview(), ["Receipt printing"]);
     await click("Discard");
     assert.deepEqual(preview(), []);
@@ -393,6 +400,159 @@ const follow = (element, label) =>
   [...element.querySelectorAll("a")].find((a) => a.textContent === label)?.getAttribute("href");
 const refreshCheck = (element) => flush(() => element.querySelector("button").click());
 
+async function mountSettingsPage(device, initialQuery = "section=setup", createWaiter) {
+  const printer = { connectionMode: "browser", printerName: "", autoPrint: false };
+  const blank = () => null;
+  return mount({}, "SettingsPage", {
+    "react-router-dom": {
+      useSearchParams() {
+        const [params, select] = React.useState(initialQuery);
+        return [new URLSearchParams(params), select];
+      },
+    },
+    "lucide-react": new Proxy({}, { get: () => blank }),
+    "../../../config/runtime": { deployment: { demoMode: false } },
+    "../../../stores/authStore": { useAuthStore: () => ({ user: { role: "ADMIN" } }) },
+    "../../../contexts/LanguageContext": { useLanguage: () => ({ language: "EN" }) },
+    "../../../api/authApi": { createWaiter },
+    "../../../utils/printOrder": {},
+    "../../../utils/usbPrinter": { getWebUsbSupportStatus: () => ({}) },
+    "../../../utils/nativeBluetoothPrinter": { isNativeBluetoothPrinterAvailable: () => false },
+    "../../../utils/nativeUsbPrinter": { isNativeUsbPrinterAvailable: () => false },
+    "../../../utils/nativeKitchenPrintService": {
+      isNativeKitchenPrintServiceAvailable: () => true,
+      getNativeKitchenPrintServiceStatus: () => device,
+    },
+    "../../../utils/printerSettings": {
+      DEFAULT_PRINTER_SETTINGS: printer,
+      getPrinterSettings: () => printer,
+      getPrinterConnectionLabel: (value) => value,
+    },
+    "../layout/shopBrand": { useShopBrand: () => ({}) },
+    "../layout/staffWorkflow": {
+      useStaffWorkflow: () => ({ settings: { automaticKitchen: false } }),
+    },
+    "../components/ShopSetupCard": { ShopSetupCard: () => "Setup loaded" },
+    "../../kitchen/KitchenModeCard": {
+      KitchenModeCard: () => React.createElement("h3", null, "Queue"),
+    },
+    "../components/OrderingDefaultsCard": {
+      OrderingDefaultsCard: () => React.createElement("h3", null, "Defaults"),
+    },
+    ...Object.fromEntries(
+      [
+        "DemoCatalogCard",
+        "BrandingCard",
+        "KitchenPrintLanguageStatus",
+        "ShopProfileCard",
+        "ShowcaseSettingsCard",
+      ].map((name) => ["../components/" + name, { [name]: blank }]),
+    ),
+  });
+}
+
+test("a pending Android printer lookup does not block onboarding or reset unsaved account edits", async () => {
+  let finish;
+  const device = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const view = await mountSettingsPage(device);
+  const { element } = view;
+  const select = (section) =>
+    flush(() =>
+      [...element.querySelectorAll("nav button")].find((b) => b.textContent === section).click(),
+    );
+  try {
+    assert.match(element.textContent, /Setup loaded/);
+    await select("Accounts");
+    const name = element.querySelector("#staff-name");
+    await flush(() => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(
+        name,
+        "Sam",
+      );
+      name.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+    await select("Devices & language");
+    assert.match(element.querySelector('[role="status"]').textContent, /Loading device/);
+    await select("Accounts");
+    await flush(() => finish({ enabled: true, running: true }));
+    assert.equal(element.querySelector("#staff-name").value, "Sam");
+    await select("Devices & language");
+    assert.match(element.textContent, /Status: Running/);
+  } finally {
+    await view.close();
+  }
+});
+
+test("register onboarding validates the staff name and uses the existing waiter endpoint without granting a role", async () => {
+  const writes = [];
+  const { element, close } = await mountSettingsPage(
+    Promise.resolve(null),
+    "section=accounts",
+    async (body) => {
+      writes.push({ ...body });
+      return body;
+    },
+  );
+  const fill = (id, value) =>
+    flush(() => {
+      const input = element.querySelector("#staff-" + id);
+      assert.ok(input.labels.length);
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(
+        input,
+        value,
+      );
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  const create = () =>
+    flush(() =>
+      [...element.querySelectorAll("button")]
+        .find((b) => b.textContent === "Create staff account")
+        .click(),
+    );
+  try {
+    assert.match(element.textContent, /Waiter role/);
+    await fill("name", " A ");
+    await fill("email", "staff@example.invalid");
+    await fill("password", "fictional");
+    await fill("password-confirm", "fictional");
+    await create();
+    assert.equal(writes.length, 0);
+    await fill("name", " Sam ");
+    await create();
+    assert.deepEqual(writes, [
+      { name: "Sam", email: "staff@example.invalid", password: "fictional" },
+    ]);
+    assert.equal(element.querySelector("#staff-password").value, "");
+  } finally {
+    await close();
+  }
+});
+
+test("the queue review shortcut opens one visible kitchen panel and failed device reads stay unknown", async () => {
+  const { element, close } = await mountSettingsPage(
+    Promise.resolve(null),
+    "section=ordering&review=kitchen",
+  );
+  try {
+    assert.deepEqual(
+      [...element.querySelectorAll("h3")].map((h) => h.textContent),
+      ["Queue", "Defaults"],
+    );
+    assert.equal(element.querySelector("h3").closest("details"), null);
+    await flush(() =>
+      [...element.querySelectorAll("nav button")]
+        .find((b) => b.textContent === "Devices & language")
+        .click(),
+    );
+    assert.match(element.textContent, /Status: Unknown/);
+    assert.doesNotMatch(element.textContent, /Status: Stopped/);
+  } finally {
+    await close();
+  }
+});
+
 test("setup guides a new shop through saved identity, category and catalog without imposing restaurant tools on retail", async () => {
   const data = setupSnapshot();
   data.usesDefaultName = true;
@@ -459,6 +619,61 @@ test("mixed and café checks distinguish automatic closing, disabled tables and 
     assert.match(element.textContent, /Counter café/);
     assert.equal(follow(element, "Check printer"), "/admin/settings?section=devices");
     assert.doesNotMatch(element.textContent, /Table ordering|QR codes/);
+  } finally {
+    await view.close();
+  }
+});
+
+test("a new installation explains table defaults before the first catalog entry", async () => {
+  const data = setupSnapshot();
+  data.workflow = "restaurant";
+  Object.assign(data.ordering, {
+    version: 0,
+    defaultOrderType: "DINE_IN",
+    tableOrdering: true,
+    automaticKitchen: true,
+    stockedProductDefault: false,
+  });
+  data.tables = { total: 0, openNow: 0, manualClosed: 0 };
+  data.kitchen = "PRINT";
+  Object.assign(data.catalog, { active: 0, available: 0 });
+  const view = await setupView(() => structuredClone(data));
+  try {
+    assert.equal(follow(view.element, "Choose workflow"), "/admin/settings?section=ordering");
+    assert.equal(follow(view.element, "Add items"), "/admin/menu");
+    data.ordering.version++;
+    await refreshCheck(view.element);
+    assert.equal(follow(view.element, "Choose workflow"), undefined);
+  } finally {
+    await view.close();
+  }
+});
+
+test("retail setup flags prepared items and work left behind by disabled shortcuts", async () => {
+  const data = setupSnapshot();
+  data.catalog.prepared = 2;
+  data.handoff = { unpaidDineIn: 3, kitchenTickets: 1, kitchenPrints: 2 };
+  const view = await setupView(() => structuredClone(data));
+  const { element } = view;
+  try {
+    assert.match(element.textContent, /Prepared items · 2/);
+    assert.match(element.textContent, /merchandise returns/i);
+    assert.equal(follow(element, "Review item types"), "/admin/menu");
+    assert.equal(follow(element, "Review table orders"), "/admin/orders?section=table&scope=open");
+    assert.equal(follow(element, "Review tickets"), "/admin/kitchen");
+    assert.equal(
+      follow(element, "Review print queue"),
+      "/admin/settings?section=ordering&review=kitchen",
+    );
+    assert.match(element.textContent, /4 of 4 setup checks passed/);
+    assert.doesNotMatch(element.textContent, /Table QR codes|Kitchen handoff/);
+    data.handoff = { unpaidDineIn: 0, kitchenTickets: 0, kitchenPrints: 0 };
+    data.catalog.prepared = 0;
+    await refreshCheck(element);
+    assert.doesNotMatch(
+      element.textContent,
+      /Review existing work|Prepared items|kitchen|table orders/i,
+    );
   } finally {
     await view.close();
   }

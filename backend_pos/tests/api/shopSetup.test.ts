@@ -122,6 +122,57 @@ test("table checks distinguish delivery codes, manual closures and overnight sch
     assert.equal((await tables(daytime)).openNow, day.openNow);
   }));
 
+test("disabled shortcuts still report outstanding work, without counting receipts or settled history", () =>
+  scenario(async (tx) => {
+    const rules = WORKFLOW_SUGGESTIONS.retail;
+    await tx.shopSettings.upsert({ where, create: { ...where, ...rules }, update: rules });
+    const read = async () => (await readShopSetup(tx, now)).handoff;
+    const base = await read();
+    const sale = { subtotal: 20, grandTotal: 20, createdAt: new Date("2026-01-01") };
+    const { id: orderId } = await tx.order.create({
+      data: { ...sale, orderNumber: randomUUID(), orderType: "DINE_IN" },
+    });
+    await tx.order.createMany({
+      data: [
+        { ...sale, orderNumber: randomUUID(), orderType: "TAKEAWAY" },
+        { ...sale, orderNumber: randomUUID(), orderType: "DINE_IN", paymentStatus: "PAID" },
+        { ...sale, orderNumber: randomUUID(), orderType: "DINE_IN", status: "CANCELLED" },
+      ],
+    });
+    const ticket = () => ({ orderId, sourceKey: randomUUID(), snapshot: {} });
+    await tx.kitchenTicket.createMany({
+      data: [
+        { ...ticket(), status: "READY" },
+        { ...ticket(), status: "SERVED" },
+        { ...ticket(), status: "CANCELLED", cancellationPending: true },
+        { ...ticket(), status: "CANCELLED" },
+      ],
+    });
+    const print = () => ({ orderId, printerId: "test", payload: {}, idempotencyKey: randomUUID() });
+    await tx.printJob.createMany({
+      data: [
+        { ...print(), printType: "KITCHEN", status: "QUEUED" },
+        { ...print(), printType: "KITCHEN", status: "PRINTING" },
+        { ...print(), printType: "KITCHEN", status: "FAILED" },
+        { ...print(), printType: "KITCHEN", status: "PRINTED" },
+        { ...print(), printType: "KITCHEN", status: "CANCELLED" },
+        { ...print(), printType: "RECEIPT", status: "QUEUED" },
+      ],
+    });
+    const expected = {
+      unpaidDineIn: base.unpaidDineIn + 1,
+      kitchenTickets: base.kitchenTickets + 2,
+      kitchenPrints: base.kitchenPrints + 3,
+    };
+    assert.deepEqual(await read(), expected);
+    await tx.shopSettings.update({ where, data: WORKFLOW_SUGGESTIONS.cafe });
+    assert.deepEqual(await read(), { ...expected, kitchenPrints: 0, kitchenTickets: 0 });
+    await tx.shopSettings.update({ where, data: WORKFLOW_SUGGESTIONS.restaurant });
+    assert.deepEqual(await read(), { unpaidDineIn: 0, kitchenPrints: 0, kitchenTickets: 0 });
+    await tx.shopSettings.update({ where, data: rules });
+    assert.deepEqual(await read(), expected);
+  }));
+
 test("catalog checks respect shop schedules, archives, stock, returns and linked required choices", () =>
   scenario(async (tx) => {
     const catalog = async () => (await readShopSetup(tx, now)).catalog;

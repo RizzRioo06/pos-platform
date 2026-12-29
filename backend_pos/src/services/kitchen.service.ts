@@ -7,7 +7,14 @@ import { ApiError } from "../utils/errors";
 import { emitStaffEvent } from "../socket";
 
 type Tx = Prisma.TransactionClient;
-const activeStatuses: KitchenTicketStatus[] = ["NEW", "PREPARING", "READY"];
+// The board, mode changes and setup review must agree on unfinished work.
+export const outstandingKitchenTickets = {
+  OR: [{ status: { in: ["NEW", "PREPARING", "READY"] } }, { cancellationPending: true }],
+} satisfies Prisma.KitchenTicketWhereInput;
+export const outstandingKitchenPrints = {
+  printType: "KITCHEN",
+  status: { notIn: ["PRINTED", "CANCELLED"] },
+} satisfies Prisma.PrintJobWhereInput;
 export const kitchenMode = async (db: Pick<Tx, "shopSettings">) =>
   (
     await db.shopSettings.findUnique({
@@ -123,7 +130,7 @@ export const getKitchenBoard = async () => {
   // A complete active set must never be silently truncated by a history limit.
   const [active, recent, settings] = await prisma.$transaction([
     prisma.kitchenTicket.findMany({
-      where: { OR: [{ status: { in: activeStatuses } }, { cancellationPending: true }] },
+      where: outstandingKitchenTickets,
       include: ticketInclude,
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
@@ -214,7 +221,7 @@ export const getKitchenSettings = async () => {
       where: { printType: "KITCHEN", status: { in: ["DISPATCHED", "RECEIVED", "PRINTING"] } },
     }),
     prisma.kitchenTicket.count({
-      where: { OR: [{ status: { in: activeStatuses } }, { cancellationPending: true }] },
+      where: outstandingKitchenTickets,
     }),
   ]);
   return {
@@ -240,7 +247,7 @@ export const changeKitchenMode = async (
       if (input.mode === "PRINT") {
         if (
           await tx.kitchenTicket.count({
-            where: { OR: [{ status: { in: activeStatuses } }, { cancellationPending: true }] },
+            where: outstandingKitchenTickets,
           })
         )
           throw new ApiError(
@@ -249,7 +256,7 @@ export const changeKitchenMode = async (
           );
       } else {
         const jobs = await tx.printJob.findMany({
-          where: { printType: "KITCHEN", status: { notIn: ["PRINTED", "CANCELLED"] } },
+          where: outstandingKitchenPrints,
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         });
         if (jobs.some((job) => ["DISPATCHED", "RECEIVED", "PRINTING"].includes(job.status)))

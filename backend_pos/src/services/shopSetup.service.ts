@@ -7,10 +7,32 @@ import { isTableOpen } from "../utils/tableAvailability";
 import { orderingSchema } from "../validators/settings.validator";
 import { visibleCatalogItems, visibleModifierOptions } from "./catalogAvailability";
 import { getOrderingSettings } from "./orderingDefaults.service";
-import { kitchenMode } from "./kitchen.service";
+import {
+  kitchenMode,
+  outstandingKitchenPrints,
+  outstandingKitchenTickets,
+} from "./kitchen.service";
 
 type Db = Prisma.TransactionClient;
 type Ordering = Awaited<ReturnType<typeof getOrderingSettings>>;
+
+// Only surface work that no longer has a daily shortcut. Count orders across
+// shop days using the same scope as the register's open table orders view.
+async function inspectHandoff(db: Db, settings: Ordering) {
+  return {
+    unpaidDineIn: settings.tableOrdering
+      ? 0
+      : await db.order.count({
+          where: { orderType: "DINE_IN", status: "OPEN", paymentStatus: "UNPAID" },
+        }),
+    kitchenTickets: settings.automaticKitchen
+      ? 0
+      : await db.kitchenTicket.count({ where: outstandingKitchenTickets }),
+    kitchenPrints: settings.automaticKitchen
+      ? 0
+      : await db.printJob.count({ where: outstandingKitchenPrints }),
+  };
+}
 
 // Match only the fields a suggestion owns. A brand or a saved preset name
 // cannot tell us which features the operator has actually turned on.
@@ -137,6 +159,7 @@ export async function readShopSetup(db: Db, now: Date) {
       (ordering.defaultOrderType !== "DINE_IN" || ordering.tableOrdering),
     tables: await inspectTables(db, ordering, now),
     kitchen: ordering.automaticKitchen ? await kitchenMode(db) : null,
+    handoff: await inspectHandoff(db, ordering),
     catalog: await inspectCatalog(db, now),
   };
 }

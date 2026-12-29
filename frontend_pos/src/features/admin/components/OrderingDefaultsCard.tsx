@@ -422,6 +422,16 @@ export function OrderingDefaultsCard({ onSaved }: { onSaved?: (value: OrderingSe
                 <p className="text-muted-foreground">
                   Saving keeps one previous version. Existing orders keep their kitchen routing.
                 </p>
+                {config.settings.tableOrdering && !draft.tableOrdering && (
+                  <p>
+                    After saving, use View all open bills in Orders to review unpaid table orders.
+                  </p>
+                )}
+                {config.settings.automaticKitchen && !draft.automaticKitchen && (
+                  <p>
+                    Check Shop setup for pending kitchen prints and screen tickets after saving.
+                  </p>
+                )}
               </div>
             )}
             <div className="flex justify-end gap-2">

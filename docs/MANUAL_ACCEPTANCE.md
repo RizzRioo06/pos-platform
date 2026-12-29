@@ -9,6 +9,12 @@ The user will perform UI end-to-end and physical hardware checks to keep AI usag
 Record pass/fail, the product commit, device/browser, and a short reproduction for failures.
 Use fictional records in any screenshots or exported files.
 
+## Phase 48 onboarding
+
+Run the [first-use and workflow change checks](PHASE48_ONBOARDING.md#manual-checks-pending)
+with fictional data. Include a second register and a test printer. Leave any
+checks that need unavailable equipment marked pending.
+
 ## Phase 47 release sign-off
 
 Use the [prioritized run sheet](PHASE47_RELEASE.md#manual-sign-off) to record
